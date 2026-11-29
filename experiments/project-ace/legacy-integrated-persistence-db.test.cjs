@@ -13,6 +13,14 @@ async function main(){
  assert.equal((await store.read()).payload.tournament.receipts.length,1);
  await assert.rejects(store.advance(0,'stale',{kind:'append',step:steps[1]}),e=>e.code==='ACE_REVISION_CONFLICT');
  await assert.rejects(store.advance(0,'match-0',{kind:'append',step:steps[1]}),/Conflicting/);
+ // Force a failure after the checkpoint UPDATE and the new match receipt
+ // INSERT: corrupt the existing result in a valid two-step append payload.
+ const first=await store.read(),badAppend=structuredClone(first.payload);
+ badAppend.steps.push(steps[1]);
+ badAppend.tournament=require('./legacy-tournament-replay-review.cjs').replay(badAppend.source,badAppend.config,badAppend.steps);
+ badAppend.tournament.results[0].prize_money_earned++;
+ await assert.rejects(db.sql('SELECT ace_integrated_replay_fixture.commit_checkpoint('+[lit(id),1,lit('bad-append'),json({kind:'append',step:steps[1]}),json(badAppend)].join(',')+');'));
+ assert.deepEqual(await open(id).read(),first);
  // Fresh store and a separate psql session after every committed match.
  for(let i=1;i<steps.length;i++){
   store=open(id);const cur=await store.read();assert.equal(cur.revision,i);
@@ -28,10 +36,9 @@ async function main(){
  assert.equal(race.filter(x=>x.status==='fulfilled').length,1);assert.equal(race.filter(x=>x.status==='rejected'&&x.reason.code==='ACE_REVISION_CONFLICT').length,1);
  const done=await open(id).read();assert.equal(done.revision,9);
  assert.deepEqual(done.payload.ranking.state,published.state);
- // Database-side rollback negative control: alter a frozen receipt after the
- // checkpoint row would otherwise be updated. Publication must reject it.
+ // Database-side negative control: publication cannot mutate terminal receipts.
  const bad=structuredClone(done.payload);bad.tournament.transactions[0].amount++;
- await assert.rejects(db.sql('SELECT ace_integrated_replay_fixture.commit('+[lit(id),9,lit('bad'),json({kind:'publish',clock:clock(375)}),json(bad)].join(',')+');'));
+ await assert.rejects(db.sql('SELECT ace_integrated_replay_fixture.commit_checkpoint('+[lit(id),9,lit('bad'),json({kind:'publish',clock:clock(375)}),json(bad)].join(',')+');'));
  assert.deepEqual(await open(id).read(),done);
  await assert.rejects(db.sql("UPDATE ace_integrated_replay_fixture.checkpoint SET revision=99 WHERE id='integrated-replay-ci';"));
  await assert.rejects(db.sql("INSERT INTO ace_integrated_replay_fixture.prize_receipt VALUES('integrated-replay-ci','fake','{}');"));

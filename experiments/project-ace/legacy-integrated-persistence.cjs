@@ -17,7 +17,12 @@ function open(id,env=process.env){
   const prior=await q('lookup_request',[lit(id),lit(requestId)]);
   if(prior){check(digest(prior.request)===digest(request),'Conflicting request replay');return {status:'already_committed',revision:prior.revision};}
   const current=await read();
-  if((current?.revision??-1)!==expected){const err=Error('Revision conflict');err.code='ACE_REVISION_CONFLICT';throw err;}
+  if((current?.revision??-1)!==expected){
+   // A matching request may have committed between the first lookup and read.
+   const raced=await q('lookup_request',[lit(id),lit(requestId)]);
+   if(raced){check(digest(raced.request)===digest(request),'Conflicting request replay');return {status:'already_committed',revision:raced.revision};}
+   const err=Error('Revision conflict');err.code='ACE_REVISION_CONFLICT';throw err;
+  }
   let p;
   if(request.kind==='initialize'){
    check(current===null&&request.initial_ranking?.schema==='ace-legacy-weekly-ranking-inventory-v1','Initial review inventory required');
@@ -36,7 +41,7 @@ function open(id,env=process.env){
     p.clock=request.clock;
    }
   }
-  return q('commit',[lit(id),expected,lit(requestId),json(request),json(p)]);
+  return q('commit_checkpoint',[lit(id),expected,lit(requestId),json(request),json(p)]);
  }
  return {read,advance};
 }

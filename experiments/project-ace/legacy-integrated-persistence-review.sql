@@ -17,7 +17,7 @@ $fn$;
 CREATE FUNCTION lookup_request(p_id text,p_request_id text) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,ace_integrated_replay_fixture AS $fn$
  SELECT jsonb_build_object('revision',revision,'request',request) FROM request_receipt WHERE id=p_id AND request_id=p_request_id
 $fn$;
-CREATE FUNCTION commit(p_id text,p_expected bigint,p_request_id text,p_request jsonb,p_payload jsonb) RETURNS jsonb
+CREATE FUNCTION commit_checkpoint(p_id text,p_expected bigint,p_request_id text,p_request jsonb,p_payload jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,ace_integrated_replay_fixture AS $fn$
 DECLARE old checkpoint%ROWTYPE; prior request_receipt%ROWTYPE; n bigint; item jsonb; olditem jsonb; k text; a text;
 BEGIN
@@ -85,5 +85,5 @@ REVOKE ALL ON SCHEMA ace_integrated_replay_fixture FROM PUBLIC;
 REVOKE ALL ON ALL TABLES IN SCHEMA ace_integrated_replay_fixture FROM PUBLIC,ace_review_worker;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA ace_integrated_replay_fixture FROM PUBLIC;
 GRANT USAGE ON SCHEMA ace_integrated_replay_fixture TO ace_review_worker;
-GRANT EXECUTE ON FUNCTION load(text),lookup_request(text,text),commit(text,bigint,text,jsonb,jsonb) TO ace_review_worker;
+GRANT EXECUTE ON FUNCTION load(text),lookup_request(text,text),commit_checkpoint(text,bigint,text,jsonb,jsonb) TO ace_review_worker;
 COMMIT;
