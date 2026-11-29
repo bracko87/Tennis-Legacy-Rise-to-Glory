@@ -229,7 +229,7 @@ jobs:
         run: |
           fingerprint() {
             for table in checkpoint request_receipt match_receipt result_receipt prize_receipt ranking_contribution; do
-              psql -X -qAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U postgres -d "$1" -c "SELECT md5(coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text)::text,'[]')) FROM ace_integrated_replay_fixture.$table"
+              psql -X -qAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U postgres -d "$1" -c "SELECT md5(coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text)::text,'[]')) FROM ace_integrated_replay_fixture.$table AS t"
             done
           }
           fingerprint ace_review > "$RUNNER_TEMP/ace-integrated-source.txt"
