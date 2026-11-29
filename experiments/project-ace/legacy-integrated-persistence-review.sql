@@ -4,21 +4,22 @@ BEGIN
  IF current_database()<>'ace_review' OR NOT EXISTS(SELECT 1 FROM ace_migration_fixture.guard WHERE singleton AND marker='ace-disposable-ci-v025') THEN RAISE EXCEPTION 'Disposable review database required'; END IF;
 END $guard$;
 CREATE SCHEMA ace_integrated_replay_fixture;
-SET LOCAL search_path=pg_catalog,ace_integrated_replay_fixture;
+-- Explicit creation schema; pg_catalog must never be the creation target.
+SET LOCAL search_path=ace_integrated_replay_fixture,pg_catalog,pg_temp;
 CREATE TABLE checkpoint(id text PRIMARY KEY,revision bigint NOT NULL CHECK(revision>=0),payload jsonb NOT NULL);
 CREATE TABLE request_receipt(id text REFERENCES checkpoint(id),request_id text,request jsonb NOT NULL,revision bigint NOT NULL,PRIMARY KEY(id,request_id));
 CREATE TABLE match_receipt(id text REFERENCES checkpoint(id),match_id text,payload jsonb NOT NULL,PRIMARY KEY(id,match_id));
 CREATE TABLE result_receipt(id text REFERENCES checkpoint(id),player_id text,payload jsonb NOT NULL,PRIMARY KEY(id,player_id));
 CREATE TABLE prize_receipt(id text REFERENCES checkpoint(id),payment_key text,payload jsonb NOT NULL,PRIMARY KEY(id,payment_key));
 CREATE TABLE ranking_contribution(id text REFERENCES checkpoint(id),result_id text,payload jsonb NOT NULL,PRIMARY KEY(id,result_id));
-CREATE FUNCTION load(p_id text) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,ace_integrated_replay_fixture AS $fn$
+CREATE FUNCTION load(p_id text) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,ace_integrated_replay_fixture,pg_temp AS $fn$
  SELECT jsonb_build_object('revision',revision,'payload',payload) FROM checkpoint WHERE id=p_id
 $fn$;
-CREATE FUNCTION lookup_request(p_id text,p_request_id text) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,ace_integrated_replay_fixture AS $fn$
+CREATE FUNCTION lookup_request(p_id text,p_request_id text) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,ace_integrated_replay_fixture,pg_temp AS $fn$
  SELECT jsonb_build_object('revision',revision,'request',request) FROM request_receipt WHERE id=p_id AND request_id=p_request_id
 $fn$;
 CREATE FUNCTION commit_checkpoint(p_id text,p_expected bigint,p_request_id text,p_request jsonb,p_payload jsonb) RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,ace_integrated_replay_fixture AS $fn$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,ace_integrated_replay_fixture,pg_temp AS $fn$
 DECLARE old checkpoint%ROWTYPE; prior request_receipt%ROWTYPE; n bigint; item jsonb; olditem jsonb; k text; a text;
 BEGIN
  IF p_id IS NULL OR p_id !~ '^[a-zA-Z0-9_-]{1,80}$' OR p_request_id IS NULL OR p_request_id !~ '^[a-zA-Z0-9_-]{1,80}$' OR p_expected IS NULL OR p_expected< -1 OR jsonb_typeof(p_request) IS DISTINCT FROM 'object' OR jsonb_typeof(p_payload) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'invalid checkpoint request'; END IF;

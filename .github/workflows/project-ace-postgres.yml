@@ -71,6 +71,22 @@ jobs:
           sql -c 'SELECT ordinal,filename,sha256 FROM ace_migration_journal.installed ORDER BY ordinal'
           sql -c "SELECT jsonb_agg(jsonb_build_object('ordinal',ordinal,'filename',filename,'sha256',sha256) ORDER BY ordinal) FROM ace_migration_journal.installed" > "$RUNNER_TEMP/ace-migration-journal.json"
           node experiments/project-ace/migration-package-review.cjs verify "$RUNNER_TEMP/ace-migration-manifest.json" "$RUNNER_TEMP/ace-migration-journal.json"
+      - name: Integrated tournament checkpoint and ranking persistence
+        env:
+          PGPASSWORD: ace-disposable-admin
+          ACE_INTEGRATED_REPLAY: disposable-ci-only
+          ACE_REVIEW_DB: '1'
+          ACE_REVIEW_DB_PASSWORD: ace-disposable-worker
+          ACE_REVIEW_DB_PORT: '55432'
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U postgres -d ace_review -f experiments/project-ace/legacy-integrated-persistence-review.sql
+          test "$(psql -X -qAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U postgres -d ace_review -c "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='ace_integrated_replay_fixture' AND c.relkind='r'")" = 6
+          test "$(psql -X -qAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U postgres -d ace_review -c "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='ace_integrated_replay_fixture'")" = 3
+          node experiments/project-ace/legacy-integrated-persistence-db.test.cjs
+          test "$(psql -X -qAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U postgres -d ace_review -c "SELECT count(*) FROM ace_integrated_replay_fixture.match_receipt")" = 7
+          test "$(psql -X -qAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U postgres -d ace_review -c "SELECT count(*) FROM ace_integrated_replay_fixture.result_receipt")" = 8
+          test "$(psql -X -qAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U postgres -d ace_review -c "SELECT count(*) FROM ace_integrated_replay_fixture.prize_receipt")" = 4
+          test "$(psql -X -qAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U postgres -d ace_review -c "SELECT count(*) FROM ace_integrated_replay_fixture.ranking_contribution WHERE payload->>'competition'='00000000-0000-4000-8000-000000000001'")" = 8
       - name: Native database worker integration
         env:
           ACE_REVIEW_DB: '1'
@@ -184,20 +200,6 @@ jobs:
           node experiments/project-ace/shared-schedule-authority.test.cjs
           ACE_SCHEDULE_REVIEW=disposable-ci-only ACE_REVIEW_DB=1 ACE_REVIEW_DB_PASSWORD=ace-disposable-worker ACE_REVIEW_DB_PORT=55432 node experiments/project-ace/shared-schedule-poller-db.test.cjs
           psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U postgres -d ace_review -c 'DROP SCHEMA ace_shared_schedule_fixture CASCADE'
-      - name: Integrated tournament checkpoint and ranking persistence
-        env:
-          PGPASSWORD: ace-disposable-admin
-          ACE_INTEGRATED_REPLAY: disposable-ci-only
-          ACE_REVIEW_DB: '1'
-          ACE_REVIEW_DB_PASSWORD: ace-disposable-worker
-          ACE_REVIEW_DB_PORT: '55432'
-        run: |
-          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U postgres -d ace_review -f experiments/project-ace/legacy-integrated-persistence-review.sql
-          node experiments/project-ace/legacy-integrated-persistence-db.test.cjs
-          test "$(psql -X -qAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U postgres -d ace_review -c "SELECT count(*) FROM ace_integrated_replay_fixture.match_receipt")" = 7
-          test "$(psql -X -qAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U postgres -d ace_review -c "SELECT count(*) FROM ace_integrated_replay_fixture.result_receipt")" = 8
-          test "$(psql -X -qAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U postgres -d ace_review -c "SELECT count(*) FROM ace_integrated_replay_fixture.prize_receipt")" = 4
-          test "$(psql -X -qAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U postgres -d ace_review -c "SELECT count(*) FROM ace_integrated_replay_fixture.ranking_contribution WHERE payload->>'competition'='00000000-0000-4000-8000-000000000001'")" = 8
       - name: Network-isolated legacy capture SQL rehearsal
         env:
           ACE_SHADOW_SQL_REHEARSAL: disposable-ci-only
