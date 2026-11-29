@@ -37,12 +37,12 @@ function tacticProjection(t,version='ace-context-0.5'){
  }
  return {observed,mapped,unsupported};
 }
-function prepare(source,context,observations,version='ace-context-0.5'){
+function prepare(source,context,observations,version='ace-context-0.5',round=null){
  check(['ace-context-0.5','ace-tactical-review-0.6'].includes(version),'Unsupported review engine');
  check(Array.isArray(observations)&&observations.length===2,'Two ordered equipment and tactic observations required');
  // The old class is deliberately neutralized; never apply both an approximate class and numeric support.
  const neutral={...context,players:context.players.map(x=>({...x,equipment_class:'standard'}))};
- const base=adaptMatch(source,neutral);
+ const base=adaptMatch(source,neutral,round);
  const projected=observations.map((o,i)=>{
   check(o&&o.player_id===base.frozen.player_ids[i]&&o.match_id===base.frozen.match_id&&o.match_updated_at===context.match_updated_at,'Observation identity or revision mismatch');
   check(typeof o.evidence_revision==='string'&&o.evidence_revision.trim().length>0,'Explicit observation evidence required');
@@ -54,8 +54,8 @@ function prepare(source,context,observations,version='ace-context-0.5'){
  const body={schema:'ace-legacy-prematch-effects-review-v1',review_only:true,production_ready:false,activation_authorized:false,source_authenticated:false,base,projected,blockers,...(version==='ace-tactical-review-0.6'?{review_engine_version:version}:{})};
  return {...body,review_sha256:digest(body)};
 }
-function simulate(source,context,observations,expectedSha,version='ace-context-0.5'){
- const review=prepare(source,context,observations,version);
+function simulate(source,context,observations,expectedSha,version='ace-context-0.5',round=null){
+ const review=prepare(source,context,observations,version,round);
  check(review.review_sha256===expectedSha,'Review input changed');
  check(review.blockers.length===0,'Unsupported tactical semantics: '+review.blockers.join(', '));
  const input=importSnapshot(review.base.frozen.snapshot);

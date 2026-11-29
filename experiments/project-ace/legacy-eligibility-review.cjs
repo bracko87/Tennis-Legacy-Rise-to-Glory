@@ -5,9 +5,9 @@ const effects=require('./legacy-prematch-effects-review.cjs');
 const {digest}=require('./shadow-comparison.cjs');
 const check=(v,m)=>{if(!v)throw Error(m)};
 const int=x=>Number.isSafeInteger(x)&&x>=0;
-function scheduled(source,matchId){
- const admission=adapt(source),m=source.matches.find(x=>x.id===matchId);
- check(m&&m.round_number===1&&m.started_at===null&&m.completed_at===null&&m.winner_id===null,'Unstarted first-round match required');
+function scheduled(source,matchId,round){
+ const admission=adapt(source),m=round===null?source.matches.find(x=>x.id===matchId):require('./legacy-tournament-replay-review.cjs').resolved(source,matchId,round).match;
+ check(m&&(m.round_number===1||round!==null)&&m.started_at===null&&m.completed_at===null&&m.winner_id===null,'Unstarted first-round match required');
  const day=(source.edition.season_number-1)*366+2+(m.scheduled_season_week-1)*7+(m.scheduled_day-1);
  const minute=day*1440+m.scheduled_start_minute;
  check(int(day)&&int(minute),'Invalid absolute match slot');
@@ -41,9 +41,9 @@ function travel(t,target,day){
  // A predicted arrival is not proof of presence. No travel no-show adjudication.
  return {status:derived,basis:t.basis,departure_absolute_minute:d,arrival_absolute_minute:a,ready_absolute_minute:r,pre_match_arrival_buffer_minutes:b,target_absolute_minute:target,actual_presence_confirmed:t.actual_presence_confirmed};
 }
-function prepare(source,e){
+function prepare(source,e,round=null){
  check(e?.schema==='ace-legacy-match-eligibility-observation-v1'&&e.complete_health_attested===true&&e.consistent_snapshot_attested===true,'Complete consistent eligibility evidence required');
- const {admission,m,day,minute}=scheduled(source,e.match_id);
+ const {admission,m,day,minute}=scheduled(source,e.match_id,round);
  check(e.competition_id===m.competition_id&&e.match_updated_at===m.updated_at&&e.match_absolute_day===day&&e.target_absolute_minute===minute,'Eligibility identity or schedule mismatch');
  check(int(e.observed_absolute_minute)&&e.observed_absolute_minute===minute,'Review requires evidence at exact scheduled game minute');
  check(Array.isArray(e.players)&&e.players.length===2,'Two ordered eligibility observations required');
@@ -71,17 +71,17 @@ function prepare(source,e){
   for(const p of players)if(p.health.performance_review_required)blockers.push(p.player_id+': current health performance modifiers require reconciliation');
   if(blockers.length)decision='hold';
  }
- const body={schema:'ace-legacy-match-eligibility-review-v1',review_only:true,production_ready:false,activation_authorized:false,source_authenticated:false,admission_sha256:admission.source_sha256,match_id:m.id,match_updated_at:m.updated_at,competition_id:m.competition_id,absolute_day:day,target_absolute_minute:minute,players,decision,winner_id:winner,blockers};
+ const body={schema:'ace-legacy-match-eligibility-review-v1',review_only:true,production_ready:false,activation_authorized:false,source_authenticated:false,admission_sha256:admission.source_sha256,match_id:m.id,match_updated_at:m.updated_at,competition_id:m.competition_id,absolute_day:day,target_absolute_minute:minute,players,decision,winner_id:winner,blockers,...(round===null?{}:{round_chain_sha256:require('./legacy-tournament-replay-review.cjs').resolved(source,m.id,round).chain})};
  return {...body,eligibility_sha256:digest(body)};
 }
-function execute(source,e,expectedSha,context=null,observations=null,expectedEffectsSha=null){
- const gate=prepare(source,e);
+function execute(source,e,expectedSha,context=null,observations=null,expectedEffectsSha=null,round=null){
+ const gate=prepare(source,e,round);
  check(gate.eligibility_sha256===expectedSha,'Eligibility evidence changed');
  if(gate.decision==='hold')return {review_only:true,production_ready:false,status:'held',eligibility_sha256:expectedSha,blockers:gate.blockers};
  if(gate.decision==='medical_walkover_review')return {review_only:true,production_ready:false,status:'walkover_review',completion_reason:'health_walkover',winner_id:gate.winner_id,match_id:gate.match_id,score:'W/O',total_points:0,total_games:0,sets:[],stats:[],engine_started:false,eligibility_sha256:expectedSha};
  check(context?.match_id===gate.match_id&&context.match_updated_at===gate.match_updated_at&&context.competition_id===gate.competition_id,'Simulation context does not match eligibility');
  check(Array.isArray(observations)&&observations.length===2&&observations.every((o,i)=>o.player_id===gate.players[i].player_id&&o.evidence_revision===gate.players[i].evidence_revision&&o.equipment?.human===gate.players[i].human),'Simulation evidence revision or participant mismatch');
- const result=effects.simulate(source,context,observations,expectedEffectsSha,'ace-tactical-review-0.6');
+ const result=effects.simulate(source,context,observations,expectedEffectsSha,'ace-tactical-review-0.6',round);
  return {review_only:true,production_ready:false,status:'simulated_review',eligibility_sha256:expectedSha,result};
 }
 module.exports={prepare,execute,health,travel};

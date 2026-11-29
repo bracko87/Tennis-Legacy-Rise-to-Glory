@@ -18,7 +18,7 @@ function normalize(r){
  else check(r.actual_end_minute===null&&r.winner_id===null,'Unexpected terminal evidence');
  return {id:r.id,competition_id:r.competition_id,venue_id:r.venue_id,kind:r.kind,status:r.status,revision:r.revision,players:[...r.players],start_minute:r.start_minute,court:r.court,estimated_duration_minutes:r.estimated_duration_minutes,recovery_minutes:r.recovery_minutes,actual_end_minute:r.actual_end_minute,winner_id:r.winner_id};
 }
-function prepare(source,e){
+function prepare(source,e,round=null){
  const admission=adapt(source);
  check(e?.schema==='ace-legacy-shared-schedule-observation-v1'&&e.complete_inventory_attested===true&&e.consistent_snapshot_attested===true,'Complete shared scheduling evidence required');
  check(e.competition_id===admission.frozen.competition_id&&id(e.inventory_revision)&&int(e.game_second)&&typeof e.speed==='number'&&Number.isFinite(e.speed)&&e.speed>=0&&e.speed<=1000,'Invalid schedule identity or clock');
@@ -42,12 +42,14 @@ function prepare(source,e){
  const m=admission.frozen.matches.find(x=>x.match_id===e.match_id),target=by.get(e.match_id);
  check(m&&target&&target.status==='scheduled','Scheduled target required');
  const now=Math.floor(e.game_second/60),original=target.start_minute;
+ const rr=round===null?null:require('./legacy-tournament-replay-review.cjs').resolved(source,e.match_id,round);
+ if(rr)check(digest(target.players)===digest([rr.match.player1_id,rr.match.player2_id]),'Replay target participants changed');
  let feederStatus='ready',feederEarliest=0;
  if(m.feeder1!==null){
   const feeders=[by.get(m.feeder1),by.get(m.feeder2)];
   if(!feeders.every(x=>['completed','walkover'].includes(x.status)))feederStatus='feeders_pending';
   else if(feeders[0].winner_id===feeders[1].winner_id||digest(target.players)!==digest(feeders.map(x=>x.winner_id)))feederStatus='feeder_winner_mismatch';
-  else {feederEarliest=Math.max(...feeders.map(x=>x.actual_end_minute+(x.status==='walkover'?0:60)));feederStatus='owner_receipt_verification_required';}
+  else {feederEarliest=Math.max(...feeders.map(x=>x.actual_end_minute+(x.status==='walkover'?0:60)));feederStatus=rr===null?'owner_receipt_verification_required':original<feederEarliest?'feeder_rest_required':'ready';}
  }
  function conflicts(start,court){
   const out=[];
@@ -87,15 +89,15 @@ function prepare(source,e){
    if(proposed)status='reschedule_review';
   }
  }
- const body={schema:'ace-legacy-shared-schedule-review-v1',review_only:true,production_ready:false,activation_authorized:false,source_authenticated:false,admission_sha256:admission.source_sha256,inventory_revision:e.inventory_revision,game_second:e.game_second,speed:e.speed,policy:{venue_id:policy.venue_id,first_week:policy.first_week,last_week:policy.last_week,court_count:policy.court_count},inventory:rows,target_id:target.id,target_revision:target.revision,feeder_status:feederStatus,feeder_earliest_minute:feederEarliest,status,blockers,proposed};
+ const body={schema:'ace-legacy-shared-schedule-review-v1',review_only:true,production_ready:false,activation_authorized:false,source_authenticated:false,admission_sha256:admission.source_sha256,inventory_revision:e.inventory_revision,game_second:e.game_second,speed:e.speed,policy:{venue_id:policy.venue_id,first_week:policy.first_week,last_week:policy.last_week,court_count:policy.court_count},inventory:rows,target_id:target.id,target_revision:target.revision,feeder_status:feederStatus,feeder_earliest_minute:feederEarliest,status,blockers,proposed,...(rr===null?{}:{round_chain_sha256:rr.chain})};
  return {...body,schedule_sha256:digest(body)};
 }
-function execute(source,e,expectedScheduleSha,health,expectedHealthSha,context=null,observations=null,expectedEffectsSha=null){
- const g=prepare(source,e);
+function execute(source,e,expectedScheduleSha,health,expectedHealthSha,context=null,observations=null,expectedEffectsSha=null,round=null){
+ const g=prepare(source,e,round);
  check(g.schedule_sha256===expectedScheduleSha,'Schedule evidence changed');
  if(g.status!=='ready_for_review')return {review_only:true,production_ready:false,status:'held',schedule_status:g.status,schedule_sha256:expectedScheduleSha,proposed:g.proposed};
  check(health?.match_id===g.target_id&&health.match_updated_at===g.target_revision&&health.observed_absolute_minute===Math.floor(g.game_second/60),'Health and scheduling evidence mismatch');
- const result=eligibility.execute(source,health,expectedHealthSha,context,observations,expectedEffectsSha);
+ const result=eligibility.execute(source,health,expectedHealthSha,context,observations,expectedEffectsSha,round);
  const target=g.inventory.find(x=>x.id===g.target_id);
  let followups=[],playedMinutes=null;
  if(result.status==='simulated_review'){

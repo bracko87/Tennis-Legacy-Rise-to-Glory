@@ -86,3 +86,27 @@ for(const change of [x=>x.reward_rows=[],x=>x.reward_rows.push(x.reward_rows[0])
  const x=structuredClone(rewards);change(x);assert.throws(()=>rewardReview.prepare(officialShape,bundle,x));
 }
 console.log('PASS integrated gross prize and pending ranking projection, medical/AI and zero reward, replay, conflict rejection and explicit balances');
+
+const tournamentReplay=require('./legacy-tournament-replay-review.cjs');
+const tc={schema:'ace-legacy-tournament-replay-config-v1',competition_id:m.competition_id,edition_id:source.edition.id,world:'ATP',currency:'USD',series_id:context.series.id,category_code:context.series.category_code,evidence_revision:'synthetic-full',policy:scheduleEvidence.policy,players:source.entries.map((x,i)=>({player_id:x.player_id,human:i%2===0,opening_balance:i%2===0?-500:null,account_revision:i%2===0?'1':null})),rewards:[['quarterfinal',45,1000],['semifinal',90,2000],['runner_up',150,3000],['winner',250,5000]].map(([stage_code,ranking_points,prize_money_usd])=>({stage_code,ranking_points,prize_money_usd,draw_type:'main_draw',points_are_bonus:false}))};
+const steps=[];let state=tournamentReplay.replay(officialShape,tc,steps);
+for(let i=0;i<7;i++){
+ const n=state.next,match=officialShape.matches.find(x=>x.id===n.match_id),d=Math.floor(n.start_minute/1440),rev='match-observation-'+i;
+ const localContext={...structuredClone(context),match_id:n.match_id,match_updated_at:n.match_revision,review_revision:i,ace_seed:127+i,players:n.players.map((p,k)=>{const x=structuredClone(context.players[k]);x.profile.player_id=p;return x;})};
+ const health={...structuredClone(eligibilityEvidence),match_id:n.match_id,match_updated_at:n.match_revision,match_absolute_day:d,target_absolute_minute:n.start_minute,observed_absolute_minute:n.start_minute,players:n.players.map(p=>{const human=tc.players.find(x=>x.player_id===p).human;return {player_id:p,human,evidence_revision:rev,career_status:'active',health_records:[],travel:human?{status:'normal',basis:'planned_travel_leg',departure_absolute_minute:(d-1)*1440+540,arrival_absolute_minute:(d-1)*1440+840,ready_absolute_minute:(d-1)*1440+930,pre_match_arrival_buffer_minutes:90,target_absolute_minute:n.start_minute,actual_presence_confirmed:true}:null};})};
+ // First match is an unplayed medical walkover; all remaining matches use engine.
+ if(i===0)health.players[0].health_records=[{id:'injury',kind:'injury',status:'active',onset_absolute_day:d-1,tournament_return_absolute_day:d+1,expected_full_recovery_absolute_day:d+2,performance_penalty:.1}];
+ const observations=n.players.map(p=>({player_id:p,match_id:n.match_id,match_updated_at:n.match_revision,evidence_revision:rev,equipment:{...structuredClone(equipment),human:tc.players.find(x=>x.player_id===p).human},tactic:{...tactic}}));
+ steps.push({match_id:n.match_id,prior_chain_sha256:state.chain_sha256,inventory_revision:rev,speed:6,complete_external_inventory_attested:true,external_inventory:[],health,context:localContext,observations});
+ state=tournamentReplay.replay(officialShape,tc,steps);
+}
+assert.equal(state.status,'completed_review');assert.equal(state.receipts.length,7);assert.equal(state.results.length,8);assert.equal(state.transactions.length,4);assert.equal(state.receipts[0].completion_reason,'health_walkover');assert.equal(state.results.find(x=>x.player_id===state.champion_id).result_stage_code,'winner');assert.equal(state.results.find(x=>x.player_id===state.champion_id).ranking_points_earned,250);
+assert.deepEqual(tournamentReplay.replay(officialShape,tc,steps),state);
+assert.equal(state.receipts[4].players[0],state.receipts[0].winner_id);assert.equal(state.receipts[4].players[1],state.receipts[1].winner_id);
+const bad=structuredClone(steps);bad[4].health.players.reverse();assert.throws(()=>tournamentReplay.replay(officialShape,tc,bad));
+const forged=structuredClone(steps);forged[4].prior_chain_sha256='forged';assert.throws(()=>tournamentReplay.replay(officialShape,tc,forged),/chain/);
+const reused=structuredClone(steps);reused[4].health.players[0].evidence_revision=steps[0].health.players[0].evidence_revision;assert.throws(()=>tournamentReplay.replay(officialShape,tc,reused),/Fresh/);
+assert.throws(()=>tournamentReplay.resolved(officialShape,steps[4].match_id,{}),/Verified replay/);
+assert.throws(()=>prepare(officialShape,steps[4].context,steps[4].observations,v3),/first-round/);
+const unsafe=structuredClone(steps);unsafe[0].speed=0;assert.throws(()=>tournamentReplay.replay(officialShape,tc,unsafe),/paused/);
+console.log('PASS complete eight-player tournament review: 7 receipts, 8 terminal results, 4 human prizes, medical advancement, champion and replay chain');
