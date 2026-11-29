@@ -56,3 +56,33 @@ assert.equal(combined.status,'simulated_review');assert.ok(combined.played_minut
 assert.deepEqual(combined.eligibility_result.result,simulate(source,context,obs,neutralV3.review_sha256,v3));
 assert.throws(()=>shared.execute(source,scheduleEvidence,sched.schedule_sha256,{...eligibilityEvidence,observed_absolute_minute:minute+1},g.eligibility_sha256),/mismatch/);
 console.log('PASS shared scheduling and eligibility composed with deterministic match engine');
+
+const rewardReview=require('./legacy-reward-review.cjs');
+const officialShape=structuredClone(source);
+for(const row of officialShape.matches)row.round_label=rewardReview.stageFor(8,row.round_number).label;
+const officialSchedule=shared.prepare(officialShape,scheduleEvidence);
+const officialHealth=eligibility.prepare(officialShape,eligibilityEvidence);
+const officialEffects=prepare(officialShape,context,obs,v3);
+const bundle={schedule:scheduleEvidence,schedule_sha:officialSchedule.schedule_sha256,health:eligibilityEvidence,health_sha:officialHealth.eligibility_sha256,context,observations:obs,effects_sha:officialEffects.review_sha256};
+const rewards={schema:'ace-legacy-reward-observation-v1',complete_rewards_attested:true,consistent_snapshot_attested:true,evidence_revision:'synthetic-v1',competition_id:m.competition_id,edition_id:source.edition.id,season_number:2,world:'ATP',currency:'USD',tournament_series_id:context.series.id,category_code:context.series.category_code,last_schedule_week:1,reward_rows:[{stage_code:'quarterfinal',ranking_points:45,prize_money_usd:1000,draw_type:'main_draw',points_are_bonus:false}]};
+const proposal=rewardReview.prepare(officialShape,bundle,rewards);
+assert.equal(proposal.result.ranking_points_earned,45);assert.equal(proposal.result.ranking_publish_status,'pending');assert.equal(proposal.result.ranking_publish_absolute_day,375);assert.equal(proposal.payment.metadata.taxable,true);
+const opening={schema:'ace-legacy-reward-ledger-review-v1',competition_id:m.competition_id,complete_existing_inventory_attested:true,inventory_revision:'synthetic-ledger',results:[],transactions:[],receipts:[],accounts:obs.map(o=>({player_id:o.player_id,currency:'USD',balance:-500,revision:'1'}))};
+const posted=rewardReview.apply(officialShape,bundle,rewards,proposal.proposal_sha256,opening);
+assert.equal(posted.state.results.length,1);assert.equal(posted.state.transactions.length,1);assert.equal(posted.state.transactions[0].balance_after,500);assert.equal(opening.transactions.length,0);
+assert.equal(rewardReview.apply(officialShape,bundle,rewards,proposal.proposal_sha256,posted.state).status,'already_projected');
+assert.deepEqual(rewardReview.apply(officialShape,bundle,rewards,proposal.proposal_sha256,posted.state).state,posted.state);
+const tampered=structuredClone(posted.state);tampered.transactions[0].amount++;assert.throws(()=>rewardReview.apply(officialShape,bundle,rewards,proposal.proposal_sha256,tampered));
+const partial=structuredClone(posted.state);partial.receipts=[];assert.throws(()=>rewardReview.apply(officialShape,bundle,rewards,proposal.proposal_sha256,partial),/Existing result/);
+const absentAccount=structuredClone(opening);absentAccount.accounts=[];assert.throws(()=>rewardReview.apply(officialShape,bundle,rewards,proposal.proposal_sha256,absentAccount),/Explicit human/);
+const changedReward=structuredClone(rewards);changedReward.reward_rows[0].prize_money_usd=2000;assert.throws(()=>rewardReview.apply(officialShape,bundle,changedReward,proposal.proposal_sha256,opening),/changed/);
+const noPrize=structuredClone(rewards);noPrize.reward_rows[0].prize_money_usd=0;const zero=rewardReview.prepare(officialShape,bundle,noPrize);assert.equal(zero.payment,null);assert.equal(rewardReview.apply(officialShape,bundle,noPrize,zero.proposal_sha256,opening).state.transactions.length,0);
+const med=structuredClone(eligibilityEvidence);med.players[0].health_records=[{id:'synthetic-injury',kind:'injury',status:'active',onset_absolute_day:day-1,tournament_return_absolute_day:day+1,expected_full_recovery_absolute_day:day+2,performance_penalty:.1}];const medicalBundle={...bundle,health:med,health_sha:eligibility.prepare(officialShape,med).eligibility_sha256};
+const medicalProposal=rewardReview.prepare(officialShape,medicalBundle,rewards);assert.equal(medicalProposal.completion_reason,'health_walkover');assert.equal(medicalProposal.loser_id,m.player1_id);assert.equal(medicalProposal.result.prize_money_earned,1000);
+const aiMed=structuredClone(med);aiMed.players[0].human=false;aiMed.players[0].travel=null;const aiBundle={...bundle,health:aiMed,health_sha:eligibility.prepare(officialShape,aiMed).eligibility_sha256};
+const aiProposal=rewardReview.prepare(officialShape,aiBundle,rewards);assert.equal(aiProposal.payment,null);assert.equal(aiProposal.result.ranking_points_earned,45);
+assert.equal(rewardReview.apply(officialShape,aiBundle,rewards,aiProposal.proposal_sha256,opening).state.transactions.length,0);
+for(const change of [x=>x.reward_rows=[],x=>x.reward_rows.push(x.reward_rows[0]),x=>x.currency='EUR',x=>x.last_schedule_week=2,x=>x.tournament_series_id=id(999),x=>x.reward_rows[0].ranking_points=-1]){
+ const x=structuredClone(rewards);change(x);assert.throws(()=>rewardReview.prepare(officialShape,bundle,x));
+}
+console.log('PASS integrated gross prize and pending ranking projection, medical/AI and zero reward, replay, conflict rejection and explicit balances');
