@@ -139,3 +139,5 @@ assert.throws(()=>weekly.apply(officialShape,tc,steps,ri.import_sha256,published
 assert.throws(()=>weekly.apply(officialShape,tc,steps,ri.import_sha256,rankingInventory,clk(369)),/not yet due/);
 const corrupt=structuredClone(published.state);corrupt.ranking.results.find(r=>r.competition===tc.competition_id).points++;assert.throws(()=>weekly.apply(officialShape,tc,steps,ri.import_sha256,corrupt,clk(375)));
 console.log('PASS complete tournament ranking import, Monday publication, points defence/expiry, ATP/WTA isolation, history, paused clock and idempotent replay');
+
+module.exports={officialShape,tc,steps,state,rankingInventory,published};
