@@ -21,7 +21,7 @@ function adaptMatch(source,context,round=null){
   check(['left','right'].includes(x.playing_hand)&&gear.includes(x.equipment_class)&&typeof x.equipment_evidence==='string'&&x.equipment_evidence.trim().length>0,'Explicit hand and reviewed equipment classification required');
   check(typeof p.preferred_surface==='string'&&['hard','clay','grass'].includes(p.preferred_surface.toLowerCase())&&typeof p.playing_style==='string','Explicit preference and style required');
   const skills={player_id:id,preferred_surface:p.preferred_surface,playing_style:p.playing_style};
-  for(const [group,keys] of Object.entries(groups))for(const k of keys){const v=p[group]?.[k];check(Number.isSafeInteger(v)&&v>=(k==='fatigue'?0:1)&&v<=100,'Missing or invalid raw '+k);skills[k]=v;}
+  for(const [group,keys] of Object.entries(groups))for(const k of keys){const v=p[group]?.[k];check(Number.isSafeInteger(v)&&v>=(['fatigue','lob','smash'].includes(k)?0:1)&&v<=100,'Missing or invalid raw '+k);skills[k]=v;}
   return {player:{id,first_name:'Review',last_name:'Player '+(i+1),playing_hand:x.playing_hand},skills,equipment:x.equipment_class};
  });
  const snapshot={schema:'ace-legacy-snapshot-v1',match:{status:m.status,surface,world:source.competition.world,category_code:s.category_code,draw_type:m.draw_type,tournament_name:s.name,city:s.city,country_code:s.country_code,round_label:m.round_label,scheduled_season_week:m.scheduled_season_week,scheduled_day:m.scheduled_day,scheduled_start_minute:m.scheduled_start_minute,court_number:m.court_number},players:converted,weather:{environment:w.environment,temperatureC:w.temperature_c,windKmh:w.wind_kmh,precipitation:w.precipitation}};

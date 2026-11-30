@@ -56,3 +56,41 @@ const mr=bundle(multiCatalog,'restore','multi-restore'),mf=bundle(multiCatalog,'
 const me={...entry,capture:multi,link:{...link(multi),restored_catalog_sha256:mr.receipt.sha256,reference_catalog_sha256:mf.receipt.sha256}};
 assert.equal(evaluate({restore:mr,reference:mf,restore_id:multi.restore_id,cases:[me]}).status,'linked_cohort_review_only');
 console.log('PASS catalog-consistent multiargument routine fingerprint and mandatory raw package hashes');
+
+const calibrated=require('./calibrated-authentic-review.cjs');
+const px=clone(raw);px.match.tournament_name='Review tournament';px.match.city='Review city';px.match.country_code='XX';px.weather={environment:'indoor',temperatureC:21,windKmh:0,precipitation:'none'};
+px.players.forEach((p,j)=>{p.player.id='p-'+String(j+1).repeat(32);p.player.first_name='Review';p.player.last_name='Player '+(j+1);p.skills.player_id=p.player.id;p.equipment='standard';});
+px.players[0].skills.lob=0;
+const ci=freeze({match_id:'m-'+'a'.repeat(32),competition_id:'c-'+'b'.repeat(32),source_revision:0,snapshot:px,seed:55,ace_version:calibrated.version});
+const cr=simulate(ci),cc=clone(capture);
+cc.match={...cc.match,id:ci.match_id,competition_id:ci.competition_id,player1_id:ci.player_ids[0],player2_id:ci.player_ids[1],winner_id:cr.winner_id,actual_duration_minutes:cr.actual_duration_minutes,started_at:'2026-01-01T10:00:00.000Z',completed_at:'2026-01-01T13:00:00.000Z'};
+cc.sets=cr.sets.map((x,j)=>({set_number:j+1,player1_games:x.games[0],player2_games:x.games[1],player1_tiebreak_points:x.tiebreak?.[0]??null,player2_tiebreak_points:x.tiebreak?.[1]??null,status:'completed'}));
+cc.stats=cr.stats.map((x,j)=>({player_id:ci.player_ids[j],...x}));
+cc.simulation={...cc.simulation,match_id:ci.match_id,engine_version:'base-v2.0',final_winner_id:cr.winner_id,total_games:cr.sets.reduce((n,x)=>n+x.games[0]+x.games[1],0),total_points:cr.stats.reduce((n,x)=>n+x.total_points_won,0),sets_payload:clone(cc.sets),player1_stats:cr.stats[0],player2_stats:cr.stats[1]};
+const routeMap=new Map(cc.routines.map(x=>[x.signature,x.definition_md5]));
+for(const [signature,hash] of Object.entries(calibrated.route))routeMap.set(signature,hash);
+cc.routines=[...routeMap].map(([signature,definition_md5])=>({signature,definition_md5}));
+const cat=clone(catalog);
+for(const x of cc.routines){const r=cat.routines.find(y=>y.signature===x.signature);if(r)r.hash=x.definition_md5;else cat.routines.push({name:x.signature.split('(')[0],signature:x.signature,hash:x.definition_md5,execute:Object.fromEntries(roles.map(r=>[r,r==='service_role']))});}
+const ar=bundle(cat,'restore','calibrated-restore'),af=bundle(cat,'reference','calibrated-reference');
+const scope={schema:'ace-calibrated-prematch-scope-v1',source_kind:'approved-private-restore',ai_only_attested:true,neutral_tactics_attested:true,standard_equipment_attested:true,no_active_injury_effects_attested:true,no_staff_effects_attested:true,frozen_before_execution_attested:true,pre_match_captured_at:'2026-01-01T09:00:00.000Z',pre_match_evidence_sha256:'a'.repeat(64)};
+const ce={input:ci,capture:cc,scope,cohort:'synthetic-fixture',focal_player_id:ci.player_ids[0],link:{...link(cc),input_sha256:ci.input_sha256,scope_sha256:digest(scope),restored_catalog_sha256:ar.receipt.sha256,reference_catalog_sha256:af.receipt.sha256}};
+const ca={restore:ar,reference:af,restore_id:cc.restore_id,cases:[ce]};
+const auth={schema:'ace-calibrated-review-authorization-v1',approval_reference:'SYNTHETIC-CI-ONLY',scope:calibrated.profile,restore_id:cc.restore_id,case_manifest_sha256:digest([calibrated.validateCase(ce)]),retention_until:'2099-01-01T00:00:00.000Z'};
+const accepted=calibrated.evaluateCalibrated(ca,auth);assert.equal(accepted.status,'linked_cohort_review_only');assert.equal(accepted.production_ready,false);assert.equal(accepted.source_authenticated,false);assert.equal(accepted.activation_authorized,false);assert.equal(accepted.cohort.paired_matches,1);
+for(const change of [
+ x=>x.input.ace_version='ace-context-0.5',x=>x.capture.simulation.engine_version='base-v1.1',
+ x=>x.input.snapshot.players[0].player.first_name='Unredacted',x=>x.input.snapshot.players[0].player.email='fixture@example.invalid',
+ x=>x.input.snapshot.players[0].equipment='performance',x=>x.scope.neutral_tactics_attested=false,x=>x.scope.ai_only_attested=false,
+ x=>x.scope.pre_match_captured_at='2026-01-01T11:00:00.000Z',x=>x.link.scope_sha256='f'.repeat(64),
+ x=>x.capture.routines.find(r=>r.signature==='public.simulate_tournament_match_v2(uuid, text)').definition_md5='f'.repeat(32),
+ x=>x.input.player_ids[0]='real-looking-id',x=>x.focal_player_id=null
+]){const v=clone(ce);change(v);assert.throws(()=>calibrated.evaluateCalibrated({...ca,cases:[v]},auth));}
+assert.throws(()=>calibrated.evaluateCalibrated(ca,{...auth,retention_until:'2000-01-01T00:00:00.000Z'}));
+assert.throws(()=>calibrated.evaluateCalibrated(ca,{...auth,case_manifest_sha256:'0'.repeat(64)}));
+assert.throws(()=>calibrated.evaluateCalibrated(ca,{}));
+const driftCat=clone(cat);driftCat.tables.find(x=>x.name==='public.tournament_matches').grants.authenticated.truncate=true;
+const blockedRestore=bundle(driftCat,'restore','blocked-restore');
+const blocked=calibrated.evaluateCalibrated({...ca,restore:blockedRestore},auth);
+assert.equal(blocked.status,'blocked_catalog_review');assert.equal(blocked.production_ready,false);
+console.log('PASS calibrated V2/0.7 minimized package scope, 12 case negative controls, 3 authorization negative controls and preserved catalog security block (synthetic only)');

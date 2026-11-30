@@ -19,7 +19,7 @@ function importSnapshot(raw){
 }
 function importPlayer({player,skills:s,equipment='standard'},surface){
   if(!player||!s||typeof player.id!=='string'||!player.id||s.player_id!==player.id)throw Error('Mismatched player and skills');
-  const selected=Object.fromEntries(skills.map(k=>[k,integer(s[k],k,k==='fatigue'?0:1,100)]));
+  const selected=Object.fromEntries(skills.map(k=>[k,integer(s[k],k,['fatigue','lob','smash'].includes(k)?0:1,100)]));
   selected.preferred_surface=string(s.preferred_surface??player.preferred_surface??'Hard','preferred surface').toLowerCase();
   const style=s.playing_style??player.playing_style??'All-court';
   if(!Object.hasOwn(styleMap,style))throw Error('Unsupported playing style');

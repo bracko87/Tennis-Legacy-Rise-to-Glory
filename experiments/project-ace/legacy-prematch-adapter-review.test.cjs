@@ -9,3 +9,8 @@ const gear=context();gear.players[0].equipment_class='performance';assert.notEqu
 const weather=context();weather.weather.wind_kmh=24;assert.notEqual(adaptMatch(source,weather).frozen.input_sha256,a.frozen.input_sha256);
 const ratings=context();ratings.players[0].profile.ratings.serve=99;assert.deepEqual(adaptMatch(source,ratings),a);
 console.log('PASS Legacy raw profile mapping, explicit context, deterministic Ace simulation, 13 negative boundaries, fatigue/equipment/weather binding and no derived rating double application');
+
+const zero=context();zero.players[0].profile.technical.lob=0;zero.players[1].profile.technical.smash=0;
+const za=adaptMatch(source,zero);assert.equal(za.frozen.snapshot.players[0].skills.lob,0);assert.equal(za.frozen.snapshot.players[1].skills.smash,0);assert.equal(simulate(za.frozen).status,'completed');
+for(const key of ['serve','lob','smash']){const invalid=context();invalid.players[0].profile.technical[key]=key==='serve'?0:-1;assert.throws(()=>adaptMatch(source,invalid));}
+console.log('PASS Legacy-valid zero lob/smash mapping; other skill bounds preserved');

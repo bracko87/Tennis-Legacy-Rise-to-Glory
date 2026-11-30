@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypt
 const {evaluate}=require('./authentic-shadow-evidence.cjs');
 const check=(v,m)=>{if(!v)throw Error(m)};
 const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
-function load(directory){
+function load(directory,{requireCalibrated=false}={}){
  const root=path.resolve(directory);check(fs.lstatSync(root).isDirectory(),'Package must be a real directory');
  let total=0;const seen=new Set();
  function read(name,expected,max){
@@ -30,17 +30,22 @@ function load(directory){
  const catalog=x=>({bytes:item(x.catalog,64*1024*1024),receipt:JSON.parse(item(x.receipt,4*1024*1024))});
  const restore=catalog(manifest.restore),reference=catalog(manifest.reference);
  const cases=manifest.cases.map(x=>JSON.parse(item(x,2*1024*1024)));
- const r=evaluate({restore,reference,restore_id:manifest.restore_id,cases});
+ const args={restore,reference,restore_id:manifest.restore_id,cases};
+ const calibrated=manifest.review_profile==='calibrated-v2-ai-neutral';
+ check(!requireCalibrated||calibrated,'Calibrated review profile required');
+ check(calibrated||manifest.review_profile===undefined,'Unknown review profile');
+ const r=calibrated?require('./calibrated-authentic-review.cjs').evaluateCalibrated(args,manifest.authorization):evaluate(args);
  return {...r,package_manifest_sha256:hash(manifestBytes),package_bytes:total};
 }
 if(require.main===module){
  try{
   check(process.argv.length===4,'Usage: authentic-shadow-package.cjs package-directory output.json');
-  check(process.env.ACE_SHADOW_PACKAGE_REVIEW==='offline-review-only','Explicit offline review opt-in required');
-  const result=load(process.argv[2]);
+  const mode=process.env.ACE_SHADOW_PACKAGE_REVIEW;
+  check(['offline-review-only','offline-calibrated-v2-only'].includes(mode),'Explicit offline review opt-in required');
+  const result=load(process.argv[2],{requireCalibrated:mode==='offline-calibrated-v2-only'});
   fs.writeFileSync(process.argv[3],JSON.stringify(result,null,2)+'\n',{flag:'wx',mode:0o600});
   console.log(JSON.stringify({status:result.status,production_ready:false}));
   process.exitCode=2;
- }catch(e){console.error(e.message);process.exitCode=2;}
+ }catch(e){console.error('Private package rejected; inspect locally. '+(process.env.ACE_SHADOW_PACKAGE_REVIEW==='offline-calibrated-v2-only'?'No private error detail printed.':e.message));process.exitCode=2;}
 }
 module.exports={load};
