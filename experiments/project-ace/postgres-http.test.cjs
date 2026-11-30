@@ -31,6 +31,10 @@ async function run(){
   const view=(await req('/api/match?id='+mine.id,'GET',undefined,a.token)).body;
   const patch={targetGame:view.nextCoachingGame,tactics:{serve:'Power serving'}};
   assert.equal((await req('/api/coach?id='+mine.id,'POST',patch,a.token,'https://untrusted.invalid')).status,403);
+  const beforeUnsupported=await store.read();
+  assert.equal((await req('/api/coach?id='+mine.id,'POST',{targetGame:view.nextCoachingGame,tactics:{servePlacement:'Wide'}},a.token)).status,400);
+  assert.equal((await req('/api/coach?id='+mine.id,'POST',{targetGame:view.nextCoachingGame,tactics:{servePlacement:'invalid'}},a.token)).status,400);
+  assert.deepEqual(await store.read(),beforeUnsupported);
   const cmd=await req('/api/coach?id='+mine.id,'POST',patch,a.token);assert.equal(cmd.status,200);assert.equal(cmd.body.ownPending.serve,'Power serving');
   assert.equal((await req('/api/logout','POST',{},a.token)).status,200);assert.equal((await req('/api/draw','GET',undefined,a.token)).status,403);
   await tick(3200000,3,11);await tick(3300000,4);await tick(4300000,4,11);

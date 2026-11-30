@@ -40,18 +40,22 @@ async function run(){
    await page.getByRole('button',{name:'Go to my next match'}).click();
    await page.getByRole('heading',{name:'Your match · live',exact:true}).waitFor();
   }
+  await a.getByText('Engine: '+version,{exact:true}).waitFor();
   await a.getByLabel('Serve',{exact:true}).selectOption('Power serving');
+  await a.getByLabel('Serve placement',{exact:true}).selectOption('Wide');
+  await b.getByLabel('Return position',{exact:true}).selectOption('Deeper');
   await b.getByLabel('Rally length',{exact:true}).selectOption('Shorten points');
   for(const page of [a,b]){
    const result=page.waitForResponse(res=>res.url().includes('/api/coach?')&&res.request().method()==='POST');
    await page.getByRole('button',{name:'Send next-game instructions'}).click();
-   const response=await result;assert.equal(response.status(),200);assert.equal((await response.json()).engineVersion,version);
+   const response=await result,body=await response.json();assert.equal(response.status(),200,JSON.stringify(body));assert.equal(body.engineVersion,version);assert.equal(page===a?body.ownPending.servePlacement:body.ownPending.returnPosition,page===a?'Wide':'Deeper');
   }
   await a.getByText(/Queued:.*Power serving/).waitFor();await b.getByText(/Queued:.*Shorten points/).waitFor();
   const state=await store.read(),mine=state.state.draw.scheduler.jobs.find(j=>j.playerKeys.includes('p0')&&j.status==='live'),peer=state.state.draw.scheduler.jobs.find(j=>j.playerKeys.includes('p2')&&j.status==='live');
   assert.ok(mine&&peer);
   ms=Math.max(mine.fixture.active.endAt,peer.fixture.active.endAt)+5000;await g.tick();
   await a.getByText(/Active:.*Power serving/).waitFor();await b.getByText(/Active:.*Shorten points/).waitFor();
+  await a.getByText(/Active:.*Serve placement: Wide/).waitFor();await b.getByText(/Active:.*Return position: Deeper/).waitFor();
   // Browser shutdown must not stop the worker or lose the committed commands.
   await A.ctx.close();await B.ctx.close();
   await tick(3200000,3,11);await tick(3300000,4);await tick(4300000,4,11);await tick(4400000,8);

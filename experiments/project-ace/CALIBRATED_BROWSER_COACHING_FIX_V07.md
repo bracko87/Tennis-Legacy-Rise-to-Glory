@@ -1,0 +1,5 @@
+# Calibrated browser coaching compatibility correction
+
+The 753bce4 PostgreSQL workflow passed the native database, security and build stages, but Chromium returned HTTP 400 instead of 200 on the coaching submission. Source inspection found that the React draft includes all active 0.7 tactical controls while the PostgreSQL gateway accepted only the five 0.5 controls. This change introduces version-aware UI choices, displays the actual engine, filters drafts by the current engine, extends gateway input validation to the enumerated extended fields, and retains per-checkpoint engine validation (invalid or unsupported tactics return 400 before persistence).
+
+The browser test now submits and verifies Wide serve placement and Deeper return positioning in addition to the prior controls. The default 0.5 HTTP test verifies rejection of extended/invalid controls without a database change. All prior engine parameters and production defaults remain unchanged. The new CI must pass before the local pilot is offered for personal acceptance. No production changes.

@@ -4,6 +4,7 @@ const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),
 const {createService,startLoop}=require('./postgres-service.cjs'),world=require('./world-demo.cjs'),{demo}=require('./tournament-http.cjs'),{canUse}=require('./match-service.cjs');
 const fail=(message,status)=>Object.assign(Error(message),{status});
 const fields={approach:['Defensive','Balanced','Aggressive'],rally:['Shorten points','Balanced rallies','Extend rallies'],serve:['Safe first serve','Balanced','Power serving'],returnGame:['Safe return','Balanced','Attack second serve'],target:['Automatic','Backhand','Forehand','Movement','Stamina']};
+const calibratedFields={...fields,...require('./tactical-v3-review.cjs').options};
 function gateway({auth,store,port=8768,reactDir=null,privatePlayer=null,now=Date.now,clock,createWorld=null}){
  const policy=auth.policy,principal={id:policy.adminId,verified:true,isAdmin:true};
  const service=createService({store,principal,policy,now,clock});
@@ -51,7 +52,7 @@ function gateway({auth,store,port=8768,reactDir=null,privatePlayer=null,now=Date
    if(route==='/api/match'&&req.method==='GET')return send(res,200,await service.match(id,p));
    if(['/api/coach','/api/heartbeat'].includes(route)&&req.method==='POST'){
     const x=await body(req);
-    if(route==='/api/coach'&&(!Number.isSafeInteger(x.targetGame)||x.targetGame<1||!x.tactics||typeof x.tactics!=='object'||Array.isArray(x.tactics)||!Object.keys(x.tactics).length||Object.entries(x.tactics).some(([k,v])=>!Object.hasOwn(fields,k)||!fields[k].includes(v))))throw fail('Invalid coaching instructions',400);
+    if(route==='/api/coach'&&(!Number.isSafeInteger(x.targetGame)||x.targetGame<1||!x.tactics||typeof x.tactics!=='object'||Array.isArray(x.tactics)||!Object.keys(x.tactics).length||Object.entries(x.tactics).some(([k,v])=>!Object.hasOwn(calibratedFields,k)||!calibratedFields[k].includes(v))))throw fail('Invalid coaching instructions',400);
     const result=await serial(async()=>{
      // Recheck session after waiting behind the worker.
      const current=await auth.authenticate(req.headers.authorization);if(!current||current.id!==p.id)throw fail('Session expired',403);

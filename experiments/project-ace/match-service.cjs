@@ -93,7 +93,7 @@ function coach(record,principal,policy,now,targetGame,patch){
  const expected=r.checkpoint.gameNumber+(r.active?2:1);
  if(targetGame!==expected)fail('Stale coaching window',409);
  // Validate without modifying the current checkpoint or opponent's tactics.
- engine.queueTactics(r.checkpoint,side,patch);
+ try{engine.queueTactics(r.checkpoint,side,patch);}catch(e){fail(e.message,400);}
  r.queued[side]={...r.queued[side],...patch};r.lastSeen[side]=now;r.revision++;return r;
 }
 function cleanEvent(e){
