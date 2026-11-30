@@ -24,6 +24,18 @@ function create(args,p,policy,raw){
  return {version:1,kind:'world',clock,anchor:clock,draw,config,admissions:[],completed:[],gates:[],ledger:l.create()};
 }
 function access(s,p,policy){return d.access(s.draw,p,policy);}
+// The demo may recover a late slot, but the original lastWeek remains
+// the settlement/publication boundary. Normal worlds never opt in.
+function syntheticOverrun(s,item,clock){
+ if(s.config.syntheticScheduleRecovery!==true||s.config.competition!=='private-cup-1'||s.config.series!=='private-cup'||s.draw.engineVersion!=='ace-calibrated-review-0.7')return null;
+ const first=c.slot(item.season,item.firstWeek,1,0)/c.DAY;
+ const current=Math.floor(clock.gameSeconds/c.DAY);
+ const currentWeek=item.firstWeek+Math.floor((current-first)/7);
+ const limit=Math.min(52,s.config.lastWeek+4);
+ if(currentWeek>limit||item.lastWeek>=limit)return null;
+ // Only one extra week beyond the current week, within the explicit cap.
+ return Math.min(limit,Math.max(item.lastWeek+1,currentWeek+1));
+}
 function target(s,j){
  const slot=s.config.slots.find(x=>x.id===j.id),m=s.draw.matches.find(x=>x.id===j.id);
  if(!slot||slot.phase!==m.phase)fail('Slot does not match draw phase',409);
@@ -48,8 +60,23 @@ function tick(state,raw,p,policy){
   if(j.requestedAt>now){gateStatus(s,item.id,'waiting_round_gap');continue;}
   const live=s.admissions.filter(x=>!s.completed.some(y=>y.id===x.id)).map(x=>({...x,status:'live'}));
   const earlier=held.filter(x=>x.id!==item.id&&s.draw.scheduler.jobs.find(j=>j.id===x.id).held&&!['waiting_live_conflict','blocked_injury','blocked'].includes(s.gates.find(g=>g.id===x.id)?.status)).map(x=>({...x,startMinute:c.slot(x.season,x.week,x.day,x.minute)/60}));
-  const result=g.plan(item,[...live,...s.completed.filter(x=>x.completionReason!=='health_walkover'),...earlier],clock.gameSeconds,clock.speed);gateStatus(s,item.id,result.status);
-  if(result.status==='rescheduled'){Object.assign(s.config.slots.find(x=>x.id===item.id),{week:result.week,day:result.day,minute:result.minute,court:result.court});continue;}
+  const resources=[...live,...s.completed.filter(x=>x.completionReason!=='health_walkover'),...earlier];
+  let result=g.plan(item,resources,clock.gameSeconds,clock.speed);
+  const slot=s.config.slots.find(x=>x.id===item.id);
+  if(result.status==='blocked'&&result.reason==='no_safe_slot_in_phase'){
+   const lastWeek=syntheticOverrun(s,item,clock);
+   if(lastWeek!==null){
+    const recovered=g.plan({...item,lastWeek},resources,clock.gameSeconds,clock.speed);
+    // Never force admission or fabricate a finish. Only persist a legal
+    // future slot returned by the existing resource/rest planner.
+    if(recovered.status==='rescheduled'){
+     slot.lastWeek=lastWeek;
+     result=recovered;
+    }else if(recovered.status==='waiting_live_conflict')result=recovered;
+   }
+  }
+  gateStatus(s,item.id,result.status);
+  if(result.status==='rescheduled'){Object.assign(slot,{week:result.week,day:result.day,minute:result.minute,court:result.court});continue;}
   if(result.status!=='ready')continue;
   if(s.config.medicalWalkovers===true){
    const receipt=medical.resolve(s.draw,j,day,now);

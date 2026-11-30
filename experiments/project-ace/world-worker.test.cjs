@@ -35,3 +35,45 @@ const blocked=demo.create(args,p,policy,0);blocked.draw.worldSupport.players.p0.
 let b=w.tick(blocked,raw(5000,at(1),60),p,policy);b=w.tick(b,raw(1000000,at(1)+3600,60),p,policy);b=w.tick(b,raw(1100000,at(2),60),p,policy);b=w.tick(b,raw(2100000,at(2)+3600,60),p,policy);b=w.tick(b,raw(2200000,at(3),60),p,policy);
 assert.equal(b.gates.find(x=>x.id==='draw-4').status,'blocked_injury');assert.equal(b.draw.scheduler.jobs.find(x=>x.id==='draw-4').status,'scheduled');
 console.log('PASS unified calendar-gated draw, multiplayer ownership, private settlement, career support, persistence, ranking publication and injury admission hold');
+
+ // Personal acceptance regression: five receipts, already-published
+ // semifinal payout, final blocked beyond the original week.
+ const lateVersion='ace-calibrated-review-0.7';
+ let late=demo.create({...args,engineVersion:lateVersion},p,policy,0);
+ delete late.config.syntheticScheduleRecovery; // simulate old persisted world
+ const lateTick=(ms,game)=>{late=w.tick(late,raw(ms,game,60),p,policy);};
+ lateTick(5000,at(1));lateTick(1000000,at(1)+3600);
+ lateTick(1100000,at(2));lateTick(2100000,at(2)+3600);
+ lateTick(2200000,at(3));lateTick(3200000,at(3)+3600);
+ assert.equal(late.draw.scheduler.receipts.length,5);
+ const lateDay=c.slot(1,2,4,235); // absolute day 12, 03:55
+ lateTick(3300000,lateDay);
+ assert.equal(late.gates.find(x=>x.id==='draw-6').status,'blocked');
+ const receipts=structuredClone(late.draw.scheduler.receipts),ledger=structuredClone(late.ledger),support=structuredClone(late.draw.worldSupport.events);
+ assert.ok(ledger.results.some(x=>x.player==='p0'&&x.status==='published'));
+ const prior=late;late=demo.enableScheduleRecovery(late);
+ assert.deepEqual(late.ledger,prior.ledger);assert.deepEqual(late.draw,prior.draw);
+ assert.equal(demo.enableScheduleRecovery(late),late);
+ assert.throws(()=>demo.enableScheduleRecovery({...late,config:{...late.config,competition:'other'}}));
+ lateTick(3300001,lateDay);
+ assert.equal(late.gates.find(x=>x.id==='draw-6').status,'rescheduled');
+ assert.equal(late.config.lastWeek,1);
+ const finalSlot=late.config.slots.find(x=>x.id==='draw-6');
+ assert.equal(finalSlot.week,2);assert.ok(finalSlot.lastWeek<=5);
+ const due=c.slot(1,finalSlot.week,finalSlot.day,finalSlot.minute);
+ lateTick(3400000,due);
+ assert.equal(late.gates.find(x=>x.id==='draw-6').status,'ready');
+ lateTick(4400000,due+3600);
+ assert.equal(late.draw.phase,'completed');assert.equal(late.draw.scheduler.receipts.length,6);
+ assert.deepEqual(late.draw.scheduler.receipts.slice(0,5),receipts);
+ assert.deepEqual(late.draw.worldSupport.events.filter(x=>x.matchId!=='draw-6'),support);
+ for(const row of ledger.results)assert.deepEqual(late.ledger.results.find(x=>x.player===row.player),row);
+ for(const tx of ledger.transactions)assert.deepEqual(late.ledger.transactions.find(x=>x.key===tx.key),tx);
+ assert.equal(late.ledger.results.length,7);assert.equal(new Set(late.ledger.transactions.map(x=>x.key)).size,late.ledger.transactions.length);
+ const settled=structuredClone(late.ledger);lateTick(4400001,due+3600);assert.deepEqual(late.ledger,settled);
+ // Normal worlds and expired recovery caps must fail closed.
+ let capped=demo.enableScheduleRecovery(prior);
+ capped=w.tick(capped,raw(3300001,c.slot(1,6,1,600),60),p,policy);
+ assert.equal(capped.gates.find(x=>x.id==='draw-6').status,'blocked');
+ assert.equal(capped.draw.scheduler.receipts.length,5);
+ console.log('PASS late synthetic final recovery, strict normal phase, bounded recovery, original receipts, prior ranking and prize preservation, idempotent closure');

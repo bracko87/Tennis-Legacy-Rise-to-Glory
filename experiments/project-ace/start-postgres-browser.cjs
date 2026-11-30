@@ -15,6 +15,12 @@ async function main(){
  const existing=await store.read();
  if(existing&&(existing.state.draw.owner!==auth.policy.adminId||(existing.state.draw.peerOwner??null)!==auth.policy.syntheticId))throw Error('Existing review world belongs to a different test configuration');
  if(existing&&(existing.state.draw.engineVersion??'ace-context-0.5')!==version)throw Error('Existing review world uses a different engine; choose a fresh world ID');
+ // Explicit local operator opt-in for already-created synthetic worlds.
+ if(process.env.ACE_REVIEW_RECOVER_SCHEDULE==='1'){
+  if(version!=='ace-calibrated-review-0.7'||!existing)throw Error('Existing calibrated synthetic world required for recovery');
+  const recovered=require('./world-demo.cjs').enableScheduleRecovery(existing.state);
+  if(recovered!==existing.state){await store.save(existing.revision,recovered);console.log('Enabled bounded synthetic schedule recovery; existing receipts retained');}
+ }
  const reactDir=path.join(__dirname,'react-dist');if(!['index.html','react.js','react.css'].every(f=>fs.existsSync(path.join(reactDir,f))))throw Error('Build the isolated React pilot first');
  const privatePlayer=process.env.ACE_PLAYER_FILE?JSON.parse(fs.readFileSync(process.env.ACE_PLAYER_FILE,'utf8')):null;
  if(privatePlayer){if(privatePlayer.schema!=='ace-player-v1')throw Error('Invalid private profile');require('./legacy-snapshot.cjs').importPlayer(privatePlayer,'hard');}

@@ -16,9 +16,9 @@ async function api(url:string,token:string,method='GET',body?:Json,signal?:Abort
  const data=await r.json();if(!r.ok)throw Object.assign(Error(data.error||'Request failed'),{status:r.status});return data
 }
 function App(){
- const [token,setToken]=useState(''),[source,setSource]=useState(''),[backend,setBackend]=useState(''),[section,setSection]=useState('tournament'),[isAdmin,setIsAdmin]=useState(false),[peerEnabled,setPeerEnabled]=useState(false),[peerMode,setPeerMode]=useState('hybrid'),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[draw,setDraw]=useState<Json>(null),[match,setMatch]=useState<Json>(null),[selected,setSelected]=useState(''),[error,setError]=useState(''),[empty,setEmpty]=useState(false),[surface,setSurface]=useState('hard'),[mode,setMode]=useState('hybrid'),[pace,setPace]=useState('standard'),[draft,setDraft]=useState<Record<string,string>>({...defaults}),[dirty,setDirty]=useState(false),[busy,setBusy]=useState(false)
+ const [token,setToken]=useState(''),[source,setSource]=useState(''),[backend,setBackend]=useState(''),[section,setSection]=useState('tournament'),[isAdmin,setIsAdmin]=useState(false),[peerEnabled,setPeerEnabled]=useState(false),[peerMode,setPeerMode]=useState('hybrid'),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[draw,setDraw]=useState<Json>(null),[match,setMatch]=useState<Json>(null),[selected,setSelected]=useState(''),[error,setError]=useState(''),[pollError,setPollError]=useState(''),[empty,setEmpty]=useState(false),[surface,setSurface]=useState('hard'),[mode,setMode]=useState('hybrid'),[pace,setPace]=useState('standard'),[draft,setDraft]=useState<Record<string,string>>({...defaults}),[dirty,setDirty]=useState(false),[busy,setBusy]=useState(false)
  const generation=useRef(0),lock=useRef(false),lastHeartbeat=useRef({id:'',at:0})
- function logout(){const old=token;if(old&&backend==='postgres-review')void api('/api/logout',old,'POST',{}).catch(()=>{});generation.current++;lastHeartbeat.current={id:'',at:0};setBackend('');setSection('tournament');setToken('');setSource('');setIsAdmin(false);setPeerEnabled(false);setDraw(null);setMatch(null);setSelected('');setEmpty(false);setDirty(false);setPassword('');setError('')}
+ function logout(){const old=token;if(old&&backend==='postgres-review')void api('/api/logout',old,'POST',{}).catch(()=>{});generation.current++;lastHeartbeat.current={id:'',at:0};setBackend('');setSection('tournament');setToken('');setSource('');setIsAdmin(false);setPeerEnabled(false);setDraw(null);setMatch(null);setSelected('');setEmpty(false);setDirty(false);setPassword('');setError('');setPollError('')}
  function select(id:string){generation.current++;setSelected(id);setSection('match');setMatch(null);setDirty(false);setDraft({...defaults})}
  useEffect(()=>{
   if(!token)return
@@ -29,11 +29,12 @@ function App(){
    setDraw(d);setEmpty(false)
    const own=d.matches.find((m:Json)=>m.players.includes(d.managedPlayer)&&m.status!=='completed')
    const id=selected||own?.id||d.matches.find((m:Json)=>m.status==='live')?.id||d.matches.at(-1)?.id
-   if(!selected&&id){setSelected(id);return}
+   if(!selected&&id){setPollError('');setSelected(id);return}
    if(id){let m=await api('/api/match?id='+encodeURIComponent(id),token,'GET',undefined,abort.signal);if(dead)return
     if(m.managed&&m.status==='live'&&(lastHeartbeat.current.id!==id||Date.now()-lastHeartbeat.current.at>=10000)){m=await api('/api/heartbeat?id='+encodeURIComponent(id),token,'POST',{},abort.signal);lastHeartbeat.current={id,at:Date.now()}}
     if(!dead&&!lock.current){setMatch(m);if(!dirty)setDraft(draftFor(m,{...defaults,...m.activeTactics,...m.ownPending}))}}
-  }catch(e:any){if(!dead){if(e.status===404)setEmpty(true);else if(e.status===403)logout();else if(e.name!=='AbortError')setError(e.message)}}finally{if(!dead)timer=setTimeout(poll,1000)}}
+   if(!dead)setPollError('')
+  }catch(e:any){if(!dead){if(e.status===404)setEmpty(true);else if(e.status===403)logout();else if(e.name!=='AbortError')setPollError(e.message)}}finally{if(!dead)timer=setTimeout(poll,1000)}}
   void poll();return()=>{dead=true;abort.abort();clearTimeout(timer)}
  },[token,selected,dirty])
  async function action(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError('');try{await fn()}catch(e:any){setError(e.message)}finally{lock.current=false;setBusy(false)}}
@@ -44,6 +45,7 @@ function App(){
  return <main className="ace-react">
  <header><small>TENNIS LEGACY / PRIVATE DEVELOPMENT</small><h1>Project Ace · Tournament</h1><p>Isolated React pilot — no official career effects</p>{token&&<button onClick={logout}>Sign out</button>}</header>
  {error&&<p role="alert">{error}</p>}
+ {pollError&&<p role="status">Connection interrupted: {pollError} · Retrying automatically</p>}
  {!token?<section><h2>Local review account</h2><form onSubmit={e=>{e.preventDefault();void action(async()=>{const s=await api('/api/login','','POST',{email,password});setToken(s.token);setBackend(s.backend||'file-review');setSource(s.profileSource);setIsAdmin(s.admin===true);setPeerEnabled(s.peerEnabled===true);setPassword('')})}}><label>Email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} required/></label><label>Temporary local password<input type="password" value={password} onChange={e=>setPassword(e.target.value)} required/></label><button disabled={busy}>Sign in</button></form></section>:<>
  <p>{source==='private-import'?'Private imported profile for new tournament':'Synthetic profiles'} · Local test only</p>
  {empty&&!isAdmin&&<section><h2>Waiting for administrator to create a tournament</h2></section>}

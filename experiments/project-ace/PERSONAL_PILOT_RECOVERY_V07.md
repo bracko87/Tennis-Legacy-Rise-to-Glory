@@ -1,0 +1,11 @@
+# Personal pilot calendar and connection correction (Steps 46–47)
+
+Observed personal synthetic Ace 0.7 pilot: valid three-set semifinal, 5 of 6 matches completed, final blocked at week 1 day 6 while the accelerated calendar was already on absolute day 12. Player balance $3,000, 90 published ranking points, racket 19%. The phase planner correctly refused an expired phase; the combination of real-time point delays and the synthetic accelerated clock can overrun a week. The old React polling error was retained even after successful polling.
+
+This change permits only the explicitly marked calibrated private-cup-1 synthetic demo to extend an unplayed blocked slot's admission window, at most four weeks beyond the original competition week and never beyond week 52. Existing planner still checks playing hours, rest, feeder readiness, live resource conflicts, court availability and health. Only an actually safe future slot returned by the planner is persisted. Ordinary worlds and production have no change. Original competition lastWeek is deliberately unchanged, preserving already published results and original ranking boundary; late final settlement is still append-only. This is a private recovery policy, not a proposed production rule.
+
+New calibrated demo worlds opt in automatically. An existing stopped private synthetic world requires ACE_REVIEW_RECOVER_SCHEDULE=1 on the updated local launcher; its state is changed only by adding the recovery flag through normal compare-and-swap persistence. Old receipt, career, financial and ranking records are retained. The recovery cap may intentionally leave a severely overdue world blocked; no clock rewinds or fabricated results. Do not copy a running database or use this on real data.
+
+Connection messages are now separate from command errors and disappear after a successful polling cycle. No new buttons, tournament format changes or match engine coefficient changes. Earlier ACE_STALE_CLOCK warnings have not been independently reproduced or repaired here.
+
+Tests: local late-final regression models five completed receipts and published semifinal before opt-in, then legal rescheduling, actual final, preserved previous results, idempotence and cap rejection. Browser test injects a temporary failed draw poll and checks recovery. Runtime CI pending. Production untouched.

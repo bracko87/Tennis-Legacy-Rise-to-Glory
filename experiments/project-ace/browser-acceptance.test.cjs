@@ -30,6 +30,16 @@ async function run(){
   browser=await chromium.launch({headless:true});
   const A=await context(),B=await context(),a=A.page,b=B.page;
   await login(a,'admin@example.invalid','admin-pass');await login(b,'ace-peer@example.invalid','peer-pass');
+  // Simulate one transient polling failure and verify the banner clears
+  // on a later successful response, without logging out or restarting.
+  let failPoll=true;
+  const route=async r=>{if(failPoll&&r.request().method()==='GET')return r.abort('failed');return r.continue();};
+  await a.route('**/api/draw',route);
+  await a.getByText(/Connection interrupted:.*Retrying automatically/).waitFor();
+  failPoll=false;
+  await a.getByText(/Connection interrupted:.*Retrying automatically/).waitFor({state:'hidden'});
+  await a.unroute('**/api/draw',route);
+  assert.equal(await a.getByRole('button',{name:'Sign out'}).count(),1);
   await tick(5000,1);await a.getByText('qualification · R1 · live',{exact:true}).first().waitFor();
   await b.getByText('qualification · R1 · live',{exact:true}).first().click();
   await b.getByRole('heading',{name:'Spectating · live',exact:true}).waitFor();
