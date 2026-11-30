@@ -16,7 +16,7 @@ const copy=x=>JSON.parse(canonical(x));
 function freeze({match_id,competition_id,source_revision,snapshot,seed,ace_version='ace-context-0.5'}){
  check(id(match_id)&&id(competition_id)&&integer(source_revision,0,Number.MAX_SAFE_INTEGER)&&integer(seed,0,4294967295),'Invalid frozen identity or seed');
  const imported=importSnapshot(snapshot);
- check(['ace-poc-0.1','ace-tactical-0.4','ace-context-0.5'].includes(ace_version),'Unsupported Ace version');
+ check(['ace-poc-0.1','ace-tactical-0.4','ace-context-0.5','ace-calibrated-review-0.7'].includes(ace_version),'Unsupported Ace version');
  const player_ids=snapshot.players.map(p=>p.player.id);check(player_ids.every(id),'Invalid participant identity');
  const body={schema:'ace-shadow-input-v1',match_id,competition_id,source_revision,player_ids,seed,ace_version,snapshot:copy(snapshot),format:{surface:imported.surface,best_of:imported.bestOf,world:imported.detail.world,draw_type:imported.detail.draw_type}};
  return {...body,input_sha256:digest(body)};

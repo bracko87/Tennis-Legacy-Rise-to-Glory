@@ -3,7 +3,8 @@
 const tactical=require('./tactical-v2.cjs');
 const context=require('./match-context.cjs');
 const extended=require('./tactical-v3-review.cjs');
-const reviewV3=s=>s.version==='ace-tactical-review-0.6';
+const calibrated=s=>s.version==='ace-calibrated-review-0.7';
+const reviewV3=s=>s.version==='ace-tactical-review-0.6'||calibrated(s);
 const enhanced=s=>s.version==='ace-context-0.5'||reviewV3(s);
 const modern=s=>enhanced(s)||s.version==='ace-tactical-0.4';
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
@@ -26,7 +27,7 @@ function profile(p){
 }
 function draw(s){s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;return s.rng/4294967296;}
 function createMatch({players,seed=1,surface='hard',bestOf=3,version='ace-poc-0.1',weather=context.environment()}){
- if(!['ace-poc-0.1','ace-tactical-0.4','ace-context-0.5','ace-tactical-review-0.6'].includes(version))throw Error('Unknown engine version');
+ if(!['ace-poc-0.1','ace-tactical-0.4','ace-context-0.5','ace-tactical-review-0.6','ace-calibrated-review-0.7'].includes(version))throw Error('Unknown engine version');
  if(!Array.isArray(players)||players.length!==2||!Number.isInteger(seed)||seed<0||seed>4294967295||!['hard','grass','clay'].includes(surface)||![3,5].includes(bestOf))throw Error('Invalid match setup');
  const s={version,surface,bestOf,rng:seed,players:players.map(profile),tactics:[{...balanced},{...balanced}],pending:[null,null],sets:[0,0],games:[0,0],completedSets:[],gameNumber:0,totalPoints:0,stats:players.map(()=>({points:0,servicePoints:0,firstIn:0,aces:0,doubleFaults:0,unforcedErrors:0})),events:[],winner:null,status:'ready'};
  if(enhanced(s)){s.weather=context.validateWeather(weather);s.players.forEach((p,i)=>Object.assign(p,context.metadata(players[i])));}
@@ -41,8 +42,8 @@ function queueTactics(state,side,patch){
  validateTactics(patch,state.version);const s=clone(state);
  s.pending[side]={...s.pending[side],...patch};return s;
 }
-function effective(p,t){
- const expression=p.sharpness===undefined?clamp((1-.22*(p.fatigue/100)**1.5)*(.96+.0004*p.focus),.65,1):(1-.12*(p.fatigue/100)**1.35)*(.94+.06*p.sharpness/100)*(.96+.04*(p.focus*.45+p.confidence*.30+p.morale*.25)/100)*(p.surfaceMultiplier??1);
+function effective(p,t,fatigueCoefficient=.12){
+ const expression=p.sharpness===undefined?clamp((1-.22*(p.fatigue/100)**1.5)*(.96+.0004*p.focus),.65,1):(1-fatigueCoefficient*(p.fatigue/100)**1.35)*(.94+.06*p.sharpness/100)*(.96+.04*(p.focus*.45+p.confidence*.30+p.morale*.25)/100)*(p.surfaceMultiplier??1);
  const rawServe=p.rawServe??p.serve;
  const agg=t.approach==='Aggressive'?1:t.approach==='Defensive'?-1:0;
  const power=t.serve==='Power serving'?1:t.serve==='Safe first serve'?-1:0;
@@ -55,13 +56,16 @@ function wing(t,opp){
  return 0;
 }
 function effectiveFor(s,p,t){
- const x=enhanced(s)?context.effective(p,t,s.weather,effective):effective(p,t);
+ const x=enhanced(s)?context.effective(p,t,s.weather,calibrated(s)?(p,t)=>effective(p,t,.06):effective):effective(p,t);
  if(!reviewV3(s))return x;
  const m=p.equipmentMultipliers;
  return {...x,serve:clamp(x.serve*m.serve,0,100),ret:clamp(x.ret*m.return,0,100),rally:clamp(x.rally*m.rally,0,100)};
 }
 function probabilities(s,server,first){
- if(reviewV3(s))return extended.probabilities(s,server,first,(p,t)=>effectiveFor(s,p,t));
+ if(reviewV3(s)){
+  const q=extended.probabilities(s,server,first,(p,t)=>effectiveFor(s,p,t));
+  return calibrated(s)?{...q,firstIn:clamp(q.firstIn+.06,.45,.80)}:q;
+ }
  if(enhanced(s))return tactical.probabilities(s,server,first,(p,t)=>effectiveFor(s,p,t));
  if(s.version==='ace-tactical-0.4')return tactical.probabilities(s,server,first,effective);
  const receiver=1-server,a=s.players[server],b=s.players[receiver],ta=s.tactics[server],tb=s.tactics[receiver],x=effective(a,ta),y=effective(b,tb);
