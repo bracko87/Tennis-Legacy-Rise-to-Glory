@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),{open}=require('./legacy-integrated-persistence.cjs'),{connection}=require('./postgres-store.cjs'),{digest}=require('./shadow-comparison.cjs');
-const {officialShape,tc,steps,state,rankingInventory,published}=require('./legacy-prematch-effects-review.test.cjs');
+const {officialShape,tc,steps,state,rankingInventory,published}=require('./legacy-prematch-effects-review.test.cjs').calibratedFixture();
 const id='integrated-replay-ci',db=connection(),lit=x=>"convert_from(decode('"+Buffer.from(String(x)).toString('base64')+"','base64'),'UTF8')",json=x=>lit(JSON.stringify(x))+'::jsonb';
 async function main(){
  assert.throws(()=>open(id,{...process.env,ACE_INTEGRATED_REPLAY:'off'}));
@@ -27,6 +27,9 @@ async function main(){
   assert.equal((await store.advance(i,'match-'+i,{kind:'append',step:steps[i]})).revision,i+1);
  }
  const terminal=await store.read();assert.deepEqual(terminal.payload.tournament,state);
+ assert.equal(terminal.payload.config.review_engine_version,'ace-calibrated-review-0.7');
+ assert.ok(terminal.payload.tournament.receipts.slice(1).every(r=>r.review_engine_version==='ace-calibrated-review-0.7'));
+ assert.equal(terminal.payload.tournament.receipts[0].review_engine_version,null);
  const clock=d=>({game_second:d*86400,speed:6,paused:false});
  const p1={kind:'publish',clock:clock(374)};
  assert.equal((await open(id).advance(7,'stage',p1)).revision,8);
@@ -43,6 +46,6 @@ async function main(){
  await assert.rejects(db.sql("UPDATE ace_integrated_replay_fixture.checkpoint SET revision=99 WHERE id='integrated-replay-ci';"));
  await assert.rejects(db.sql("INSERT INTO ace_integrated_replay_fixture.prize_receipt VALUES('integrated-replay-ci','fake','{}');"));
  const retry=await store.advance(7,'stage',p1);assert.equal(retry.status,'already_committed');assert.equal(retry.revision,8);
- console.log('PASS durable 7 match receipts, 8 results, 4 prizes, 8 new ranking contributions, fresh connections, concurrent exact retry, CAS race, rejected mutation and rollback');
+ console.log('PASS calibrated 0.7 durable 7 match receipts, 8 results, 4 prizes, 8 new ranking contributions, fresh connections, concurrent exact retry, CAS race, rejected mutation and rollback');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

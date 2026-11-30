@@ -74,14 +74,15 @@ function prepare(source,e,round=null){
  const body={schema:'ace-legacy-match-eligibility-review-v1',review_only:true,production_ready:false,activation_authorized:false,source_authenticated:false,admission_sha256:admission.source_sha256,match_id:m.id,match_updated_at:m.updated_at,competition_id:m.competition_id,absolute_day:day,target_absolute_minute:minute,players,decision,winner_id:winner,blockers,...(round===null?{}:{round_chain_sha256:require('./legacy-tournament-replay-review.cjs').resolved(source,m.id,round).chain})};
  return {...body,eligibility_sha256:digest(body)};
 }
-function execute(source,e,expectedSha,context=null,observations=null,expectedEffectsSha=null,round=null){
+function execute(source,e,expectedSha,context=null,observations=null,expectedEffectsSha=null,round=null,version='ace-tactical-review-0.6'){
+ check(['ace-tactical-review-0.6','ace-calibrated-review-0.7'].includes(version),'Unsupported eligibility review engine');
  const gate=prepare(source,e,round);
  check(gate.eligibility_sha256===expectedSha,'Eligibility evidence changed');
  if(gate.decision==='hold')return {review_only:true,production_ready:false,status:'held',eligibility_sha256:expectedSha,blockers:gate.blockers};
  if(gate.decision==='medical_walkover_review')return {review_only:true,production_ready:false,status:'walkover_review',completion_reason:'health_walkover',winner_id:gate.winner_id,match_id:gate.match_id,score:'W/O',total_points:0,total_games:0,sets:[],stats:[],engine_started:false,eligibility_sha256:expectedSha};
  check(context?.match_id===gate.match_id&&context.match_updated_at===gate.match_updated_at&&context.competition_id===gate.competition_id,'Simulation context does not match eligibility');
  check(Array.isArray(observations)&&observations.length===2&&observations.every((o,i)=>o.player_id===gate.players[i].player_id&&o.evidence_revision===gate.players[i].evidence_revision&&o.equipment?.human===gate.players[i].human),'Simulation evidence revision or participant mismatch');
- const result=effects.simulate(source,context,observations,expectedEffectsSha,'ace-tactical-review-0.6',round);
+ const result=effects.simulate(source,context,observations,expectedEffectsSha,version,round);
  return {review_only:true,production_ready:false,status:'simulated_review',eligibility_sha256:expectedSha,result};
 }
 module.exports={prepare,execute,health,travel};

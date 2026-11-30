@@ -9,6 +9,7 @@ const fields=['serve_pct','return_pct','rally_pct','net_pct','focus_pct','stamin
 const slots=['racket','shoes','apparel'];
 const options={approach:['Defensive','Balanced','Aggressive'],rally:['Shorten points','Balanced rallies','Extend rallies'],serve:['Safe first serve','Balanced','Power serving','Serve + 1'],servePlacement:['Automatic','Wide','Body','T'],returnGame:['Safe return','Balanced','Aggressive return','Attack second serve'],returnPosition:['Normal','Closer','Deeper'],courtPosition:['Deep baseline','Normal baseline','Inside baseline','Net attack'],target:['Automatic','Backhand','Forehand','Movement','Stamina','Second serve'],risk:['Safe','Balanced','Aggressive']};
 const implemented={approach:options.approach,rally:options.rally,serve:options.serve.slice(0,3),returnGame:['Safe return','Balanced','Attack second serve'],target:options.target.slice(0,5)};
+const extendedVersion=v=>v==='ace-tactical-review-0.6'||v==='ace-calibrated-review-0.7';
 const neutralOnly={servePlacement:'Automatic',returnPosition:'Normal',courtPosition:'Normal baseline',risk:'Balanced'};
 // SQL migration 20261103213000: explicit raw equipment support, independent missing flags.
 // Bounds here are review input hygiene, not authoritative catalogue ranges.
@@ -25,20 +26,20 @@ function equipmentProjection(e,temperature){
  return {human:e.human,support,missing,climate,pct,multipliers};
 }
 function tacticProjection(t,version='ace-context-0.5'){
- check(['ace-context-0.5','ace-tactical-review-0.6'].includes(version),'Unsupported review engine');
+ check((version==='ace-context-0.5'||extendedVersion(version)),'Unsupported review engine');
  check(t&&['match_override','tournament_default','automatic_default','ai_automatic'].includes(t.source),'Explicit effective tactic source required');
  check(['Balanced','Attack','Counterpunch','Serve + 1','Defensive / Grind','Net Attack'].includes(t.preset),'Invalid tactic preset');
  const observed={source:t.source,preset:t.preset},mapped={},unsupported=[];
  for(const [k,values] of Object.entries(options)){
   const v=t[k];check(values.includes(v),'Invalid tactic '+k);observed[k]=v;
-  if(version==='ace-tactical-review-0.6')mapped[k]=v;
+  if(extendedVersion(version))mapped[k]=v;
   else if(Object.hasOwn(implemented,k)){if(implemented[k].includes(v))mapped[k]=v;else unsupported.push(k);}
   else if(v!==neutralOnly[k])unsupported.push(k);
  }
  return {observed,mapped,unsupported};
 }
 function prepare(source,context,observations,version='ace-context-0.5',round=null){
- check(['ace-context-0.5','ace-tactical-review-0.6'].includes(version),'Unsupported review engine');
+ check((version==='ace-context-0.5'||extendedVersion(version)),'Unsupported review engine');
  check(Array.isArray(observations)&&observations.length===2,'Two ordered equipment and tactic observations required');
  // The old class is deliberately neutralized; never apply both an approximate class and numeric support.
  const neutral={...context,players:context.players.map(x=>({...x,equipment_class:'standard'}))};
@@ -51,7 +52,7 @@ function prepare(source,context,observations,version='ace-context-0.5',round=nul
   return {player_id:o.player_id,evidence_revision:o.evidence_revision,equipment,tactic};
  });
  const blockers=projected.flatMap((p,i)=>p.tactic.unsupported.map(k=>'player '+(i+1)+': unsupported tactic '+k));
- const body={schema:'ace-legacy-prematch-effects-review-v1',review_only:true,production_ready:false,activation_authorized:false,source_authenticated:false,base,projected,blockers,...(version==='ace-tactical-review-0.6'?{review_engine_version:version}:{})};
+ const body={schema:'ace-legacy-prematch-effects-review-v1',review_only:true,production_ready:false,activation_authorized:false,source_authenticated:false,base,projected,blockers,...(extendedVersion(version)?{review_engine_version:version}:{})};
  return {...body,review_sha256:digest(body)};
 }
 function simulate(source,context,observations,expectedSha,version='ace-context-0.5',round=null){
@@ -61,11 +62,11 @@ function simulate(source,context,observations,expectedSha,version='ace-context-0
  const input=importSnapshot(review.base.frozen.snapshot);
  // Review approximation: apply SQL-equivalent multipliers to Ace's raw-derived
  // ratings, before Ace condition/weather/style. Net and overall are audit-only.
- const players=input.players.map((p,i)=>{const m=review.projected[i].equipment.multipliers;return version==='ace-tactical-review-0.6'?{...p,equipmentMultipliers:{serve:m.serve,return:m.return,rally:m.rally}}:{...p,serve:clamp(p.serve*m.serve,0,100),return:clamp(p.return*m.return,0,100),rally:clamp(p.rally*m.rally,0,100)}});
+ const players=input.players.map((p,i)=>{const m=review.projected[i].equipment.multipliers;return extendedVersion(version)?{...p,equipmentMultipliers:{serve:m.serve,return:m.return,rally:m.rally}}:{...p,serve:clamp(p.serve*m.serve,0,100),return:clamp(p.return*m.return,0,100),rally:clamp(p.rally*m.rally,0,100)}});
  let s=engine.createMatch({players,seed:review.base.frozen.seed,surface:input.surface,bestOf:input.bestOf,weather:input.weather,version});
  for(let i=0;i<2;i++)s=engine.queueTactics(s,i,review.projected[i].tactic.mapped);
  let games=0;while(s.status!=='completed'){check(++games<=100,'Match game safety limit');s=engine.stepGame(s);}
  const points=s.events.filter(x=>x.kind==='point');check(points.length===s.totalPoints,'Point accounting mismatch');
- return {schema:'ace-legacy-prematch-effects-simulation-review-v1',review_only:true,production_ready:false,activation_authorized:false,review_sha256:review.review_sha256,winner_id:review.base.frozen.player_ids[s.winner],sets:s.completedSets,total_points:s.totalPoints,point_trace_sha256:digest(points),tactics:s.tactics,...(version==='ace-tactical-review-0.6'?{review_engine_version:version}:{})};
+ return {schema:'ace-legacy-prematch-effects-simulation-review-v1',review_only:true,production_ready:false,activation_authorized:false,review_sha256:review.review_sha256,winner_id:review.base.frozen.player_ids[s.winner],sets:s.completedSets,total_points:s.totalPoints,point_trace_sha256:digest(points),tactics:s.tactics,...(extendedVersion(version)?{review_engine_version:version}:{})};
 }
 module.exports={equipmentProjection,tacticProjection,prepare,simulate};

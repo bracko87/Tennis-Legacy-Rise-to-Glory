@@ -17,6 +17,9 @@ function replay(source,config,steps){
  source=copy(source);config=copy(config);steps=copy(steps);
  const a=adapt(source),c=a.frozen,season=c.season_number,sourceSha=a.source_sha256;
  check(config?.schema==='ace-legacy-tournament-replay-config-v1'&&config.competition_id===c.competition_id&&config.edition_id===source.edition.id&&config.world===source.competition.world&&config.currency==='USD'&&id(config.series_id)&&id(config.category_code)&&id(config.evidence_revision),'Explicit tournament replay configuration required');
+ const version=Object.hasOwn(config,'review_engine_version')?config.review_engine_version:'ace-tactical-review-0.6';
+ check(['ace-tactical-review-0.6','ace-calibrated-review-0.7'].includes(version),'Unsupported tournament review engine');
+ const calibrated=version==='ace-calibrated-review-0.7';
  const policy=config.policy;
  check(policy&&id(policy.venue_id)&&Number.isSafeInteger(policy.first_week)&&Number.isSafeInteger(policy.last_week)&&policy.first_week>=1&&policy.last_week>=policy.first_week&&policy.last_week<=52&&Number.isSafeInteger(policy.court_count)&&policy.court_count>=1&&policy.court_count<=100,'Explicit phase policy required');
  check(Array.isArray(config.players)&&config.players.length===c.draw_size,'Full participant classification required');
@@ -71,13 +74,14 @@ function replay(source,config,steps){
   // Require refreshed, distinct evidence revision for every advancing player.
   for(const p of h.players){const prior=receipts.filter(r=>r.players.includes(p.player_id)).at(-1);if(prior)check(prior.evidence_revisions[p.player_id]!==p.evidence_revision,'Fresh advancing player observation required');}
   let effectSha=null;
-  if(h.decision==='ready_for_review')effectSha=effects.prepare(source,ctx,step.observations,'ace-tactical-review-0.6',token).review_sha256;
-  const out=shared.execute(source,schedule,gate.schedule_sha256,step.health,h.eligibility_sha256,ctx,step.observations,effectSha,token);
+  if(h.decision==='ready_for_review')effectSha=effects.prepare(source,ctx,step.observations,version,token).review_sha256;
+  const out=shared.execute(source,schedule,gate.schedule_sha256,step.health,h.eligibility_sha256,ctx,step.observations,effectSha,token,version);
   check(['simulated_review','walkover_review'].includes(out.status),'Nonterminal replay outcome');
   const medical=out.status==='walkover_review',winner=medical?out.eligibility_result.winner_id:out.eligibility_result.result.winner_id;
   check(pair.includes(winner),'Winner does not belong to replay match');
+  if(!medical)check(out.eligibility_result.result.review_engine_version===version,'Executed review engine mismatch');
   const loser=pair.find(p=>p!==winner),end=m.start+(out.played_minutes??0);
-  const r={match_id:m.match_id,players:pair,winner_id:winner,loser_id:loser,completion_reason:medical?'health_walkover':null,start_minute:m.start,end_minute:end,played_minutes:out.played_minutes,terminal_sha256:digest(out),evidence_revisions:Object.fromEntries(h.players.map(p=>[p.player_id,p.evidence_revision])),prior_chain_sha256:chain,owner:'ace_review'};
+  const r={match_id:m.match_id,players:pair,winner_id:winner,loser_id:loser,completion_reason:medical?'health_walkover':null,start_minute:m.start,end_minute:end,played_minutes:out.played_minutes,terminal_sha256:digest(out),evidence_revisions:Object.fromEntries(h.players.map(p=>[p.player_id,p.evidence_revision])),prior_chain_sha256:chain,owner:'ace_review',...(calibrated?{review_engine_version:medical?null:version}:{})};
   // Any actual overrun touching another scheduled resource must be resolved
   // before a tournament can be accepted as a complete review.
   check(out.followup_review_obligations.length===0,'Follow-up rescheduling required; no automatic slot mutation');
@@ -89,6 +93,6 @@ function replay(source,config,steps){
  }
  const done=steps.length===ordered.length;
  if(done)check(results.length===c.draw_size&&new Set(results.map(x=>x.player_id)).size===c.draw_size&&results.filter(x=>x.result_code==='champion').length===1,'Incomplete tournament settlement');
- return {schema:'ace-legacy-tournament-replay-review-v1',review_only:true,production_ready:false,activation_authorized:false,source_authenticated:false,status:done?'completed_review':'partial_review',competition_id:c.competition_id,chain_sha256:chain,receipts,results,transactions,balances:[...balances].map(([player_id,balance])=>({player_id,balance})),champion_id:done?receipts.at(-1).winner_id:null,next:done?null:next(ordered[steps.length])};
+ return {schema:'ace-legacy-tournament-replay-review-v1',review_only:true,production_ready:false,activation_authorized:false,source_authenticated:false,status:done?'completed_review':'partial_review',competition_id:c.competition_id,...(calibrated?{review_engine_version:version}:{}),chain_sha256:chain,receipts,results,transactions,balances:[...balances].map(([player_id,balance])=>({player_id,balance})),champion_id:done?receipts.at(-1).winner_id:null,next:done?null:next(ordered[steps.length])};
 }
 module.exports={replay,resolved};

@@ -92,12 +92,13 @@ function prepare(source,e,round=null){
  const body={schema:'ace-legacy-shared-schedule-review-v1',review_only:true,production_ready:false,activation_authorized:false,source_authenticated:false,admission_sha256:admission.source_sha256,inventory_revision:e.inventory_revision,game_second:e.game_second,speed:e.speed,policy:{venue_id:policy.venue_id,first_week:policy.first_week,last_week:policy.last_week,court_count:policy.court_count},inventory:rows,target_id:target.id,target_revision:target.revision,feeder_status:feederStatus,feeder_earliest_minute:feederEarliest,status,blockers,proposed,...(rr===null?{}:{round_chain_sha256:rr.chain})};
  return {...body,schedule_sha256:digest(body)};
 }
-function execute(source,e,expectedScheduleSha,health,expectedHealthSha,context=null,observations=null,expectedEffectsSha=null,round=null){
+function execute(source,e,expectedScheduleSha,health,expectedHealthSha,context=null,observations=null,expectedEffectsSha=null,round=null,version='ace-tactical-review-0.6'){
+ check(['ace-tactical-review-0.6','ace-calibrated-review-0.7'].includes(version),'Unsupported schedule review engine');
  const g=prepare(source,e,round);
  check(g.schedule_sha256===expectedScheduleSha,'Schedule evidence changed');
  if(g.status!=='ready_for_review')return {review_only:true,production_ready:false,status:'held',schedule_status:g.status,schedule_sha256:expectedScheduleSha,proposed:g.proposed};
  check(health?.match_id===g.target_id&&health.match_updated_at===g.target_revision&&health.observed_absolute_minute===Math.floor(g.game_second/60),'Health and scheduling evidence mismatch');
- const result=eligibility.execute(source,health,expectedHealthSha,context,observations,expectedEffectsSha,round);
+ const result=eligibility.execute(source,health,expectedHealthSha,context,observations,expectedEffectsSha,round,version);
  const target=g.inventory.find(x=>x.id===g.target_id);
  let followups=[],playedMinutes=null;
  if(result.status==='simulated_review'){

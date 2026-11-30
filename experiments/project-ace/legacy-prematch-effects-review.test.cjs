@@ -89,17 +89,26 @@ console.log('PASS integrated gross prize and pending ranking projection, medical
 
 const tournamentReplay=require('./legacy-tournament-replay-review.cjs');
 const tc={schema:'ace-legacy-tournament-replay-config-v1',competition_id:m.competition_id,edition_id:source.edition.id,world:'ATP',currency:'USD',series_id:context.series.id,category_code:context.series.category_code,evidence_revision:'synthetic-full',policy:scheduleEvidence.policy,players:source.entries.map((x,i)=>({player_id:x.player_id,human:i%2===0,opening_balance:i%2===0?-500:null,account_revision:i%2===0?'1':null})),rewards:[['quarterfinal',45,1000],['semifinal',90,2000],['runner_up',150,3000],['winner',250,5000]].map(([stage_code,ranking_points,prize_money_usd])=>({stage_code,ranking_points,prize_money_usd,draw_type:'main_draw',points_are_bonus:false}))};
-const steps=[];let state=tournamentReplay.replay(officialShape,tc,steps);
+function buildTournament(config){
+const steps=[];let state=tournamentReplay.replay(officialShape,config,steps);
 for(let i=0;i<7;i++){
  const n=state.next,match=officialShape.matches.find(x=>x.id===n.match_id),d=Math.floor(n.start_minute/1440),rev='match-observation-'+i;
  const localContext={...structuredClone(context),match_id:n.match_id,match_updated_at:n.match_revision,review_revision:i,ace_seed:127+i,players:n.players.map((p,k)=>{const x=structuredClone(context.players[k]);x.profile.player_id=p;return x;})};
- const health={...structuredClone(eligibilityEvidence),match_id:n.match_id,match_updated_at:n.match_revision,match_absolute_day:d,target_absolute_minute:n.start_minute,observed_absolute_minute:n.start_minute,players:n.players.map(p=>{const human=tc.players.find(x=>x.player_id===p).human;return {player_id:p,human,evidence_revision:rev,career_status:'active',health_records:[],travel:human?{status:'normal',basis:'planned_travel_leg',departure_absolute_minute:(d-1)*1440+540,arrival_absolute_minute:(d-1)*1440+840,ready_absolute_minute:(d-1)*1440+930,pre_match_arrival_buffer_minutes:90,target_absolute_minute:n.start_minute,actual_presence_confirmed:true}:null};})};
+ const health={...structuredClone(eligibilityEvidence),match_id:n.match_id,match_updated_at:n.match_revision,match_absolute_day:d,target_absolute_minute:n.start_minute,observed_absolute_minute:n.start_minute,players:n.players.map(p=>{const human=config.players.find(x=>x.player_id===p).human;return {player_id:p,human,evidence_revision:rev,career_status:'active',health_records:[],travel:human?{status:'normal',basis:'planned_travel_leg',departure_absolute_minute:(d-1)*1440+540,arrival_absolute_minute:(d-1)*1440+840,ready_absolute_minute:(d-1)*1440+930,pre_match_arrival_buffer_minutes:90,target_absolute_minute:n.start_minute,actual_presence_confirmed:true}:null};})};
  // First match is an unplayed medical walkover; all remaining matches use engine.
  if(i===0)health.players[0].health_records=[{id:'injury',kind:'injury',status:'active',onset_absolute_day:d-1,tournament_return_absolute_day:d+1,expected_full_recovery_absolute_day:d+2,performance_penalty:.1}];
- const observations=n.players.map(p=>({player_id:p,match_id:n.match_id,match_updated_at:n.match_revision,evidence_revision:rev,equipment:{...structuredClone(equipment),human:tc.players.find(x=>x.player_id===p).human},tactic:{...tactic}}));
+ const observations=n.players.map(p=>({player_id:p,match_id:n.match_id,match_updated_at:n.match_revision,evidence_revision:rev,equipment:{...structuredClone(equipment),human:config.players.find(x=>x.player_id===p).human},tactic:{...tactic}}));
+ if(config.review_engine_version==='ace-calibrated-review-0.7'&&i>0){
+  localContext.players[0].profile.condition.fatigue=[0,25,55,75,38,10,60][i];
+  Object.assign(observations[0].tactic,{risk:'Aggressive',servePlacement:'Wide',returnPosition:'Deeper'});
+  if(observations[0].equipment.human)observations[0].equipment.missing.shoes=true;
+ }
  steps.push({match_id:n.match_id,prior_chain_sha256:state.chain_sha256,inventory_revision:rev,speed:6,complete_external_inventory_attested:true,external_inventory:[],health,context:localContext,observations});
- state=tournamentReplay.replay(officialShape,tc,steps);
+ state=tournamentReplay.replay(officialShape,config,steps);
 }
+return {steps,state};
+}
+const {steps,state}=buildTournament(tc);
 assert.equal(state.status,'completed_review');assert.equal(state.receipts.length,7);assert.equal(state.results.length,8);assert.equal(state.transactions.length,4);assert.equal(state.receipts[0].completion_reason,'health_walkover');assert.equal(state.results.find(x=>x.player_id===state.champion_id).result_stage_code,'winner');assert.equal(state.results.find(x=>x.player_id===state.champion_id).ranking_points_earned,250);
 assert.deepEqual(tournamentReplay.replay(officialShape,tc,steps),state);
 assert.equal(state.receipts[4].players[0],state.receipts[0].winner_id);assert.equal(state.receipts[4].players[1],state.receipts[1].winner_id);
@@ -140,4 +149,30 @@ assert.throws(()=>weekly.apply(officialShape,tc,steps,ri.import_sha256,rankingIn
 const corrupt=structuredClone(published.state);corrupt.ranking.results.find(r=>r.competition===tc.competition_id).points++;assert.throws(()=>weekly.apply(officialShape,tc,steps,ri.import_sha256,corrupt,clk(375)));
 console.log('PASS complete tournament ranking import, Monday publication, points defence/expiry, ATP/WTA isolation, history, paused clock and idempotent replay');
 
-module.exports={officialShape,tc,steps,state,rankingInventory,published};
+function calibratedFixture(){
+ const config={...structuredClone(tc),review_engine_version:'ace-calibrated-review-0.7'};
+ const {steps,state}=buildTournament(config);
+ assert.equal(state.review_engine_version,config.review_engine_version);
+ assert.equal(state.status,'completed_review');assert.equal(state.receipts.length,7);assert.equal(state.results.length,8);assert.equal(state.transactions.length,4);
+ assert.equal(state.receipts[0].completion_reason,'health_walkover');assert.equal(state.receipts[0].review_engine_version,null);
+ assert.ok(state.receipts.slice(1).every(r=>r.review_engine_version===config.review_engine_version&&r.completion_reason===null));
+ assert.deepEqual(tournamentReplay.replay(officialShape,config,steps),state);
+ assert.throws(()=>tournamentReplay.replay(officialShape,tc,steps),/chain/);
+ assert.throws(()=>tournamentReplay.replay(officialShape,{...config,review_engine_version:'unknown'},[]),/Unsupported/);
+ const proposal=weekly.prepare(officialShape,config,steps);
+ const staged=weekly.apply(officialShape,config,steps,proposal.import_sha256,rankingInventory,clk(374));
+ const published=weekly.apply(officialShape,config,steps,proposal.import_sha256,staged.state,clk(375));
+ assert.equal(published.state.ranking.contributions.filter(r=>r.competition===config.competition_id&&r.active).length,8);
+ assert.equal(published.rankings.find(r=>r.player_id===state.champion_id).ranking_points,250);
+ assert.equal(published.rankings.find(r=>r.player_id===wtaId).ranking_points,300);
+ assert.equal(JSON.stringify(rankingInventory),rankingBefore);
+ assert.deepEqual(weekly.apply(officialShape,config,steps,proposal.import_sha256,published.state,clk(375)).state,published.state);
+ return {officialShape,tc:config,steps,state,rankingInventory,published};
+}
+const candidate=calibratedFixture();
+const c7=prepare(source,context,full,'ace-calibrated-review-0.7');
+assert.equal(c7.blockers.length,0);
+assert.throws(()=>simulate(source,context,full,c7.review_sha256,v3),/changed/);
+assert.equal(simulate(source,context,full,c7.review_sha256,'ace-calibrated-review-0.7').review_engine_version,'ace-calibrated-review-0.7');
+console.log('PASS calibrated 0.7 opt-in complete draw, 6 version-bound played matches, 1 unplayed walkover, 8 results, 4 prizes, weekly ranking, digest rejection');
+module.exports={officialShape,tc,steps,state,rankingInventory,published,calibratedFixture:()=>structuredClone(candidate)};
