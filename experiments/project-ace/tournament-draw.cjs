@@ -6,13 +6,14 @@ const fail=(m,status=400)=>{const x=Error(m);x.status=status;throw x;};
 const admin=(p,policy)=>{if(!a.canUse(p,policy))fail('Forbidden',403);};
 const key=x=>{if(typeof x!=='string'||!/^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/.test(x))fail('Invalid entrant or court key');return x;};
 const size=(x,min,max)=>Array.isArray(x)&&x.length>=min&&x.length<=max&&(x.length&(x.length-1))===0;
-function create({entrants,mainSlots,qualification=[],courts,startAt,seed=1,surface='hard',mainBestOf=3,pace='standard',roundGapMs=60000,managedPlayer=null,managedMode='hybrid',peerPlayer=null,peerMode='hybrid',worldMode=false},principal,policy,now){
+function create({entrants,mainSlots,qualification=[],courts,startAt,seed=1,surface='hard',mainBestOf=3,pace='standard',roundGapMs=60000,managedPlayer=null,managedMode='hybrid',peerPlayer=null,peerMode='hybrid',worldMode=false,engineVersion='ace-context-0.5'},principal,policy,now){
  admin(principal,policy);
+ if(!['ace-context-0.5','ace-calibrated-review-0.7'].includes(engineVersion))fail('Unsupported private draw engine');
  if(!size(mainSlots,2,32)||!Array.isArray(qualification)||qualification.length>16||!Array.isArray(courts)||!courts.length||courts.length>16||!Array.isArray(entrants)||entrants.length>100||!Number.isSafeInteger(startAt)||startAt<=now||!Number.isInteger(seed)||seed<0||seed>4294967295||!['hard','clay','grass'].includes(surface)||![3,5].includes(mainBestOf)||!Object.hasOwn(a.PACES,pace)||!Number.isInteger(roundGapMs)||roundGapMs<1||roundGapMs>86400000)fail('Invalid draw setup');
  const roster=entrants.map(({id,profile})=>{
   key(id);
   // Validate with the real engine and require the career fields used at settlement.
-  e.createMatch({players:[profile,profile],surface,version:'ace-context-0.5'});
+  e.createMatch({players:[profile,profile],surface,version:engineVersion});
   for(const k of ['fitness','stamina','recovery','sharpness','morale','confidence','focus'])if(!Number.isFinite(profile[k])||profile[k]<1||profile[k]>100)fail('Missing or invalid career attribute '+k);
   return {id,profile:clone(profile)};
  });
@@ -26,7 +27,7 @@ function create({entrants,mainSlots,qualification=[],courts,startAt,seed=1,surfa
  const direct=slots.filter(s=>s.player).map(s=>s.player),refs=slots.filter(s=>s.qualifier).map(s=>s.qualifier);
  const all=[...direct,...groups.flatMap(g=>g.players)];
  if(new Set(all).size!==all.length||all.length!==ids.length||all.some(id=>!ids.includes(id))||refs.length!==groups.length||new Set(refs).size!==refs.length||refs.some(id=>!groups.some(g=>g.id===id))||all.length-1>100)fail('Invalid or duplicate draw slots');
- const s={version:1,kind:'draw',owner:principal.id,...(worldMode===true?{worldMode:true}:{}),managedPlayer,managedMode,peerPlayer,peerMode,peerOwner:peerPlayer===null?null:policy.syntheticId,seed,surface,mainBestOf,pace,roundGapMs,courts:[...courts],roster,slots,groups,phase:groups.length?'qualification':'main_draw',round:1,stage:[],matches:[],conditionEvents:[],processed:[],champion:null,completedAt:null,scheduler:t.create(now,worldMode===true?{courtRestMs:0,playerRestMs:0}:undefined)};
+ const s={version:1,kind:'draw',owner:principal.id,...(engineVersion==='ace-calibrated-review-0.7'?{engineVersion}:{}),...(worldMode===true?{worldMode:true}:{}),managedPlayer,managedMode,peerPlayer,peerMode,peerOwner:peerPlayer===null?null:policy.syntheticId,seed,surface,mainBestOf,pace,roundGapMs,courts:[...courts],roster,slots,groups,phase:groups.length?'qualification':'main_draw',round:1,stage:[],matches:[],conditionEvents:[],processed:[],champion:null,completedAt:null,scheduler:t.create(now,worldMode===true?{courtRestMs:0,playerRestMs:0}:undefined)};
  enqueue(s,groups.length?groups.map(g=>({group:g.id,players:g.players})): [{group:'main',players:direct}],startAt,principal,policy,now);
  return s;
 }
@@ -40,7 +41,7 @@ function enqueue(s,groups,startAt,principal,policy,now){
    const seed=(s.seed^Math.imul(s.matches.length+1,2654435761))>>>0;
    const managed=pair.includes(s.managedPlayer),peer=!!s.peerPlayer&&pair.includes(s.peerPlayer);
    const ordered=(managed&&pair[1]===s.managedPlayer||!managed&&peer&&pair[0]===s.peerPlayer)?[pair[1],pair[0]]:pair;
-   s.scheduler=t.schedule(s.scheduler,{id,courtKey:s.courts[s.stage.length%s.courts.length],held:s.worldMode===true,playerKeys:ordered,players:ordered.map(p=>player(s,p).profile),startAt,seed,surface:s.surface,bestOf:s.phase==='qualification'?3:s.mainBestOf,pace:s.pace,opponentId:peer?s.peerOwner:null,coachingModes:[managed?s.managedMode:'auto',peer?s.peerMode:'auto']},principal,policy,now);
+   s.scheduler=t.schedule(s.scheduler,{id,courtKey:s.courts[s.stage.length%s.courts.length],held:s.worldMode===true,playerKeys:ordered,players:ordered.map(p=>player(s,p).profile),startAt,seed,surface:s.surface,engineVersion:s.engineVersion??'ace-context-0.5',bestOf:s.phase==='qualification'?3:s.mainBestOf,pace:s.pace,opponentId:peer?s.peerOwner:null,coachingModes:[managed?s.managedMode:'auto',peer?s.peerMode:'auto']},principal,policy,now);
    s.matches.push(meta);s.stage.push(id);
   }
  }
@@ -85,6 +86,8 @@ function process(s,principal,policy,now){
 function advance(state,principal,policy,now){
  admin(principal,policy);if(state.owner!==principal.id)fail('Forbidden',403);
  if(!Number.isSafeInteger(now)||now<state.scheduler.lastNow)fail('Invalid clock',409);
+ const version=state.engineVersion??'ace-context-0.5';
+ if(!['ace-context-0.5','ace-calibrated-review-0.7'].includes(version)||state.scheduler.jobs.some(j=>j.fixture.checkpoint.version!==version)||state.scheduler.receipts.some(r=>r.completionReason!=='health_walkover'&&r.engineVersion!==version))fail('Private draw engine mismatch',409);
  const s=clone(state);let cursor=s.scheduler.lastNow;
  for(let i=0;i<50000;i++){
   s.scheduler=t.advance(s.scheduler,cursor);process(s,principal,policy,cursor);

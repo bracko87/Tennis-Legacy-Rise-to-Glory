@@ -6,7 +6,8 @@ async function run(){
  let ms=0,game=c.slot(1,1,1,600)-300;
  const auth=makeOfflineAuth({email:'admin@example.invalid',password:'admin-pass',peerPassword:'peer-pass',now:()=>ms});
  const p={id:auth.policy.adminId,verified:true,isAdmin:true},store=open('browser-ci');
- await store.save(-1,world.create(demo({delaySeconds:5,pace:'fast',mode:'manual',peerMode:'manual'},0,33,null,true),p,auth.policy,0));
+ const version='ace-calibrated-review-0.7';
+ await store.save(-1,world.create({...demo({delaySeconds:5,pace:'fast',mode:'manual',peerMode:'manual'},0,33,null,true),engineVersion:version},p,auth.policy,0));
  const server=http.createServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const port=server.address().port,base='http://127.0.0.1:'+port;
  const g=gateway({auth,store,port,reactDir:path.join(__dirname,'react-dist'),now:()=>ms,clock:()=>({server_now:new Date(ms).toISOString(),game_total_seconds:game,speed_multiplier:60})});
@@ -44,7 +45,7 @@ async function run(){
   for(const page of [a,b]){
    const result=page.waitForResponse(res=>res.url().includes('/api/coach?')&&res.request().method()==='POST');
    await page.getByRole('button',{name:'Send next-game instructions'}).click();
-   assert.equal((await result).status(),200);
+   const response=await result;assert.equal(response.status(),200);assert.equal((await response.json()).engineVersion,version);
   }
   await a.getByText(/Queued:.*Power serving/).waitFor();await b.getByText(/Queued:.*Shorten points/).waitFor();
   const state=await store.read(),mine=state.state.draw.scheduler.jobs.find(j=>j.playerKeys.includes('p0')&&j.status==='live'),peer=state.state.draw.scheduler.jobs.find(j=>j.playerKeys.includes('p2')&&j.status==='live');
@@ -56,6 +57,9 @@ async function run(){
   await tick(3200000,3,11);await tick(3300000,4);await tick(4300000,4,11);await tick(4400000,8);
   const done=await open('browser-ci').read();
   assert.equal(done.state.draw.phase,'completed');assert.equal(done.state.draw.scheduler.receipts.length,6);
+  assert.equal(done.state.draw.engineVersion,version);
+  assert.ok(done.state.draw.scheduler.jobs.every(j=>j.fixture.checkpoint.version===version));
+  assert.ok(done.state.draw.scheduler.receipts.every(r=>r.engineVersion===version));
   assert.equal(done.state.ledger.transactions.length,2);assert.ok(done.state.ledger.results.every(x=>x.status==='published'));
   const ledger=done.state.ledger,own=ledger.results.find(x=>x.player==='p0'),gear=done.state.draw.worldSupport.players.p0.inventory.find(x=>x.id==='r1');
   assert.ok(own&&gear.condition<21);
@@ -96,6 +100,6 @@ async function run(){
   await MA.ctx.close();await MB.ctx.close();
   assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
- console.log('PASS Chromium two-manager browser acceptance, live coaching, offline completion, database restoration, equipment, prize and ranking display; no external requests');
+ console.log('PASS Chromium two-manager calibrated Ace 0.7 browser acceptance (six version-bound receipts), live coaching, offline completion, database restoration, equipment, prize and ranking display; no external requests');
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});

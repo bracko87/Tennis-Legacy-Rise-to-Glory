@@ -33,3 +33,16 @@ const opts={kind:'draw',advance:(s,n)=>d.advance(s,admin,policy,n)};
 try{disk=open(dir,start,opts);disk.tick(80000);disk.close();assert.throws(()=>open(dir),/kind/);disk=open(dir,null,opts);assert.deepEqual(disk.tick(10000000),end);disk.close();}
 finally{disk?.close();fs.rmSync(dir,{recursive:true,force:true});}
 console.log('PASS qualification sections, main-draw progression, best-of-five final, exactly-once condition events, private access and deterministic persistent restart');
+
+const calibrated='ace-calibrated-review-0.7';
+const opt=d.create({...args,engineVersion:calibrated},admin,policy,0);
+const optDone=d.advance(opt,admin,policy,10000000);
+assert.equal(optDone.phase,'completed');assert.equal(optDone.engineVersion,calibrated);
+assert.equal(optDone.scheduler.receipts.length,6);assert.ok(optDone.scheduler.receipts.every(r=>r.engineVersion===calibrated));
+assert.ok(optDone.scheduler.jobs.every(j=>j.fixture.checkpoint.version===calibrated));
+assert.ok(end.scheduler.receipts.every(r=>r.engineVersion==='ace-context-0.5'));
+assert.deepEqual(d.advance(d.advance(opt,admin,policy,80000),admin,policy,10000000),optDone);
+assert.throws(()=>d.create({...args,engineVersion:'unknown'},admin,policy,0),/Unsupported/);
+const drift=structuredClone(opt);drift.scheduler.jobs[0].fixture.checkpoint.version='ace-context-0.5';assert.throws(()=>d.advance(drift,admin,policy,1000),/engine mismatch/);
+const wrongReceipt=structuredClone(optDone);wrongReceipt.scheduler.receipts[0].engineVersion='ace-context-0.5';assert.throws(()=>d.advance(wrongReceipt,admin,policy,10000001),/engine mismatch/);
+console.log('PASS isolated calibrated 0.7 draw, qualification and best-of-five rounds, six version-bound receipts, deterministic restart and mismatched engine rejection');
