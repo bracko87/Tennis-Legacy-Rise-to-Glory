@@ -25,6 +25,7 @@ const {freeze:freezeSource}=require('./source-admission-review.cjs');
 const {propose}=require('./source-career-proposal.cjs'),{duration}=require('./schedule-gate.cjs'),engineCore=require('./engine.cjs'),{calculate}=require('./official-statistics.cjs');
 async function run(size=8,pilot=false){
  assert.ok([8,16].includes(size));const rounds=Math.log2(size),c=pilot?'integrated-pilot-ci':'integrated-'+size+'-ci',players=Array.from({length:size},(_,i)=>({id:c+'-p'+i})),slots=[];
+ const calibrated=size===16||pilot, version=calibrated?'ace-calibrated-review-0.7':'ace-poc-0.1';
  const profile={fatigue:30,sharpness:60,morale:60,confidence:60,focus:60,fitness:65,stamina:65,recovery:65,movement:65};
  for(let round=1;round<=rounds;round++)for(let number=1;number<=size/2**round;number++)slots.push({id:c+'-'+round+'-'+number,competition_id:c,draw_type:'main_draw',round_number:round,match_number:number,status:'scheduled',started_at:null,completed_at:null,winner_id:null,player1_id:round===1?players[number*2-2].id:null,player2_id:round===1?players[number*2-1].id:null,scheduled_season_week:1,scheduled_day:round,scheduled_start_minute:600,court_number:number});
  const frozen=freezeSource({schema:'ace-source-admission-v1',complete_export:true,competition:{id:c,scope:'singles',field_locked:true,qualification_required:false,status:'published',season_number:1,draw_size:size},players,matches:slots,results:[],simulations:[]});
@@ -60,24 +61,43 @@ async function run(size=8,pilot=false){
    const ready={player1_id:p1,player2_id:p2,complete_health_export:true,health1:[],health2:[],travel_ready:true,resources_ready:true};
    await control('freeze_source_readiness('+[lit(id),-1,1,sr,clockRev,json(ready)].join(',')+')');
    assert.equal(await q('ace','start_source('+lit(id)+',1,0,'+clockRev+')'),'started');
+   if(calibrated){const blocked=await claim('legacy',id);assert.equal(blocked.status,'wrong_engine');assert.equal(blocked.owner,'ace');}
    const snapshot=JSON.parse(await db.sql('SELECT snapshot FROM ace_cutover_review.source_career_starts WHERE match_id='+lit(id)+';'));
    const profiles=snapshot.players.map((p,i)=>({name:p.player_id,serve:62+i,return:58,rally:60,forehand:65,backhand:55,...p.profile}));
-   let s=engineCore.createMatch({players:profiles,seed:100+played.length,bestOf:3});
-   while(s.status!=='completed')s=engineCore.stepGame(s);
+   let s=engineCore.createMatch({players:profiles,seed:100+played.length,bestOf:3,version});
+   assert.equal(s.version,version);
+   if(calibrated){
+    // Exercise live game-boundary activation on the actual career-snapshot engine.
+    const queued=engineCore.queueTactics(s,0,{risk:'Aggressive',servePlacement:'Wide'});
+    assert.deepEqual(queued.tactics,s.tactics);
+    s=engineCore.stepGame(queued);
+    assert.equal(s.gameNumber,1);assert.equal(s.tactics[0].risk,'Aggressive');assert.equal(s.tactics[0].servePlacement,'Wide');
+    const changed=engineCore.queueTactics(s,1,{risk:'Safe',returnPosition:'Deeper'});
+    assert.deepEqual(changed.tactics,s.tactics);
+    s=engineCore.stepGame(changed);assert.equal(s.gameNumber,2);assert.equal(s.tactics[1].risk,'Safe');assert.equal(s.tactics[1].returnPosition,'Deeper');
+   }
+   let safety=0;while(s.status!=='completed'){assert.ok(++safety<=100,'Match exceeded safety bound');s=engineCore.stepGame(s);}
+   assert.equal(s.version,version);
    const ids=[p1,p2],winner=ids[s.winner],loser=ids[1-s.winner];
-   const receipt={match_id:id,competition_id:c,player1_id:p1,player2_id:p2,winner_id:winner,status:'completed',actual_duration_minutes:duration(s.gameNumber,s.totalPoints),score:s.completedSets.map(z=>z.games.join('-')).join(' '),sets:s.completedSets.map((z,i)=>({match_id:id,set_number:i+1,player1_games:z.games[0],player2_games:z.games[1],player1_tiebreak_points:z.tiebreak?.[0]??null,player2_tiebreak_points:z.tiebreak?.[1]??null,status:'completed'})),stats:calculate(s.events.filter(z=>z.kind==='point')).map((z,i)=>({match_id:id,player_id:ids[i],...z})),engine_version:'ace-integrated-review',started_at:'2026-01-01T10:00:00Z',completed_at:'2026-01-01T12:00:00Z'};
+   const receipt={match_id:id,competition_id:c,player1_id:p1,player2_id:p2,winner_id:winner,status:'completed',actual_duration_minutes:duration(s.gameNumber,s.totalPoints),score:s.completedSets.map(z=>z.games.join('-')).join(' '),sets:s.completedSets.map((z,i)=>({match_id:id,set_number:i+1,player1_games:z.games[0],player2_games:z.games[1],player1_tiebreak_points:z.tiebreak?.[0]??null,player2_tiebreak_points:z.tiebreak?.[1]??null,status:'completed'})),stats:calculate(s.events.filter(z=>z.kind==='point')).map((z,i)=>({match_id:id,player_id:ids[i],...z})),engine_version:calibrated?s.version:'ace-integrated-review',started_at:'2026-01-01T10:00:00Z',completed_at:'2026-01-01T12:00:00Z'};
    assert.equal(await q('ace','finish_match('+[lit(id),2,lit(winner),json(receipt)].join(',')+')'),'completed');
    played.push(receipt);winners.set(id,winner);
    if(pilot){const m=await monitor();assert.equal(m.lifecycle.terminal_matches,played.length);assert.equal(m.can_retire_pilot,false);}
    if(played.length===1){const audit=await lifecycle();assert.equal(audit.terminal_matches,1);assert.ok(audit.blockers.some(x=>x.match_id===id&&x.kind==='result_sync_pending'));assert.ok(audit.blockers.some(x=>x.match_id===id&&x.kind==='career_effects_pending'));await assert.rejects(settle(payload()),/incomplete imported source inventory/);await assert.rejects(auditClosure({...contract,matches:contract.matches.slice(0,1)}),/rejected/);}
    await control('sync_source_event('+lit(id)+',2)');await control('sync_source_event('+lit(id)+',3)');
    const match={...receipt,owner:'ace',revision:3},proposal=propose({match,receipt,snapshot});
-   const applied=JSON.parse(await control('apply_source_career('+[lit(id),json(snapshot),json(receipt),json(proposal)].join(',')+')'));assert.equal(applied.status,'applied_review');
+   const applyCareer=()=>control('apply_source_career('+[lit(id),json(snapshot),json(receipt),json(proposal)].join(',')+')').then(JSON.parse);
+   const applied=await applyCareer();assert.equal(applied.status,'applied_review');
+   if(calibrated&&played.length===1){
+    assert.deepEqual(await applyCareer(),applied);
+    assert.equal(await db.sql('SELECT count(*) FROM ace_cutover_review.source_career_effects WHERE match_id='+lit(id)+';'),'2');
+   }
    for(const x of proposal.players){counts.set(x.player_id,(counts.get(x.player_id)||0)+1);conditions.push({match_id:id,player_id:x.player_id,won:x.player_id===winner,minutes:x.minutes,fatigue_gain:x.fatigue_gain,before:x.before,after:x.after});support_events.push({match_id:id,player_id:x.player_id,injury_risk_percent:x.injury_risk_percent,equipment_wear:x.wear_events});}
    const award=(player_id,stage)=>{const rule=rewards.find(z=>z.stage_code===stage);results.push({player_id,match_id:id,competition_id:c,result_code:stage==='winner'?'champion':stage,result_stage_code:stage,ranking_points_earned:rule.ranking_points,qualifying_bonus_points:0,prize_money_earned:rule.prize_money_usd,ranking_publish_status:'pending',ranking_publish_absolute_day:9});if(player_id===players[0].id)transactions.push({player_id,amount:rule.prize_money_usd,category:'prize_money',subcategory:stage,source_type:'tournament_result',source_id:c,idempotency_key:'tournament-prize:'+c+':'+player_id,is_taxable:true,balance_before:1000,balance_after:1000+rule.prize_money_usd});};
    award(loser,stageAt(round));if(round===rounds)award(winner,'winner');
   }
  }
+ if(calibrated)assert.ok(played.every(r=>r.engine_version===version));
  assert.equal(played.length,size-1);assert.equal(results.length,size);assert.equal(conditions.length,2*(size-1));assert.equal(transactions.length,1);
  await assert.rejects(settle(payload()),/imported closure audit or reward mismatch/);
  const wrong=clone(contract);wrong.matches[0].round_label='Final';await assert.rejects(auditClosure(wrong),/rejected/);
@@ -104,11 +124,11 @@ async function run(size=8,pilot=false){
  if(pilot){
   const final=await monitor();assert.equal(final.state,'admissions_stopped');assert.equal(final.lifecycle.status,'matched_review');assert.equal(final.lifecycle.terminal_matches,7);assert.equal(final.drain.can_retire_review_runtime,true);assert.equal(final.can_retire_pilot,true);assert.equal(final.production_ready,false);
   assert.deepEqual(await monitor(),final);
-  console.log('PASS guarded isolated pilot: 7 actual matches, 14 career effects, 1 human prize, 8 ranking contributions, stopped routing and clean retirement review');
+  console.log('PASS guarded isolated Ace 0.7 pilot: 7 actual matches, next-game coaching, Legacy ownership denied, 14 career effects, 1 human prize, 8 ranking contributions, stopped routing and clean retirement review');
   return;
  }
  const missing=clone(published);missing.contributions.pop();assert.equal((await reconcile('missing-contribution',missing)).status,'blocked_review');const unresolved=await lifecycle();assert.equal(unresolved.status,'blocked_review');assert.ok(unresolved.blockers.some(x=>x.kind==='reward_reconciliation_unresolved'));
  const doubled=clone(published);doubled.prizes.push({...doubled.prizes[0],id:c+'-duplicate'});await assert.rejects(reconcile('duplicate-prize',doubled),/rejected/);
- console.log('PASS '+size+'-player actual Ace engine draw, '+(size-1)+' owned matches, '+(2*(size-1))+' career effects, complete closure, prize and ranking reconciliation');
+ console.log('PASS '+size+'-player actual Ace engine draw ('+version+'), '+(size-1)+' owned matches, '+(2*(size-1))+' career effects, complete closure, prize and ranking reconciliation');
 }
 (async()=>{await run(8);await run(16);await run(8,true);})().catch(e=>{console.error(e);process.exitCode=1});
