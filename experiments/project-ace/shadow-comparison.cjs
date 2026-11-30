@@ -13,10 +13,26 @@ function canonical(x){
 }
 const digest=x=>createHash('sha256').update(canonical(x)).digest('hex');
 const copy=x=>JSON.parse(canonical(x));
+// Captured controls are a frozen, complete initial tactic, never a partial
+// patch with silently defaulted values. Keep neutral input hashes unchanged.
+const reviewControls=Object.freeze({
+ approach:['Defensive','Balanced','Aggressive'],
+ rally:['Shorten points','Balanced rallies','Extend rallies'],
+ ...require('./tactical-v3-review.cjs').options
+});
+function validateReviewTactics(tactics,version){
+ check(version==='ace-calibrated-review-0.7'&&Array.isArray(tactics)&&tactics.length===2,'Invalid review tactics version or inventory');
+ for(const t of tactics){
+  check(t&&Object.getPrototypeOf(t)===Object.prototype&&Object.keys(t).length===Object.keys(reviewControls).length,'Complete review tactics required');
+  for(const [k,allowed] of Object.entries(reviewControls))check(Object.hasOwn(t,k)&&allowed.includes(t[k]),'Invalid captured review tactic');
+ }
+ return tactics;
+}
 function freeze({match_id,competition_id,source_revision,snapshot,seed,ace_version='ace-context-0.5'}){
  check(id(match_id)&&id(competition_id)&&integer(source_revision,0,Number.MAX_SAFE_INTEGER)&&integer(seed,0,4294967295),'Invalid frozen identity or seed');
  const imported=importSnapshot(snapshot);
  check(['ace-poc-0.1','ace-tactical-0.4','ace-context-0.5','ace-calibrated-review-0.7'].includes(ace_version),'Unsupported Ace version');
+ if(Object.hasOwn(snapshot,'review_tactics'))validateReviewTactics(snapshot.review_tactics,ace_version);
  const player_ids=snapshot.players.map(p=>p.player.id);check(player_ids.every(id),'Invalid participant identity');
  const body={schema:'ace-shadow-input-v1',match_id,competition_id,source_revision,player_ids,seed,ace_version,snapshot:copy(snapshot),format:{surface:imported.surface,best_of:imported.bestOf,world:imported.detail.world,draw_type:imported.detail.draw_type}};
  return {...body,input_sha256:digest(body)};
@@ -30,7 +46,15 @@ function verify(frozen){
 function simulate(frozen){
  const input=verify(frozen);
  let s=engine.createMatch({players:input.players,surface:input.surface,bestOf:input.bestOf,weather:input.weather,seed:frozen.seed,version:frozen.ace_version});
- let steps=0;while(s.status!=='completed'){check(++steps<=100,'Match game safety limit');s=engine.stepGame(s);}
+ const tactics=frozen.snapshot.review_tactics;
+ if(tactics!==undefined){
+  validateReviewTactics(tactics,frozen.ace_version);
+  for(let i=0;i<2;i++)s=engine.queueTactics(s,i,tactics[i]);
+ }
+ let steps=0;while(s.status!=='completed'){
+  check(++steps<=100,'Match game safety limit');s=engine.stepGame(s);
+  if(steps===1&&tactics!==undefined)for(let i=0;i<2;i++)for(const [k,v] of Object.entries(tactics[i]))check(s.tactics[i][k]===v,'Captured tactic not activated');
+ }
  const points=s.events.filter(x=>x.kind==='point');
  const stats=calculate(points);
  check(points.length===s.totalPoints&&stats.reduce((n,x)=>n+x.total_points_won,0)===s.totalPoints,'Engine statistics mismatch');
@@ -73,4 +97,4 @@ function compare(frozen,legacy){
  const deltas=Object.fromEntries(Object.keys(am).map(k=>[k,am[k]-lm[k]]));
  return {schema:'ace-shadow-comparison-v1',review_only:true,production_ready:false,match_id:frozen.match_id,input_sha256:frozen.input_sha256,legacy_observation_sha256:digest(legacy),ace_result_sha256:digest(a),legacy_engine_version:legacy.engine_version,ace_engine_version:a.engine_version,winner_agreement:a.winner_id===legacy.winner_id,score_agreement:canonical(a.sets)===canonical(legacy.sets),metrics:{ace:am,legacy:lm,delta:deltas},status:'compared_review',legacy_provenance:'supplied_unverified_observation',ace_result:a};
 }
-module.exports={freeze,simulate,compare,digest};
+module.exports={freeze,simulate,compare,digest,validateReviewTactics};

@@ -37,3 +37,28 @@ const snapshot=require('./sample-legacy-snapshot.json');
 const f=freeze({match_id:'synthetic-match',competition_id:'synthetic-competition',source_revision:0,snapshot,seed:71,ace_version:version});
 assert.equal(simulate(f).engine_version,version);assert.deepEqual(simulate(f),simulate(f));
 console.log('PASS '+count+' full-match experimental parity cases, bounded serving, active coaching, explicit version and frozen-input replay');
+
+const {importSnapshot}=require('./legacy-snapshot.cjs'),{calculate}=require('./official-statistics.cjs'),{digest}=require('./shadow-comparison.cjs');
+const patch1={approach:'Defensive',rally:'Extend rallies',serve:'Safe first serve',servePlacement:'Wide',returnGame:'Attack second serve',returnPosition:'Closer',courtPosition:'Inside baseline',target:'Movement',risk:'Balanced'};
+const patch2={...patch1,approach:'Aggressive',rally:'Shorten points',serve:'Power serving',servePlacement:'T',returnGame:'Safe return',returnPosition:'Deeper',courtPosition:'Net attack',target:'Backhand',risk:'Aggressive'};
+const active=freeze({...f,snapshot:{...snapshot,review_tactics:[patch1,patch2]}});
+assert.notEqual(active.input_sha256,f.input_sha256);
+assert.deepEqual(simulate(active),simulate(active));
+assert.notEqual(simulate(active).point_trace_sha256,simulate(f).point_trace_sha256);
+// Reproduce the prior private comparison method directly, independently of
+// the new shadow adapter. Check the same point digest and official statistics.
+const imported=importSnapshot(snapshot);
+let manual=engine.createMatch({players:imported.players,surface:imported.surface,bestOf:imported.bestOf,weather:imported.weather,seed:active.seed,version});
+manual=engine.queueTactics(manual,0,patch1);manual=engine.queueTactics(manual,1,patch2);
+let steps=0;while(manual.status!=='completed'){assert.ok(++steps<=100);manual=engine.stepGame(manual);}
+const points=manual.events.filter(x=>x.kind==='point');
+assert.equal(simulate(active).point_trace_sha256,digest(points));
+assert.deepEqual(simulate(active).stats,calculate(points));
+assert.equal(simulate(active).winner_id,active.player_ids[manual.winner]);
+const bad=structuredClone(active);bad.snapshot.review_tactics[0].risk='Safe';assert.throws(()=>simulate(bad),/Frozen input mismatch/);
+for(const value of [null,[],[patch1],[patch1,{risk:'Safe'}],[patch1,{...patch2,unknown:'x'}],[patch1,{...patch2,serve:'unknown'}]]){
+ assert.throws(()=>freeze({...f,snapshot:{...snapshot,review_tactics:value}}));
+}
+assert.throws(()=>freeze({...active,ace_version:'ace-context-0.5'}),/Invalid review tactics/);
+assert.deepEqual(freeze(f),f);
+console.log('PASS captured 0.7 tactics: full-match direct parity, exact digest binding, complete controls, version isolation and malformed patch rejection');

@@ -31,10 +31,10 @@ function load(directory,{requireCalibrated=false}={}){
  const restore=catalog(manifest.restore),reference=catalog(manifest.reference);
  const cases=manifest.cases.map(x=>JSON.parse(item(x,2*1024*1024)));
  const args={restore,reference,restore_id:manifest.restore_id,cases};
- const calibrated=manifest.review_profile==='calibrated-v2-ai-neutral';
+ const calibrated=['calibrated-v2-ai-neutral','calibrated-v2-ai-captured'].includes(manifest.review_profile);
  check(!requireCalibrated||calibrated,'Calibrated review profile required');
  check(calibrated||manifest.review_profile===undefined,'Unknown review profile');
- const r=calibrated?require('./calibrated-authentic-review.cjs').evaluateCalibrated(args,manifest.authorization):evaluate(args);
+ const r=calibrated?require('./calibrated-authentic-review.cjs').evaluateCalibrated(args,manifest.authorization,manifest.review_profile):evaluate(args);
  return {...r,package_manifest_sha256:hash(manifestBytes),package_bytes:total};
 }
 if(require.main===module){

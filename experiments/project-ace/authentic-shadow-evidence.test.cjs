@@ -94,3 +94,26 @@ const blockedRestore=bundle(driftCat,'restore','blocked-restore');
 const blocked=calibrated.evaluateCalibrated({...ca,restore:blockedRestore},auth);
 assert.equal(blocked.status,'blocked_catalog_review');assert.equal(blocked.production_ready,false);
 console.log('PASS calibrated V2/0.7 minimized package scope, 12 case negative controls, 3 authorization negative controls and preserved catalog security block (synthetic only)');
+
+const aiTactic={approach:'Balanced',rally:'Balanced rallies',serve:'Safe first serve',servePlacement:'Wide',returnGame:'Attack second serve',returnPosition:'Closer',courtPosition:'Normal baseline',target:'Movement',risk:'Balanced'};
+const activeInput=freeze({...ci,snapshot:{...ci.snapshot,review_tactics:[aiTactic,{...aiTactic,courtPosition:'Deep baseline'}]}});
+const activeScope={...scope,captured_tactics_attested:true,tactic_sources:['ai_automatic','ai_automatic'],tactic_presets:['Balanced','Balanced']};delete activeScope.neutral_tactics_attested;
+const activeCase={...ce,input:activeInput,scope:activeScope,link:{...ce.link,input_sha256:activeInput.input_sha256,scope_sha256:digest(activeScope)}};
+const activeArgs={...ca,cases:[activeCase]};
+const activeAuth={...auth,scope:calibrated.capturedProfile,case_manifest_sha256:digest([calibrated.validateCase(activeCase,calibrated.capturedProfile)])};
+const activeReview=calibrated.evaluateCalibrated(activeArgs,activeAuth,calibrated.capturedProfile);
+assert.equal(activeReview.status,'linked_cohort_review_only');assert.equal(activeReview.review_profile,calibrated.capturedProfile);assert.equal(activeReview.source_authenticated,false);assert.equal(activeReview.cohort.paired_matches,1);
+assert.throws(()=>calibrated.evaluateCalibrated(activeArgs,auth,calibrated.capturedProfile));
+assert.throws(()=>calibrated.evaluateCalibrated(activeArgs,activeAuth));
+assert.throws(()=>calibrated.evaluateCalibrated(ca,activeAuth,calibrated.capturedProfile));
+for(const mutate of [x=>x.scope.tactic_sources[1]='match_override',x=>x.scope.tactic_presets.pop(),x=>x.scope.captured_tactics_attested=false,x=>x.input.snapshot.review_tactics[0].risk='unknown',x=>delete x.input.snapshot.review_tactics[1].target]){
+ const bad=clone(activeCase);mutate(bad);assert.throws(()=>calibrated.evaluateCalibrated({...activeArgs,cases:[bad]},activeAuth,calibrated.capturedProfile));
+}
+const dir7=fs.mkdtempSync(path.join(os.tmpdir(),'ace-shadow-captured-package-'));
+try{
+ const put=(name,value)=>{const bytes=Buffer.isBuffer(value)?value:Buffer.from(JSON.stringify(value));fs.writeFileSync(path.join(dir7,name),bytes);return {file:name,sha256:crypto.createHash('sha256').update(bytes).digest('hex')};};
+ const manifest={schema:'ace-shadow-package-v1',review_only:true,review_profile:calibrated.capturedProfile,authorization:activeAuth,restore_id:cc.restore_id,restore:{catalog:put('restore.json',ar.bytes),receipt:put('restore-receipt.json',ar.receipt)},reference:{catalog:put('reference.json',af.bytes),receipt:put('reference-receipt.json',af.receipt)},cases:[put('case-1.json',activeCase)]};
+ put('manifest.json',manifest);assert.equal(load(dir7,{requireCalibrated:true}).review_profile,calibrated.capturedProfile);
+ manifest.review_profile=calibrated.profile;put('manifest.json',manifest);assert.throws(()=>load(dir7,{requireCalibrated:true}));
+}finally{fs.rmSync(dir7,{recursive:true,force:true});}
+console.log('PASS separate captured-AI package scope and authorization binding, cross-scope and malformed tactic rejection (synthetic only)');
