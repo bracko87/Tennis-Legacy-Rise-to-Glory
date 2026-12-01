@@ -60,6 +60,17 @@ async function main(){
  sql(`UPDATE ace_runtime_private.live_jobs SET reveal_at=clock_timestamp()+make_interval(secs=>((checkpoint->'state'->>'totalPoints')::int-1)*5-1),next_at=clock_timestamp()+interval '60 seconds' WHERE match_id='${match}';`);
  state=get();assert.equal(state.visible_total_points,1);assert.equal(state.recent_points.length,1);assert(!('probability' in state.recent_points[0]));assert(!('conditions' in state.recent_points[0]));
  assert.match(coach(u1,p1,0,{risk:'Safe'},true),/Coaching window closed/);
+ // A physical clock pause freezes already-generated but unrevealed points.
+ sql(`UPDATE public.game_clock SET is_paused=true WHERE id=1;`);
+ const frozen=get();
+ assert.equal(frozen.clock_paused,true);assert.equal(frozen.coaching_open,false);
+ assert.equal(await rpc('ace_live_claim_v1',{}),null);
+ assert.match(sql(`UPDATE public.game_clock SET season=2 WHERE id=1;`,'postgres',null,true),/Drain active Ace matches/);
+ sql('SELECT pg_sleep(5.2);');
+ const stillFrozen=get();assert.equal(stillFrozen.visible_total_points,frozen.visible_total_points);assert.deepEqual(stillFrozen.recent_points,frozen.recent_points);
+ sql(`UPDATE public.game_clock SET is_paused=false WHERE id=1;`);
+ const resumed=get();assert.equal(resumed.clock_paused,false);assert.equal(resumed.visible_total_points,frozen.visible_total_points);
+ assert.equal(sql(`SELECT clock_paused_at IS NULL FROM ace_runtime_private.live_jobs WHERE match_id='${match}';`),'t');
  // Disabled admission drains existing Ace ownership rather than switching engines.
  sql(`UPDATE ace_runtime_private.live_control SET admission_enabled=false;`);
  let r;for(let i=0;i<100;i++){advanceClock();r=await tick(rpc);if(r?.status==='awaiting_settlement')break;}assert.equal(r?.status,'awaiting_settlement');
@@ -74,6 +85,6 @@ async function main(){
  assert.equal(sql(`SELECT status FROM tournament_matches WHERE id='${match}'`),'completed');assert.equal(sql(`SELECT count(*) FROM fixture_completions`),'1');assert.equal(sql(`SELECT count(*) FROM tournament_match_player_stats`),'2');assert.equal(sql(`SELECT simulation_status FROM tournament_match_simulations WHERE match_id='${match}'`),'completed');assert.equal(sql(`SELECT count(*) FROM ace_runtime_private.live_coaching`),'0');assert.equal(sql(`SELECT (snapshot IS NULL AND checkpoint IS NULL AND projection IS NULL AND receipt IS NOT NULL) FROM ace_runtime_private.live_jobs WHERE match_id='${match}'`),'t');
  assert.equal(get().status,'complete');assert.equal(parse(sql(`SELECT public.ensure_safe_singles_start_v1('${other}',20*86400+600*60);`)).reason,'active_ace_conflict');
  assert.equal(await rpc('ace_live_claim_v1',{}),null);
- console.log(JSON.stringify({status:'PASS',default_disabled:true,worker_heartbeat_gate:true,exclusive_ownership:true,active_and_post_match_rest_guard:true,stale_lease_rejected:true,owner_coaching:true,guest_expiry_gate:true,guest_participants_excluded:true,coached_checkpoint_exact:true,point_reveal_no_future_leak:true,original_finalizer:true,atomic_rollback:true,duplicate_settlement:true,private_checkpoint_purged:true,official_stat_rows:2,scope:'disposable PostgreSQL; archived preparation/safe-start/finalizer, structural subset and synthetic resolvers/completion sink'}));
+ console.log(JSON.stringify({status:'PASS',default_disabled:true,worker_heartbeat_gate:true,exclusive_ownership:true,active_and_post_match_rest_guard:true,stale_lease_rejected:true,owner_coaching:true,guest_expiry_gate:true,guest_participants_excluded:true,physical_pause_resume:true,active_season_cutover_blocked:true,coached_checkpoint_exact:true,point_reveal_no_future_leak:true,original_finalizer:true,atomic_rollback:true,duplicate_settlement:true,private_checkpoint_purged:true,official_stat_rows:2,scope:'disposable PostgreSQL; archived preparation/safe-start/finalizer, structural subset and synthetic resolvers/completion sink'}));
 }
 main().catch(e=>{console.error(e.stack);process.exitCode=1;});

@@ -11,7 +11,7 @@ CREATE TABLE ace_runtime_private.live_jobs(
  revision integer NOT NULL DEFAULT -1 CHECK(revision>=-1),
  checkpoint jsonb, projection jsonb, previous_public jsonb NOT NULL DEFAULT '{"revision":-1,"sets":[0,0],"games":[0,0],"total_points":0}',
  reveal_at timestamptz NOT NULL DEFAULT clock_timestamp(), next_at timestamptz NOT NULL DEFAULT clock_timestamp(),
- lease_token uuid, lease_until timestamptz,
+ lease_token uuid, lease_until timestamptz, clock_paused_at timestamptz,
  started_at timestamptz NOT NULL DEFAULT clock_timestamp(), settled_at timestamptz, finished_game_second bigint, receipt jsonb,
  CHECK((status='complete' AND snapshot IS NULL AND checkpoint IS NULL AND projection IS NULL AND receipt IS NOT NULL AND finished_game_second IS NOT NULL) OR (status IN ('active','settling') AND snapshot IS NOT NULL AND ((revision=-1)=(checkpoint IS NULL)))), CHECK((lease_token IS NULL)=(lease_until IS NULL))
 );
@@ -22,8 +22,30 @@ ALTER TABLE ace_runtime_private.live_selection ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ace_runtime_private.live_jobs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ace_runtime_private.live_coaching ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON ace_runtime_private.live_control,ace_runtime_private.live_selection,ace_runtime_private.live_jobs,ace_runtime_private.live_coaching FROM PUBLIC,anon,authenticated,service_role;
+-- Freeze real-time reveal and invalidate in-flight leases when the physical clock stops.
+CREATE FUNCTION ace_runtime_private.clock_running() RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog,pg_temp AS $$
+ SELECT EXISTS(SELECT 1 FROM public.game_clock WHERE id=1 AND NOT is_paused AND speed_multiplier>0)
+ AND EXISTS(SELECT 1 FROM public.get_game_clock_v1() WHERE speed_multiplier>0)
+$$;
+CREATE FUNCTION ace_runtime_private.freeze_on_clock_change() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE t timestamptz;
+BEGIN
+ IF NEW.season IS DISTINCT FROM OLD.season AND EXISTS(SELECT 1 FROM ace_runtime_private.live_jobs WHERE status IN ('active','settling')) THEN
+  RAISE EXCEPTION 'Drain active Ace matches before season cutover';
+ END IF;
+ IF (NEW.is_paused OR NEW.speed_multiplier<=0) AND NOT (OLD.is_paused OR OLD.speed_multiplier<=0) THEN
+  t:=clock_timestamp();
+  UPDATE ace_runtime_private.live_jobs SET clock_paused_at=t,lease_token=NULL,lease_until=NULL WHERE status='active' AND clock_paused_at IS NULL;
+ ELSIF NOT (NEW.is_paused OR NEW.speed_multiplier<=0) AND (OLD.is_paused OR OLD.speed_multiplier<=0) THEN
+  t:=clock_timestamp();
+  UPDATE ace_runtime_private.live_jobs SET reveal_at=reveal_at+(t-clock_paused_at),next_at=next_at+(t-clock_paused_at),clock_paused_at=NULL WHERE status='active' AND clock_paused_at IS NOT NULL;
+ END IF;
+ RETURN NEW;
+END;$$;
+CREATE TRIGGER ace_freeze_clock BEFORE UPDATE OF season,is_paused,speed_multiplier ON public.game_clock FOR EACH ROW EXECUTE FUNCTION ace_runtime_private.freeze_on_clock_change();
 CREATE FUNCTION ace_runtime_private.is_selected(p_match_id uuid) RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog,pg_temp AS $$
- SELECT EXISTS(SELECT 1 FROM ace_runtime_private.live_selection s CROSS JOIN ace_runtime_private.live_control c JOIN public.tournament_matches m ON m.id=s.match_id WHERE s.match_id=p_match_id AND c.admission_enabled
+ SELECT EXISTS(SELECT 1 FROM ace_runtime_private.live_selection s CROSS JOIN ace_runtime_private.live_control c JOIN public.tournament_matches m ON m.id=s.match_id WHERE s.match_id=p_match_id AND c.admission_enabled AND m.scheduled_season_week<51
+ AND EXISTS(SELECT 1 FROM public.get_game_clock_v1() clk WHERE mod(clk.game_total_seconds,31622400::bigint)<359::bigint*86400)
  AND NOT EXISTS(SELECT 1 FROM public.players p LEFT JOIN auth.users u ON u.id=p.owner_user_id WHERE p.id IN (m.player1_id,m.player2_id) AND p.player_type='human' AND u.is_anonymous IS DISTINCT FROM false))
 $$;
 CREATE FUNCTION ace_runtime_private.conflict(p_match_id uuid) RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog,pg_temp AS $$
@@ -37,13 +59,17 @@ BEGIN
  -- The existing due-engine holds the match row first. Never wait for the scheduler's global lock while holding it.
  IF NOT pg_try_advisory_xact_lock(171106,20261117) THEN RETURN jsonb_build_object('status','ace_waiting_scheduler'); END IF;
  SELECT * INTO STRICT m FROM public.tournament_matches WHERE id=p_match_id FOR UPDATE;
+ -- Do not wait on a season/clock operator while holding a match row.
+ BEGIN
+  PERFORM 1 FROM public.game_clock WHERE id=1 FOR SHARE NOWAIT;
+ EXCEPTION WHEN lock_not_available THEN RETURN jsonb_build_object('status','ace_clock_busy'); END;
  PERFORM 1 FROM ace_runtime_private.live_control WHERE id FOR SHARE;
  IF NOT ace_runtime_private.is_selected(p_match_id) THEN RAISE EXCEPTION 'Ace admission disabled'; END IF;
  IF NOT EXISTS(SELECT 1 FROM ace_runtime_private.live_control WHERE NOT worker_paused AND worker_seen_at>clock_timestamp()-interval '30 seconds') THEN RETURN jsonb_build_object('status','ace_worker_unavailable'); END IF;
  IF EXISTS(SELECT 1 FROM ace_runtime_private.live_jobs WHERE match_id=p_match_id) THEN RETURN jsonb_build_object('status','ace_owned','match_id',p_match_id); END IF;
  IF m.status<>'scheduled' OR m.winner_id IS NOT NULL OR m.player1_id IS NULL OR m.player2_id IS NULL OR m.court_number IS NULL OR m.scheduled_start_minute IS NULL OR EXISTS(SELECT 1 FROM public.tournament_match_simulations WHERE match_id=p_match_id) THEN RAISE EXCEPTION 'Ace admission not eligible'; END IF;
  IF EXISTS(SELECT 1 FROM ace_runtime_private.live_jobs WHERE status IN ('active','settling')) THEN RETURN jsonb_build_object('status','ace_capacity_wait'); END IF;
- IF NOT EXISTS(SELECT 1 FROM public.game_clock WHERE id=1 AND NOT is_paused AND speed_multiplier>0) THEN RETURN jsonb_build_object('status','ace_clock_paused'); END IF;
+ IF NOT ace_runtime_private.clock_running() THEN RETURN jsonb_build_object('status','ace_clock_paused'); END IF;
  SELECT game_total_seconds INTO game_sec FROM public.get_game_clock_v1() LIMIT 1;
  IF game_sec IS NULL OR public.tournament_match_absolute_day_v2(p_match_id) IS NULL OR public.tournament_match_absolute_day_v2(p_match_id)::bigint*86400+m.scheduled_start_minute::bigint*60>game_sec THEN RETURN jsonb_build_object('status','ace_not_due'); END IF;
  IF EXISTS(SELECT 1 FROM public.tournament_matches a WHERE a.id<>m.id AND a.status='in_progress' AND (m.player1_id IN (a.player1_id,a.player2_id) OR m.player2_id IN (a.player1_id,a.player2_id) OR (m.competition_id=a.competition_id AND m.court_number=a.court_number))) THEN RETURN jsonb_build_object('status','ace_active_conflict'); END IF;
@@ -80,8 +106,8 @@ CREATE FUNCTION public.ace_live_claim_v1() RETURNS jsonb LANGUAGE plpgsql SECURI
 DECLARE j ace_runtime_private.live_jobs%rowtype; cmds jsonb;
 BEGIN
  UPDATE ace_runtime_private.live_control SET worker_seen_at=clock_timestamp() WHERE id;
- IF EXISTS(SELECT 1 FROM ace_runtime_private.live_control WHERE worker_paused) OR NOT EXISTS(SELECT 1 FROM public.game_clock WHERE id=1 AND NOT is_paused AND speed_multiplier>0) THEN RETURN NULL; END IF;
- SELECT * INTO j FROM ace_runtime_private.live_jobs WHERE status='active' AND next_at<=clock_timestamp() AND (lease_until IS NULL OR lease_until<=clock_timestamp()) ORDER BY next_at,match_id LIMIT 1 FOR UPDATE SKIP LOCKED;
+ IF EXISTS(SELECT 1 FROM ace_runtime_private.live_control WHERE worker_paused) OR NOT ace_runtime_private.clock_running() THEN RETURN NULL; END IF;
+ SELECT * INTO j FROM ace_runtime_private.live_jobs WHERE status='active' AND clock_paused_at IS NULL AND next_at<=clock_timestamp() AND (lease_until IS NULL OR lease_until<=clock_timestamp()) ORDER BY next_at,match_id LIMIT 1 FOR UPDATE SKIP LOCKED;
  IF NOT FOUND THEN RETURN NULL; END IF;
  UPDATE ace_runtime_private.live_jobs SET lease_token=gen_random_uuid(),lease_until=clock_timestamp()+interval '60 seconds' WHERE match_id=j.match_id RETURNING * INTO j;
  SELECT coalesce(jsonb_agg(jsonb_build_object('side',side,'patch',patch) ORDER BY side),'[]') INTO cmds FROM ace_runtime_private.live_coaching WHERE match_id=j.match_id AND revision=j.revision;
@@ -89,7 +115,7 @@ BEGIN
 END;$$;
 CREATE FUNCTION ace_runtime_private.check_lease(j ace_runtime_private.live_jobs,p_token uuid,p_revision integer,p_digest text) RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
 BEGIN
- IF j.status<>'active' OR p_token IS NULL OR j.lease_token IS DISTINCT FROM p_token OR j.lease_until<=clock_timestamp() OR j.revision IS DISTINCT FROM p_revision OR j.checkpoint->>'sha256' IS DISTINCT FROM p_digest THEN RAISE EXCEPTION 'Stale or invalid Ace lease'; END IF;
+ IF j.status<>'active' OR j.clock_paused_at IS NOT NULL OR NOT ace_runtime_private.clock_running() OR p_token IS NULL OR j.lease_token IS DISTINCT FROM p_token OR j.lease_until<=clock_timestamp() OR j.revision IS DISTINCT FROM p_revision OR j.checkpoint->>'sha256' IS DISTINCT FROM p_digest THEN RAISE EXCEPTION 'Stale or invalid Ace lease'; END IF;
 END;$$;
 CREATE FUNCTION public.ace_live_commit_v1(p_match_id uuid,p_token uuid,p_expected_revision integer,p_expected_digest text,p_checkpoint jsonb,p_projection jsonb DEFAULT NULL) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 DECLARE j ace_runtime_private.live_jobs%rowtype; r integer; d text; done boolean; delta integer; reveal timestamptz;
@@ -131,7 +157,7 @@ BEGIN
  RETURN result;
 END;$$;
 CREATE FUNCTION public.ace_live_get_v1(p_match_id uuid) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
-DECLARE j ace_runtime_private.live_jobs%rowtype; m public.tournament_matches%rowtype; side integer; score jsonb; prior integer; total integer; visible integer; recent jsonb; last_point jsonb;
+DECLARE j ace_runtime_private.live_jobs%rowtype; m public.tournament_matches%rowtype; side integer; score jsonb; prior integer; total integer; visible integer; recent jsonb; last_point jsonb; view_at timestamptz; clock_stopped boolean;
 BEGIN
  PERFORM public.assert_my_tennis_guest_access_v1();
  SELECT * INTO j FROM ace_runtime_private.live_jobs WHERE match_id=p_match_id;
@@ -139,13 +165,15 @@ BEGIN
  IF j.status='complete' THEN RETURN jsonb_build_object('status','complete','match_id',p_match_id); END IF;
  SELECT * INTO STRICT m FROM public.tournament_matches WHERE id=p_match_id;
  SELECT CASE WHEN EXISTS(SELECT 1 FROM public.players WHERE id=m.player1_id AND owner_user_id=auth.uid() AND player_type='human') THEN 0 WHEN EXISTS(SELECT 1 FROM public.players WHERE id=m.player2_id AND owner_user_id=auth.uid() AND player_type='human') THEN 1 END INTO side;
- score:=CASE WHEN j.checkpoint IS NULL OR j.reveal_at>clock_timestamp() THEN j.previous_public ELSE ace_runtime_private.public_score(j.checkpoint) END;
+ view_at:=coalesce(j.clock_paused_at,clock_timestamp());
+ clock_stopped:=j.clock_paused_at IS NOT NULL OR NOT ace_runtime_private.clock_running();
+ score:=CASE WHEN j.checkpoint IS NULL OR j.reveal_at>view_at THEN j.previous_public ELSE ace_runtime_private.public_score(j.checkpoint) END;
  prior:=coalesce((j.previous_public->>'total_points')::integer,0);
  total:=coalesce((j.checkpoint->'state'->>'totalPoints')::integer,0);
- visible:=greatest(prior,least(total,total-ceil(greatest(0,extract(epoch from(j.reveal_at-clock_timestamp())))/5)::integer));
+ visible:=greatest(prior,least(total,total-ceil(greatest(0,extract(epoch from(j.reveal_at-view_at)))/5)::integer));
  SELECT coalesce(jsonb_agg(x.event ORDER BY x.n),'[]'::jsonb) INTO recent FROM (SELECT (e->>'number')::integer n,jsonb_build_object('number',e->'number','server',e->'server','winner',e->'winner','points',e->'points','tiebreak',e->'tiebreak','ace',e->'ace','df',e->'df','ue',e->'ue','game',e->'game','set',e->'set') event FROM jsonb_array_elements(coalesce(j.checkpoint->'state'->'events','[]')) e WHERE e->>'kind'='point' AND (e->>'number')::integer<=visible ORDER BY (e->>'number')::integer DESC LIMIT 8) x;
  last_point:=recent->(jsonb_array_length(recent)-1);
- RETURN score||jsonb_build_object('visible_total_points',visible,'recent_points',recent,'last_point',last_point,'status',j.status,'match_id',p_match_id,'own_side',side,'own_player_id',CASE side WHEN 0 THEN m.player1_id WHEN 1 THEN m.player2_id END,'coaching_open',side IS NOT NULL AND j.status='active' AND j.projection IS NULL AND j.checkpoint IS NOT NULL AND j.reveal_at<=clock_timestamp() AND j.next_at>clock_timestamp() AND (j.lease_token IS NULL OR j.lease_until<=clock_timestamp()),'next_at',CASE WHEN j.reveal_at<=clock_timestamp() AND j.projection IS NULL THEN j.next_at ELSE NULL END);
+ RETURN score||jsonb_build_object('visible_total_points',visible,'recent_points',recent,'last_point',last_point,'status',j.status,'match_id',p_match_id,'own_side',side,'own_player_id',CASE side WHEN 0 THEN m.player1_id WHEN 1 THEN m.player2_id END,'clock_paused',clock_stopped,'coaching_open',NOT clock_stopped AND side IS NOT NULL AND j.status='active' AND j.projection IS NULL AND j.checkpoint IS NOT NULL AND j.reveal_at<=clock_timestamp() AND j.next_at>clock_timestamp() AND (j.lease_token IS NULL OR j.lease_until<=clock_timestamp()),'next_at',CASE WHEN NOT clock_stopped AND j.reveal_at<=clock_timestamp() AND j.projection IS NULL THEN j.next_at ELSE NULL END);
 END;$$;
 CREATE FUNCTION public.ace_live_coach_v1(p_match_id uuid,p_player_id uuid,p_expected_revision integer,p_patch jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 DECLARE j ace_runtime_private.live_jobs%rowtype; m public.tournament_matches%rowtype; v_side integer; k text; v text; allowed jsonb:='{"approach":["Defensive","Balanced","Aggressive"],"rally":["Shorten points","Balanced rallies","Extend rallies"],"serve":["Safe first serve","Balanced","Power serving","Serve + 1"],"returnGame":["Safe return","Balanced","Attack second serve","Aggressive return"],"target":["Automatic","Backhand","Forehand","Movement","Stamina","Second serve"],"servePlacement":["Automatic","Wide","Body","T"],"returnPosition":["Normal","Closer","Deeper"],"courtPosition":["Normal baseline","Deep baseline","Inside baseline","Net attack"],"risk":["Balanced","Safe","Aggressive"]}'::jsonb;
@@ -157,7 +185,7 @@ BEGIN
  v_side:=CASE p_player_id WHEN m.player1_id THEN 0 WHEN m.player2_id THEN 1 END;
  IF v_side IS NULL THEN RAISE EXCEPTION 'Not participant'; END IF;
  SELECT * INTO STRICT j FROM ace_runtime_private.live_jobs WHERE match_id=p_match_id FOR UPDATE;
- IF j.status<>'active' OR j.projection IS NOT NULL OR j.revision<0 OR j.revision IS DISTINCT FROM p_expected_revision OR j.reveal_at>clock_timestamp() OR j.next_at<=clock_timestamp() OR (j.lease_until IS NOT NULL AND j.lease_until>clock_timestamp()) THEN RAISE EXCEPTION 'Coaching window closed'; END IF;
+ IF j.status<>'active' OR j.clock_paused_at IS NOT NULL OR NOT ace_runtime_private.clock_running() OR j.projection IS NOT NULL OR j.revision<0 OR j.revision IS DISTINCT FROM p_expected_revision OR j.reveal_at>clock_timestamp() OR j.next_at<=clock_timestamp() OR (j.lease_until IS NOT NULL AND j.lease_until>clock_timestamp()) THEN RAISE EXCEPTION 'Coaching window closed'; END IF;
  IF p_patch IS NULL OR jsonb_typeof(p_patch)<>'object' OR p_patch='{}'::jsonb OR octet_length(p_patch::text)>2000 THEN RAISE EXCEPTION 'Invalid tactics patch'; END IF;
  FOR k,v IN SELECT key,value#>>'{}' FROM jsonb_each(p_patch) LOOP
   IF NOT coalesce((allowed->k) ? v,false) OR jsonb_typeof(p_patch->k)<>'string' THEN RAISE EXCEPTION 'Invalid tactic %',k; END IF;

@@ -218,6 +218,7 @@ BEGIN
 END;
 $$;
 
+DROP TRIGGER ace_freeze_clock ON public.game_clock;
 DROP TRIGGER ace_guard_legacy_insert ON public.tournament_match_simulations;
 DROP TRIGGER ace_guard_active_match ON public.tournament_matches;
 COMMIT;
