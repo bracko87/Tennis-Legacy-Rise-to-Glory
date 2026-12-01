@@ -1,0 +1,169 @@
+{
+  "stage": "inert-runtime",
+  "applied_migration": {
+    "version": "20261201131917",
+    "name": "ace_live_inert_runtime_stage_v1"
+  },
+  "source_commit": "f199220474cd056e8f1d6f8f2651eaafd7c5b64e",
+  "source_blob": "6da3449dca26ae5233e3f61b84380a01f40d8c16",
+  "ci_run": 46654723767,
+  "production_postcheck": {
+    "original_routines_unchanged": 5,
+    "locked_control_rows": 1,
+    "ace_jobs": 0,
+    "ace_selections": 0,
+    "ace_coaching": 0,
+    "rls_enabled_tables": 4,
+    "ace_rpcs": 5,
+    "exposed_rpcs": 0,
+    "ace_triggers": 0,
+    "worker_jobs": 0
+  },
+  "installed_routine_inventory": [
+    {
+      "schema_name": "ace_runtime_private",
+      "proname": "active_match_overdue",
+      "args": "p_match_id uuid",
+      "body_md5": "c4191b1f164595d68e75a79488782709",
+      "owner": "postgres",
+      "security_definer": false
+    },
+    {
+      "schema_name": "ace_runtime_private",
+      "proname": "admit",
+      "args": "p_match_id uuid",
+      "body_md5": "2c3357faf90cd9a5ad4cc8936ff5854d",
+      "owner": "postgres",
+      "security_definer": false
+    },
+    {
+      "schema_name": "ace_runtime_private",
+      "proname": "check_lease",
+      "args": "j ace_runtime_private.live_jobs, p_token uuid, p_revision integer, p_digest text",
+      "body_md5": "195a8e32562e8a39ecd3dd04acfa210f",
+      "owner": "postgres",
+      "security_definer": false
+    },
+    {
+      "schema_name": "ace_runtime_private",
+      "proname": "clock_running",
+      "args": "",
+      "body_md5": "5af2674195a8e438b9a5bb8a39565b2a",
+      "owner": "postgres",
+      "security_definer": false
+    },
+    {
+      "schema_name": "ace_runtime_private",
+      "proname": "conflict",
+      "args": "p_match_id uuid",
+      "body_md5": "c5da2a051e2c70b62c8fe8ed461d0da5",
+      "owner": "postgres",
+      "security_definer": false
+    },
+    {
+      "schema_name": "ace_runtime_private",
+      "proname": "freeze_on_clock_change",
+      "args": "",
+      "body_md5": "f86b2e3d78993f41f609982793474e6e",
+      "owner": "postgres",
+      "security_definer": true
+    },
+    {
+      "schema_name": "ace_runtime_private",
+      "proname": "guard_match",
+      "args": "",
+      "body_md5": "cb8ab434c99996401953bc0d18a4aadc",
+      "owner": "postgres",
+      "security_definer": true
+    },
+    {
+      "schema_name": "ace_runtime_private",
+      "proname": "guard_simulation",
+      "args": "",
+      "body_md5": "3acf4c76e301351fb91dcd7937584a99",
+      "owner": "postgres",
+      "security_definer": true
+    },
+    {
+      "schema_name": "ace_runtime_private",
+      "proname": "is_selected",
+      "args": "p_match_id uuid",
+      "body_md5": "65d4a3142481757ba955758c215f7835",
+      "owner": "postgres",
+      "security_definer": false
+    },
+    {
+      "schema_name": "ace_runtime_private",
+      "proname": "public_score",
+      "args": "p jsonb",
+      "body_md5": "6d5c1bd73266a10244d8b2c284b98cd5",
+      "owner": "postgres",
+      "security_definer": false
+    },
+    {
+      "schema_name": "ace_runtime_private",
+      "proname": "resolve_snapshot",
+      "args": "p_match_id uuid",
+      "body_md5": "8888eeafcbc7bffdc642750170c45d66",
+      "owner": "postgres",
+      "security_definer": true
+    },
+    {
+      "schema_name": "ace_runtime_private",
+      "proname": "sync_clock_freeze",
+      "args": "",
+      "body_md5": "07fb553eb95e6187bbe53cedf41894ad",
+      "owner": "postgres",
+      "security_definer": false
+    },
+    {
+      "schema_name": "ace_runtime_private",
+      "proname": "sync_on_clock_change",
+      "args": "",
+      "body_md5": "a37178d727da13af0c43449253ff9df0",
+      "owner": "postgres",
+      "security_definer": true
+    },
+    {
+      "schema_name": "public",
+      "proname": "ace_live_claim_v1",
+      "args": "",
+      "body_md5": "ff52e9c50deaf8fa4c204036716f19d9",
+      "owner": "postgres",
+      "security_definer": true
+    },
+    {
+      "schema_name": "public",
+      "proname": "ace_live_coach_v1",
+      "args": "p_match_id uuid, p_player_id uuid, p_expected_revision integer, p_patch jsonb",
+      "body_md5": "732e74cfe8f57a91436c4f411ca7c98b",
+      "owner": "postgres",
+      "security_definer": true
+    },
+    {
+      "schema_name": "public",
+      "proname": "ace_live_commit_v1",
+      "args": "p_match_id uuid, p_token uuid, p_expected_revision integer, p_expected_digest text, p_checkpoint jsonb, p_projection jsonb",
+      "body_md5": "681e661247b23c35779caa2c4f95fdd6",
+      "owner": "postgres",
+      "security_definer": true
+    },
+    {
+      "schema_name": "public",
+      "proname": "ace_live_get_v1",
+      "args": "p_match_id uuid",
+      "body_md5": "df5ccf16b66dd0700a91529745853198",
+      "owner": "postgres",
+      "security_definer": true
+    },
+    {
+      "schema_name": "public",
+      "proname": "ace_live_settle_v1",
+      "args": "p_match_id uuid, p_token uuid, p_expected_revision integer, p_expected_digest text",
+      "body_md5": "aa532e90a7d40642460a2eb9c6b966fb",
+      "owner": "postgres",
+      "security_definer": true
+    }
+  ],
+  "notes": "Production stage applied and verified. Existing game routines and triggers remain unchanged. The Edge worker is hard-disabled. Full completion-trigger acceptance and scheduler attachment are not authorized by this receipt."
+}
