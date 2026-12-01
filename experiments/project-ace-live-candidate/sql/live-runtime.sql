@@ -43,6 +43,20 @@ BEGIN
  RETURN NEW;
 END;$$;
 CREATE TRIGGER ace_freeze_clock BEFORE UPDATE OF season,is_paused,speed_multiplier ON public.game_clock FOR EACH ROW EXECUTE FUNCTION ace_runtime_private.freeze_on_clock_change();
+-- NULL means the existing Legacy watchdog rules still apply.
+-- For an active Ace job, monitor actual worker health and progress, not the
+-- absence of a precomputed replay row. Intentional clock pauses are not stalls.
+CREATE FUNCTION ace_runtime_private.active_match_overdue(p_match_id uuid) RETURNS boolean
+LANGUAGE sql STABLE SET search_path=pg_catalog,pg_temp AS $$
+ SELECT CASE
+  WHEN j.clock_paused_at IS NOT NULL OR NOT ace_runtime_private.clock_running() OR c.worker_paused THEN false
+  ELSE coalesce(c.worker_seen_at<now()-interval '60 seconds',true)
+    OR j.next_at<now()-interval '5 minutes'
+ END
+ FROM ace_runtime_private.live_jobs j CROSS JOIN ace_runtime_private.live_control c
+ WHERE j.match_id=p_match_id AND j.status IN ('active','settling')
+$$;
+REVOKE ALL ON FUNCTION ace_runtime_private.active_match_overdue(uuid) FROM PUBLIC,anon,authenticated,service_role;
 CREATE FUNCTION ace_runtime_private.is_selected(p_match_id uuid) RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog,pg_temp AS $$
  SELECT EXISTS(SELECT 1 FROM ace_runtime_private.live_selection s CROSS JOIN ace_runtime_private.live_control c JOIN public.tournament_matches m ON m.id=s.match_id WHERE s.match_id=p_match_id AND c.admission_enabled AND m.scheduled_season_week<51
  AND EXISTS(SELECT 1 FROM public.get_game_clock_v1() clk WHERE mod(clk.game_total_seconds,31622400::bigint)<359::bigint*86400)

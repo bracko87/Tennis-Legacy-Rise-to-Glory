@@ -55,6 +55,15 @@ async function main(){
  assert.deepEqual(parse(sql(`SELECT patch FROM ace_runtime_private.live_coaching WHERE match_id='${match}' AND revision=0 AND side=0;`)),{risk:'Aggressive',serve:'Power serving'});
  const initial=cp(),expected=core.advance(initial,initial,[{side:0,patch:{risk:'Aggressive',serve:'Power serving'}}]);
  advanceClock();assert.equal((await tick(rpc)).revision,1);assert.deepEqual(cp(),expected);
+ // Ace's health predicate distinguishes healthy active jobs, stalled workers and Legacy rows.
+ assert.equal(sql(`SELECT ace_runtime_private.active_match_overdue('${match}');`),'f');
+ assert.equal(sql(`SELECT ace_runtime_private.active_match_overdue('${other}') IS NULL;`),'t');
+ sql(`UPDATE ace_runtime_private.live_control SET worker_seen_at=now()-interval '61 seconds';`);
+ assert.equal(sql(`SELECT ace_runtime_private.active_match_overdue('${match}');`),'t');
+ sql(`UPDATE ace_runtime_private.live_control SET worker_seen_at=now();`);
+ sql(`UPDATE ace_runtime_private.live_jobs SET next_at=now()-interval '6 minutes' WHERE match_id='${match}';`);
+ assert.equal(sql(`SELECT ace_runtime_private.active_match_overdue('${match}');`),'t');
+ sql(`UPDATE ace_runtime_private.live_jobs SET next_at=reveal_at+interval '8 seconds' WHERE match_id='${match}';`);
  state=get();assert.equal(state.revision,0);assert.equal(state.visible_total_points,0);assert.equal(state.recent_points.length,0);assert.equal(state.coaching_open,false);
  // Simulate real elapsed time without waiting; one point becomes visible while the game stays unrevealed.
  sql(`UPDATE ace_runtime_private.live_jobs SET reveal_at=clock_timestamp()+make_interval(secs=>((checkpoint->'state'->>'totalPoints')::int-1)*5-1),next_at=clock_timestamp()+interval '60 seconds' WHERE match_id='${match}';`);
@@ -62,6 +71,7 @@ async function main(){
  assert.match(coach(u1,p1,0,{risk:'Safe'},true),/Coaching window closed/);
  // A physical clock pause freezes already-generated but unrevealed points.
  sql(`UPDATE public.game_clock SET is_paused=true WHERE id=1;`);
+ assert.equal(sql(`SELECT ace_runtime_private.active_match_overdue('${match}');`),'f');
  const frozen=get();
  assert.equal(frozen.clock_paused,true);assert.equal(frozen.coaching_open,false);
  assert.equal(await rpc('ace_live_claim_v1',{}),null);
@@ -89,6 +99,6 @@ async function main(){
  assert.equal(sql(`SELECT coalesce((metadata->>'season1_final_8min_replay')::boolean,false) FROM public.tournament_match_simulations WHERE match_id='${match}';`),'f');
  assert.equal(get().status,'complete');assert.equal(parse(sql(`SELECT public.ensure_safe_singles_start_v1('${other}',20*86400+600*60);`)).reason,'active_ace_conflict');
  assert.equal(await rpc('ace_live_claim_v1',{}),null);
- console.log(JSON.stringify({status:'PASS',default_disabled:true,worker_heartbeat_gate:true,exclusive_ownership:true,active_and_post_match_rest_guard:true,stale_lease_rejected:true,owner_coaching:true,guest_expiry_gate:true,guest_participants_excluded:true,physical_pause_resume:true,active_season_cutover_blocked:true,coached_checkpoint_exact:true,point_reveal_no_future_leak:true,original_finalizer:true,atomic_rollback:true,duplicate_settlement:true,private_checkpoint_purged:true,official_stat_rows:2,production_replay_triggers:true,scope:'disposable PostgreSQL; archived preparation/safe-start/finalizer, structural subset and synthetic resolvers/completion sink'}));
+ console.log(JSON.stringify({status:'PASS',default_disabled:true,worker_heartbeat_gate:true,exclusive_ownership:true,active_and_post_match_rest_guard:true,stale_lease_rejected:true,owner_coaching:true,guest_expiry_gate:true,guest_participants_excluded:true,ace_watchdog_predicate:true,physical_pause_resume:true,active_season_cutover_blocked:true,coached_checkpoint_exact:true,point_reveal_no_future_leak:true,original_finalizer:true,atomic_rollback:true,duplicate_settlement:true,private_checkpoint_purged:true,official_stat_rows:2,production_replay_triggers:true,scope:'disposable PostgreSQL; archived preparation/safe-start/finalizer, structural subset and synthetic resolvers/completion sink'}));
 }
 main().catch(e=>{console.error(e.stack);process.exitCode=1;});
