@@ -70,8 +70,11 @@ jobs:
           node-version: '22'
       - run: node experiments/project-ace-live-candidate/edge-host/bundle.mjs
       - run: node experiments/project-ace-live-candidate/edge-host/handler.test.mjs
+      - run: node experiments/project-ace-live-candidate/edge-host/ticket-handler.test.mjs
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
       - run: deno check --node-modules-dir=auto --no-lock experiments/project-ace-live-candidate/edge-host/index.ts
       - run: deno run --node-modules-dir=auto --no-lock --allow-env --allow-read experiments/project-ace-live-candidate/edge-host/handler.test.mjs
+      - run: deno check --node-modules-dir=auto --no-lock experiments/project-ace-live-candidate/edge-host/ticket-index.ts
+      - run: deno run --node-modules-dir=auto --no-lock --allow-env --allow-read experiments/project-ace-live-candidate/edge-host/ticket-handler.test.mjs
