@@ -257,12 +257,14 @@ export default function TournamentMatchReplayModal({ matchId, onClose }: { match
       }
     }
 
-    void load()
+    // When Ace releases the match, immediately fetch its official settled replay.
+    // Avoid relying on the Legacy poll continuing while no simulation row exists.
+    if (!aceActive) void load()
     return () => {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [matchId])
+  }, [matchId, aceActive])
 
   const duration = data?.replay_duration_seconds ?? 0
   const fullEvents = useMemo(() => (data?.events ?? []).slice().sort((a, b) => a.offset_seconds - b.offset_seconds), [data?.events])
