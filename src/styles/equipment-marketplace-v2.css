@@ -204,3 +204,11 @@
   object-position:center center;
   transform:translateY(-20%);
 }
+
+/* Market sponsorship filter: independent of category and price sorting. */
+.tlg-equipment-market-controls{display:flex;align-items:center;justify-content:flex-end;gap:14px;flex-wrap:wrap}
+.tlg-equipment-sponsored-filter{display:inline-flex;align-items:center;gap:7px;min-height:34px;color:#29475e;font-size:.7rem;font-weight:700;cursor:pointer}
+.tlg-equipment-sponsored-filter input{width:16px;height:16px;flex:none;accent-color:#1476b8;cursor:pointer}
+.tlg-equipment-market-card-v2>.tlg-equipment-sponsored-label{align-self:flex-start;margin:8px 17px 0;padding:4px 8px;border-radius:6px;color:#166534;background:#e8f7ed;font-size:.65rem;font-weight:750}
+@media(max-width:900px){.tlg-equipment-market-controls{justify-content:space-between;align-items:center}}
+@media(max-width:480px){.tlg-equipment-market-controls{align-items:stretch;flex-direction:column;gap:6px}}
