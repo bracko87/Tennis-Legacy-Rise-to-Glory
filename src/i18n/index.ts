@@ -33,18 +33,30 @@ export function normalizeAppLocale(value?: string | null): AppLocale {
     : 'en'
 }
 
+// Market filter copy for every supported language.
+const equipmentMarketSponsorFilter = {
+  en: {"only":"Sponsored equipment only","label":"Sponsored","empty":"No equipment in this category is covered by your active technical sponsors."},
+  sr: {"only":"Samo sponzorisana oprema","label":"Sponzorisano","empty":"Nema opreme u ovoj kategoriji koju pokrivaju tvoji aktivni tehnički sponzori."},
+  de: {"only":"Nur gesponserte Ausrüstung","label":"Gesponsert","empty":"Deine aktiven technischen Sponsoren decken keine Ausrüstung in dieser Kategorie ab."},
+  es: {"only":"Solo equipamiento patrocinado","label":"Patrocinado","empty":"Tus patrocinadores técnicos activos no cubren equipamiento de esta categoría."},
+  it: {"only":"Solo attrezzatura sponsorizzata","label":"Sponsorizzata","empty":"I tuoi sponsor tecnici attivi non coprono attrezzatura di questa categoria."},
+  fr: {"only":"Équipement sponsorisé uniquement","label":"Sponsorisé","empty":"Tes sponsors techniques actifs ne couvrent aucun équipement de cette catégorie."},
+  ru: {"only":"Только спонсорская экипировка","label":"Спонсорская","empty":"Активные технические спонсоры не покрывают экипировку в этой категории."},
+  pt: {"only":"Apenas equipamentos patrocinados","label":"Patrocinado","empty":"Seus patrocinadores técnicos ativos não cobrem equipamentos desta categoria."},
+} as const
+
 void i18n
   .use(initReactI18next)
   .init({
     resources: {
-      en: { translation: en },
-      sr: { translation: sr },
-      de: { translation: de },
-      es: { translation: es },
-      it: { translation: it },
-      fr: { translation: fr },
-      ru: { translation: ru },
-      pt: { translation: pt },
+      en: { translation: { ...en, equipmentMarketSponsorFilter: equipmentMarketSponsorFilter.en } },
+      sr: { translation: { ...sr, equipmentMarketSponsorFilter: equipmentMarketSponsorFilter.sr } },
+      de: { translation: { ...de, equipmentMarketSponsorFilter: equipmentMarketSponsorFilter.de } },
+      es: { translation: { ...es, equipmentMarketSponsorFilter: equipmentMarketSponsorFilter.es } },
+      it: { translation: { ...it, equipmentMarketSponsorFilter: equipmentMarketSponsorFilter.it } },
+      fr: { translation: { ...fr, equipmentMarketSponsorFilter: equipmentMarketSponsorFilter.fr } },
+      ru: { translation: { ...ru, equipmentMarketSponsorFilter: equipmentMarketSponsorFilter.ru } },
+      pt: { translation: { ...pt, equipmentMarketSponsorFilter: equipmentMarketSponsorFilter.pt } },
     },
     lng: normalizeAppLocale(
       typeof window !== 'undefined'
