@@ -24,6 +24,8 @@ jobs:
       - name: Start isolated local stack (versioned migrations only)
         run: |
           test "$(grep -E '^project_id = ' supabase/config.toml)" = 'project_id = "tennis_legacy_local"'
+          # CLI 2.95.4 predates the local_smtp rename. Adapt only the disposable checkout.
+          sed -i 's/^\[local_smtp\]$/[inbucket]/' supabase/config.toml
           supabase start
       - name: Install disabled candidate only if local schema matches original fingerprints
         env:
