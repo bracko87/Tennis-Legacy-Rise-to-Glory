@@ -54,33 +54,9 @@ jobs:
       - run: npm ci
       - run: npm run build
       - name: Report runtime dependency vulnerabilities
-        run: npm audit --omit=dev --audit-level=high
-
-  dependency-proposal:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Resolve patched dependency versions without publishing changes
-        run: |
-          npm install --package-lock-only --ignore-scripts --save-exact 'react-router@^7.18.5' 'i18next@^26.3.4'
-          git diff -- package.json package-lock.json
-      - run: npm ci
-      - run: npm run build
-      - run: npm audit --omit=dev --audit-level=moderate
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: ace-reviewed-dependency-proposal
-          path: |
-            package.json
-            package-lock.json
-          retention-days: 7
+        run: npm audit --omit=dev --audit-level=moderate
+      - name: Gate critical build-time dependency vulnerabilities
+        run: npm audit --audit-level=critical
 
   hosted-worker:
     runs-on: ubuntu-24.04
