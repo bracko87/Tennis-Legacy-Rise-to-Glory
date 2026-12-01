@@ -73,4 +73,23 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - run: deno check --no-lock experiments/project-ace-live-candidate/edge-host/index.ts
+      - run: deno check --node-modules-dir=auto --no-lock experiments/project-ace-live-candidate/edge-host/index.ts
+      - run: deno run --node-modules-dir=auto --no-lock --allow-env experiments/project-ace-live-candidate/edge-host/handler.test.mjs
+
+  build-tool-patch-proposal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Resolve patched transitive build dependency
+        run: |
+          npm update cross-spawn --package-lock-only --ignore-scripts
+          git diff -- package.json package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm audit --audit-level=critical
