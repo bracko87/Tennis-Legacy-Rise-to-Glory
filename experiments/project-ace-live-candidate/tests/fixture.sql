@@ -1,5 +1,31 @@
 CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN;
-CREATE SCHEMA auth; CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+CREATE SCHEMA auth; CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $ SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $;
+CREATE TABLE auth.users(id uuid PRIMARY KEY,is_anonymous boolean NOT NULL DEFAULT false);
+CREATE SCHEMA control_center_private;
+CREATE TABLE control_center_private.tennis_guest_trials_v1(user_id uuid PRIMARY KEY REFERENCES auth.users(id),expires_at timestamptz NOT NULL,retired_at timestamptz,converted_at timestamptz);
+CREATE FUNCTION public.assert_my_tennis_guest_access_v1() RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $
+DECLARE
+ v_user uuid := auth.uid();
+ v_anon boolean;
+BEGIN
+ IF v_user IS NULL THEN
+   RAISE EXCEPTION 'Authentication required' USING errcode='42501';
+ END IF;
+ SELECT u.is_anonymous INTO v_anon FROM auth.users u WHERE u.id=v_user;
+ IF NOT FOUND THEN
+   RAISE EXCEPTION 'Account no longer exists' USING errcode='42501';
+ END IF;
+ IF v_anon IS TRUE AND NOT EXISTS(
+   SELECT 1 FROM control_center_private.tennis_guest_trials_v1 g
+   WHERE g.user_id=v_user AND g.expires_at>now()
+     AND g.retired_at IS NULL AND g.converted_at IS NULL
+ ) THEN
+   RAISE EXCEPTION 'Guest trial expired or not enrolled' USING errcode='42501';
+ END IF;
+END;
+$;
+REVOKE ALL ON FUNCTION public.assert_my_tennis_guest_access_v1() FROM PUBLIC,anon,authenticated,service_role;
+INSERT INTO auth.users(id) VALUES ('00000000-0000-4000-8000-000000000011'),('00000000-0000-4000-8000-000000000012'),('00000000-0000-4000-8000-000000000013');
 CREATE TABLE public.game_clock (
     id smallint DEFAULT 1 NOT NULL,
     season integer DEFAULT 1 NOT NULL,

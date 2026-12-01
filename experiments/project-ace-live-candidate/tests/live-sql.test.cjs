@@ -23,6 +23,11 @@ async function main(){
  sql(`UPDATE ace_runtime_private.live_control SET admission_enabled=true;`);
  assert.equal(parse(sql(`SELECT public.prepare_tournament_match_simulation_core_v1('${match}');`)).status,'ace_worker_unavailable');
  assert.equal(await rpc('ace_live_claim_v1',{}),null);
+ // Anonymous participants remain with Legacy even when selected.
+ sql(`UPDATE auth.users SET is_anonymous=true WHERE id='${u1}';`);
+ assert.equal(sql(`SELECT ace_runtime_private.is_selected('${match}');`),'f');
+ assert.match(sql(`SELECT public.prepare_tournament_match_simulation_core_v1('${match}');`,'postgres',null,true),/Fixture Legacy simulator reached/);
+ sql(`UPDATE auth.users SET is_anonymous=false WHERE id='${u1}';`);
  assert.equal(parse(sql(`SELECT public.prepare_tournament_match_simulation_core_v1('${match}');`)).status,'ace_admitted');
  assert.equal(sql(`SELECT status FROM tournament_matches WHERE id='${match}'`),'in_progress');
  assert.equal(sql(`SELECT count(*) FROM tournament_match_simulations`),'0');
@@ -36,6 +41,13 @@ async function main(){
  assert.match(sql(`SELECT public.ace_live_commit_v1('${match}','${a.lease_token}',-1,NULL,'{}',NULL);`,'service_role',null,true),/Stale or invalid Ace lease/);
  sql(`UPDATE ace_runtime_private.live_jobs SET lease_until=clock_timestamp()-interval '1 second' WHERE match_id='${match}';`);
  assert.equal((await tick(rpc)).revision,0);let state=get();assert.equal(state.revision,0);assert.equal(state.own_side,0);assert.equal(state.coaching_open,true);assert.equal(get(u2).own_side,1);assert.equal(get(id(13)).own_side,null);
+ // A valid guest spectator is allowed; expired or nonexistent accounts are denied.
+ sql(`UPDATE auth.users SET is_anonymous=true WHERE id='${id(13)}'; INSERT INTO control_center_private.tennis_guest_trials_v1(user_id,expires_at) VALUES('${id(13)}',now()+interval '1 day');`);
+ assert.equal(get(id(13)).own_side,null);
+ sql(`UPDATE control_center_private.tennis_guest_trials_v1 SET expires_at=now()-interval '1 day' WHERE user_id='${id(13)}';`);
+ assert.match(sql(`SELECT public.ace_live_get_v1('${match}');`,'authenticated',id(13),true),/Guest trial expired/);
+ assert.match(coach(id(13),p1,0,{risk:'Aggressive'},true),/Guest trial expired/);
+ assert.match(sql(`SELECT public.ace_live_get_v1('${match}');`,'authenticated',id(99),true),/Account no longer exists/);
  assert.match(coach(u2,p1,0,{risk:'Aggressive'},true),/Not player owner/);
  assert.match(coach(u1,p1,0,{risk:'bogus'},true),/Invalid tactic/);
  assert.equal(parse(coach(u1,p1,0,{risk:'Aggressive'})).status,'accepted');
@@ -62,6 +74,6 @@ async function main(){
  assert.equal(sql(`SELECT status FROM tournament_matches WHERE id='${match}'`),'completed');assert.equal(sql(`SELECT count(*) FROM fixture_completions`),'1');assert.equal(sql(`SELECT count(*) FROM tournament_match_player_stats`),'2');assert.equal(sql(`SELECT simulation_status FROM tournament_match_simulations WHERE match_id='${match}'`),'completed');assert.equal(sql(`SELECT count(*) FROM ace_runtime_private.live_coaching`),'0');assert.equal(sql(`SELECT (snapshot IS NULL AND checkpoint IS NULL AND projection IS NULL AND receipt IS NOT NULL) FROM ace_runtime_private.live_jobs WHERE match_id='${match}'`),'t');
  assert.equal(get().status,'complete');assert.equal(parse(sql(`SELECT public.ensure_safe_singles_start_v1('${other}',20*86400+600*60);`)).reason,'active_ace_conflict');
  assert.equal(await rpc('ace_live_claim_v1',{}),null);
- console.log(JSON.stringify({status:'PASS',default_disabled:true,worker_heartbeat_gate:true,exclusive_ownership:true,active_and_post_match_rest_guard:true,stale_lease_rejected:true,owner_coaching:true,coached_checkpoint_exact:true,point_reveal_no_future_leak:true,original_finalizer:true,atomic_rollback:true,duplicate_settlement:true,private_checkpoint_purged:true,official_stat_rows:2,scope:'disposable PostgreSQL; archived preparation/safe-start/finalizer, structural subset and synthetic resolvers/completion sink'}));
+ console.log(JSON.stringify({status:'PASS',default_disabled:true,worker_heartbeat_gate:true,exclusive_ownership:true,active_and_post_match_rest_guard:true,stale_lease_rejected:true,owner_coaching:true,guest_expiry_gate:true,guest_participants_excluded:true,coached_checkpoint_exact:true,point_reveal_no_future_leak:true,original_finalizer:true,atomic_rollback:true,duplicate_settlement:true,private_checkpoint_purged:true,official_stat_rows:2,scope:'disposable PostgreSQL; archived preparation/safe-start/finalizer, structural subset and synthetic resolvers/completion sink'}));
 }
 main().catch(e=>{console.error(e.stack);process.exitCode=1;});

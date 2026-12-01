@@ -23,7 +23,8 @@ ALTER TABLE ace_runtime_private.live_jobs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ace_runtime_private.live_coaching ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON ace_runtime_private.live_control,ace_runtime_private.live_selection,ace_runtime_private.live_jobs,ace_runtime_private.live_coaching FROM PUBLIC,anon,authenticated,service_role;
 CREATE FUNCTION ace_runtime_private.is_selected(p_match_id uuid) RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog,pg_temp AS $$
- SELECT EXISTS(SELECT 1 FROM ace_runtime_private.live_selection s CROSS JOIN ace_runtime_private.live_control c WHERE s.match_id=p_match_id AND c.admission_enabled)
+ SELECT EXISTS(SELECT 1 FROM ace_runtime_private.live_selection s CROSS JOIN ace_runtime_private.live_control c JOIN public.tournament_matches m ON m.id=s.match_id WHERE s.match_id=p_match_id AND c.admission_enabled
+ AND NOT EXISTS(SELECT 1 FROM public.players p LEFT JOIN auth.users u ON u.id=p.owner_user_id WHERE p.id IN (m.player1_id,m.player2_id) AND p.player_type='human' AND u.is_anonymous IS DISTINCT FROM false))
 $$;
 CREATE FUNCTION ace_runtime_private.conflict(p_match_id uuid) RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog,pg_temp AS $$
  SELECT EXISTS(SELECT 1 FROM public.tournament_matches target JOIN public.tournament_matches active ON active.id<>target.id JOIN ace_runtime_private.live_jobs j ON j.match_id=active.id CROSS JOIN LATERAL (SELECT game_total_seconds FROM public.get_game_clock_v1() LIMIT 1) clk WHERE target.id=p_match_id AND (
@@ -132,7 +133,7 @@ END;$$;
 CREATE FUNCTION public.ace_live_get_v1(p_match_id uuid) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 DECLARE j ace_runtime_private.live_jobs%rowtype; m public.tournament_matches%rowtype; side integer; score jsonb; prior integer; total integer; visible integer; recent jsonb; last_point jsonb;
 BEGIN
- IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Authentication required'; END IF;
+ PERFORM public.assert_my_tennis_guest_access_v1();
  SELECT * INTO j FROM ace_runtime_private.live_jobs WHERE match_id=p_match_id;
  IF NOT FOUND THEN RETURN jsonb_build_object('status','unavailable'); END IF;
  IF j.status='complete' THEN RETURN jsonb_build_object('status','complete','match_id',p_match_id); END IF;
@@ -149,7 +150,7 @@ END;$$;
 CREATE FUNCTION public.ace_live_coach_v1(p_match_id uuid,p_player_id uuid,p_expected_revision integer,p_patch jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 DECLARE j ace_runtime_private.live_jobs%rowtype; m public.tournament_matches%rowtype; v_side integer; k text; v text; allowed jsonb:='{"approach":["Defensive","Balanced","Aggressive"],"rally":["Shorten points","Balanced rallies","Extend rallies"],"serve":["Safe first serve","Balanced","Power serving","Serve + 1"],"returnGame":["Safe return","Balanced","Attack second serve","Aggressive return"],"target":["Automatic","Backhand","Forehand","Movement","Stamina","Second serve"],"servePlacement":["Automatic","Wide","Body","T"],"returnPosition":["Normal","Closer","Deeper"],"courtPosition":["Normal baseline","Deep baseline","Inside baseline","Net attack"],"risk":["Balanced","Safe","Aggressive"]}'::jsonb;
 BEGIN
- IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Not player owner'; END IF;
+ PERFORM public.assert_my_tennis_guest_access_v1();
  PERFORM 1 FROM public.players WHERE id=p_player_id AND owner_user_id=auth.uid() AND player_type='human' FOR SHARE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Not player owner'; END IF;
  SELECT * INTO STRICT m FROM public.tournament_matches WHERE id=p_match_id;
