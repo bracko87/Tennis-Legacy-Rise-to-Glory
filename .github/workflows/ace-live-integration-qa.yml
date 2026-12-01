@@ -81,3 +81,20 @@ jobs:
             package.json
             package-lock.json
           retention-days: 7
+
+  hosted-worker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node experiments/project-ace-live-candidate/edge-host/bundle.mjs
+      - run: node experiments/project-ace-live-candidate/edge-host/handler.test.mjs
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno check --no-lock experiments/project-ace-live-candidate/edge-host/index.ts
