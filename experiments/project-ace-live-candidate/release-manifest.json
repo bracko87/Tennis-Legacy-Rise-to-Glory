@@ -1,0 +1,25 @@
+{
+  "schema": "ace49-release-staging-v1",
+  "engine_version": "ace-official-career-review-0.8.2",
+  "worker_files": {
+    "engine.cjs": "c0589eb4dddb690d56ebd6032dca10e9317352fdffd9320dc01777305d3eed18",
+    "match-context.cjs": "e5fe95e8e83f3650ced129bb3d8d47482d084456c09a82697bdb5e889fc4438f",
+    "official-health-weather-layer.cjs": "34b7d6c3f010637dcf1e13d108d99bd2c47559248286d033a23201c77579eabd",
+    "official-scoring-layer.cjs": "226a67f1cd9407021621fede4541bc2ec3aa1f5663c17b6e1bdae7fca6375ed0",
+    "official-statistics.cjs": "62f5a7e85a1dfbe1409846f264e1a76e7f212dbbcf5ceea589d17bf850803573",
+    "tactical-v2.cjs": "bd1e34151d2e3f13660000901bc29719999b214a259c1e3cde413010828b1c89",
+    "tactical-v3-review.cjs": "eabf5c5bb1295ae36a2ec42fa8981e15091553cc7beb71175a7c5df2f3c19ea0",
+    "worker-core.cjs": "9dd2db11629d917fb6ae692668fd13fb8ec3493c278a5f07817c80ff2a8d0c5d"
+  },
+  "smoke_passed": true,
+  "routing_inventory_available": true,
+  "production_ready": false,
+  "release_authorized": false,
+  "production_connections": 0,
+  "production_writes": 0,
+  "limitations": [
+    "offline trusted worker library only; no authenticated queue, database CAS/lease integration, scheduler, real profile adapter or production deployment",
+    "checkpoint digest is integrity check, not authorization",
+    "calibration and remaining career rules still open"
+  ]
+}
