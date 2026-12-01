@@ -23,6 +23,7 @@ cleanup(){ "$PG_BIN/pg_ctl" -D "$ROOT/db" -m fast stop >/dev/null 2>&1 || true; 
 trap cleanup EXIT
 "$PG_BIN/initdb" -D "$ROOT/db" -U postgres -A trust --no-locale --encoding=UTF8 > "$ROOT/initdb.log"
 "$PG_BIN/pg_ctl" -D "$ROOT/db" -l "$ROOT/server.log" -o "-c listen_addresses='' -c unix_socket_directories='$ROOT/socket' -p 55439" -w start >/dev/null
-"$ACE_LOCAL_PSQL" -X -v ON_ERROR_STOP=1 -f tests/fixture.sql -f tests/archived-core.sql -f tests/production-replay-triggers.sql -f sql/install-disabled-review.sql > "$ROOT/setup.log"
+"$ACE_LOCAL_PSQL" -X -v ON_ERROR_STOP=1 -f tests/fixture.sql -f tests/archived-core.sql -f tests/production-replay-triggers.sql -f sql/stage-runtime-review.sql -f sql/attach-routing-review.sql > "$ROOT/setup.log"
+echo 'PASS: inert staging and separate disabled routing attachment accepted.'
 node tests/live-sql.test.cjs | tee "$ROOT/results.json"
 echo 'PASS: isolated live canary routing and finalization review; no production action.'
