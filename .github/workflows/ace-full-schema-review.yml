@@ -1,0 +1,45 @@
+name: Ace full local schema installation review
+
+on:
+  pull_request:
+    paths:
+      - 'experiments/project-ace-live-candidate/sql/**'
+      - '.github/workflows/ace-full-schema-review.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  full-schema-install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.95.4
+      - name: Start isolated local stack (versioned migrations only)
+        run: |
+          test "$(grep -E '^project_id = ' supabase/config.toml)" = 'project_id = "tennis_legacy_local"'
+          # CLI 2.95.4 predates the local_smtp rename. Adapt only the disposable checkout.
+          sed -i 's/^\[local_smtp\]$/[inbucket]/' supabase/config.toml
+          supabase start
+      - name: Install disabled candidate only if local schema matches original fingerprints
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '54322'
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          PGDATABASE: postgres
+        run: |
+          test "$PGHOST" = 127.0.0.1
+          psql -X -v ON_ERROR_STOP=1 -c "SELECT inet_server_addr(), current_database();"
+          psql -X -v ON_ERROR_STOP=1 -f experiments/project-ace-live-candidate/sql/install-disabled-review.sql
+          psql -X -v ON_ERROR_STOP=1 -f experiments/project-ace-live-candidate/sql/watchdog-compat-review.sql
+          psql -X -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF EXISTS(SELECT 1 FROM ace_runtime_private.live_control WHERE admission_enabled) OR EXISTS(SELECT 1 FROM ace_runtime_private.live_jobs) THEN RAISE EXCEPTION 'Unexpected activation'; END IF; END \$\$;"
+      - name: Stop local stack
+        if: always()
+        run: supabase stop || true

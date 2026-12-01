@@ -1,0 +1,20 @@
+{
+  "stage": "disabled-routing",
+  "migration": "20261201135131",
+  "name": "ace_live_disabled_routing_attachment_v1",
+  "runtime_receipt": "production-stage-receipt.json",
+  "source_commit": "4c03512f83030493d9154a111ad4725223ec344c",
+  "installed_routines": 18,
+  "attached_triggers": 6,
+  "admissions": false,
+  "active_jobs": 0,
+  "selected_matches": 0,
+  "cron_jobs": 0,
+  "official_finalizer_md5": "eb77554206a5449f0685a6a9f37cf52e",
+  "installed_hooks": {
+    "prepare_tournament_match_simulation_core_v1": "b3baf5962efd0ac7293724510c7371d5",
+    "ensure_safe_singles_start_v1": "921a49f6969c1609994735c7cd057989",
+    "run_system_health_watchdog_v1": "2c06c835ea1be58685769fd29eecae31"
+  },
+  "notes": "Production attachment verified. Initial canary remains disabled. Existing pg_net queue has PUBLIC grants; do not send reusable worker tokens through it. New ticket transport limits any intercepted request to the same single authorized due-work claim, but does not remediate the unrelated shared queue ACL."
+}

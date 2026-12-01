@@ -1,0 +1,7 @@
+DO $$ BEGIN
+ IF (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname='prepare_tournament_match_simulation_core_v1' AND md5(p.prosrc)='904a8e58ecf0192650a8aab0378e16ee')<>1 THEN RAISE EXCEPTION 'Archive fingerprint mismatch: prepare_tournament_match_simulation_core_v1'; END IF;
+ IF (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname='ensure_safe_singles_start_v1' AND md5(p.prosrc)='61ae20a24a60f41bb714dab37b3b4ed1')<>1 THEN RAISE EXCEPTION 'Archive fingerprint mismatch: ensure_safe_singles_start_v1'; END IF;
+ IF (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname='finalize_match_replay_v1' AND md5(p.prosrc)='eb77554206a5449f0685a6a9f37cf52e')<>1 THEN RAISE EXCEPTION 'Archive fingerprint mismatch: finalize_match_replay_v1'; END IF;
+ IF (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname='get_tournament_match_replay_v1' AND md5(p.prosrc)='bd2c84fcf4f4229dcd013766e4c04a65')<>1 THEN RAISE EXCEPTION 'Archive fingerprint mismatch: get_tournament_match_replay_v1'; END IF;
+ IF (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname='start_due_match_replays_v1' AND md5(p.prosrc)='cc315a2d96589a98a2d07e62edef08fc')<>1 THEN RAISE EXCEPTION 'Archive fingerprint mismatch: start_due_match_replays_v1'; END IF;
+END $$;

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import CountryFlag from '../common/CountryFlag'
 import usePlayerAvatarUrl from '../../hooks/usePlayerAvatarUrl'
 import { supabase } from '../../lib/supabase'
+import AceLivePanel from './AceLivePanel'
 import '../../styles/tournament-match-replay.css'
 import '../../styles/tournament-match-replay-score-v2.css'
 
@@ -216,6 +217,7 @@ function MatchMeta({ detail }: { detail: ReplayMatchDetail | null }) {
 
 export default function TournamentMatchReplayModal({ matchId, onClose }: { matchId: string; onClose: () => void }) {
   const [data, setData] = useState<ReplayResponse | null>(null)
+  const [aceActive, setAceActive] = useState(false)
   const [matchDetail, setMatchDetail] = useState<ReplayMatchDetail | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -250,17 +252,19 @@ export default function TournamentMatchReplayModal({ matchId, onClose }: { match
       setError(null)
       const next = (replayData ?? { status: 'unavailable' }) as ReplayResponse
       setData(next)
-      if (next.status === 'live' || next.status === 'prepared') {
+      if (next.status === 'live' || next.status === 'prepared' || (next.status === 'unavailable' && (next.match_status === 'scheduled' || next.match_status === 'in_progress'))) {
         timer = window.setTimeout(() => void load(), 1500)
       }
     }
 
-    void load()
+    // When Ace releases the match, immediately fetch its official settled replay.
+    // Avoid relying on the Legacy poll continuing while no simulation row exists.
+    if (!aceActive) void load()
     return () => {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [matchId])
+  }, [matchId, aceActive])
 
   const duration = data?.replay_duration_seconds ?? 0
   const fullEvents = useMemo(() => (data?.events ?? []).slice().sort((a, b) => a.offset_seconds - b.offset_seconds), [data?.events])
@@ -310,7 +314,8 @@ export default function TournamentMatchReplayModal({ matchId, onClose }: { match
       <section className="tlg-replay-modal" role="dialog" aria-modal="true" aria-label="Match replay">
         <button type="button" className="tlg-replay-close" onClick={onClose} aria-label="Close replay">×</button>
 
-        {loading ? <div className="tlg-replay-state">Loading match replay…</div> : error ? <div className="tlg-replay-state error">{error}</div> : !data || data.status === 'unavailable' ? (
+        <AceLivePanel matchId={matchId} names={[matchDetail?.player1 ? `${matchDetail.player1.first_name} ${matchDetail.player1.last_name}` : 'Player 1', matchDetail?.player2 ? `${matchDetail.player2.first_name} ${matchDetail.player2.last_name}` : 'Player 2']} onActive={setAceActive} />
+        {aceActive ? null : loading ? <div className="tlg-replay-state">Loading match replay…</div> : error ? <div className="tlg-replay-state error">{error}</div> : !data || data.status === 'unavailable' ? (
           <div className="tlg-replay-state"><strong>Replay not available yet</strong><span>This match does not yet have a generated point-by-point simulation.</span></div>
         ) : data.status === 'prepared' ? (
           <div className="tlg-replay-state"><strong>Match simulation prepared</strong><span>The result is sealed. Live playback will begin automatically when the scheduled match time is reached.</span></div>
