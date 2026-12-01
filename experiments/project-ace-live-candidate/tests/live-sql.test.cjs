@@ -81,6 +81,25 @@ async function main(){
  sql(`UPDATE public.game_clock SET is_paused=false WHERE id=1;`);
  const resumed=get();assert.equal(resumed.clock_paused,false);assert.equal(resumed.visible_total_points,frozen.visible_total_points);
  assert.equal(sql(`SELECT clock_paused_at IS NULL FROM ace_runtime_private.live_jobs WHERE match_id='${match}';`),'t');
+ // Effective maintenance holds must compose with physical pauses.
+ sql(`UPDATE control_center_private.tennis_season_maintenance_control_v1 SET status='active' WHERE id;`);
+ const maintenanceFrozen=get();assert.equal(maintenanceFrozen.clock_paused,true);
+ assert.equal(maintenanceFrozen.coaching_open,false);
+ assert.equal(await rpc('ace_live_claim_v1',{}),null);
+ assert.equal(sql(`SELECT ace_runtime_private.active_match_overdue('${match}');`),'f');
+ sql(`UPDATE public.game_clock SET is_paused=true WHERE id=1;`);
+ sql(`UPDATE control_center_private.tennis_season_maintenance_control_v1 SET status='preseason' WHERE id;`);
+ sql(`UPDATE public.game_clock SET is_paused=false WHERE id=1;`);
+ assert.equal(get().clock_paused,true);
+ assert.equal(get().visible_total_points,maintenanceFrozen.visible_total_points);
+ sql(`UPDATE control_center_private.tennis_season_maintenance_control_v1 SET status='off' WHERE id;`);
+ assert.equal(get().clock_paused,false);
+ // Explicit boundary guard changes also freeze and restore reveal.
+ sql(`UPDATE public.season_transition_boundary_guard_v1 SET stop_at_total_seconds=0 WHERE id;`);
+ assert.equal(get().clock_paused,true);
+ assert.equal(await rpc('ace_live_claim_v1',{}),null);
+ sql(`UPDATE public.season_transition_boundary_guard_v1 SET stop_at_total_seconds=31622399 WHERE id;`);
+ assert.equal(get().clock_paused,false);
  // Disabled admission drains existing Ace ownership rather than switching engines.
  sql(`UPDATE ace_runtime_private.live_control SET admission_enabled=false;`);
  let r;for(let i=0;i<100;i++){advanceClock();r=await tick(rpc);if(r?.status==='awaiting_settlement')break;}assert.equal(r?.status,'awaiting_settlement');
@@ -99,6 +118,6 @@ async function main(){
  assert.equal(sql(`SELECT coalesce((metadata->>'season1_final_8min_replay')::boolean,false) FROM public.tournament_match_simulations WHERE match_id='${match}';`),'f');
  assert.equal(get().status,'complete');assert.equal(parse(sql(`SELECT public.ensure_safe_singles_start_v1('${other}',20*86400+600*60);`)).reason,'active_ace_conflict');
  assert.equal(await rpc('ace_live_claim_v1',{}),null);
- console.log(JSON.stringify({status:'PASS',default_disabled:true,worker_heartbeat_gate:true,exclusive_ownership:true,active_and_post_match_rest_guard:true,stale_lease_rejected:true,owner_coaching:true,guest_expiry_gate:true,guest_participants_excluded:true,ace_watchdog_predicate:true,physical_pause_resume:true,active_season_cutover_blocked:true,coached_checkpoint_exact:true,point_reveal_no_future_leak:true,original_finalizer:true,atomic_rollback:true,duplicate_settlement:true,private_checkpoint_purged:true,official_stat_rows:2,production_replay_triggers:true,scope:'disposable PostgreSQL; archived preparation/safe-start/finalizer, structural subset and synthetic resolvers/completion sink'}));
+ console.log(JSON.stringify({status:'PASS',default_disabled:true,worker_heartbeat_gate:true,exclusive_ownership:true,active_and_post_match_rest_guard:true,stale_lease_rejected:true,owner_coaching:true,guest_expiry_gate:true,guest_participants_excluded:true,ace_watchdog_predicate:true,physical_pause_resume:true,effective_maintenance_hold:true,boundary_guard_hold:true,active_season_cutover_blocked:true,coached_checkpoint_exact:true,point_reveal_no_future_leak:true,original_finalizer:true,atomic_rollback:true,duplicate_settlement:true,private_checkpoint_purged:true,official_stat_rows:2,production_replay_triggers:true,scope:'disposable PostgreSQL; archived preparation/safe-start/finalizer, structural subset and synthetic resolvers/completion sink'}));
 }
 main().catch(e=>{console.error(e.stack);process.exitCode=1;});

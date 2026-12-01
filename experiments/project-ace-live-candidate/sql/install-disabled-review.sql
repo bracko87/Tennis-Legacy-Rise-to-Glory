@@ -35,22 +35,33 @@ CREATE FUNCTION ace_runtime_private.clock_running() RETURNS boolean LANGUAGE sql
  SELECT EXISTS(SELECT 1 FROM public.game_clock WHERE id=1 AND NOT is_paused AND speed_multiplier>0)
  AND EXISTS(SELECT 1 FROM public.get_game_clock_v1() WHERE speed_multiplier>0)
 $$;
+CREATE FUNCTION ace_runtime_private.sync_clock_freeze() RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
+DECLARE t timestamptz:=clock_timestamp();
+BEGIN
+ IF NOT ace_runtime_private.clock_running() THEN
+  UPDATE ace_runtime_private.live_jobs SET clock_paused_at=t,lease_token=NULL,lease_until=NULL
+   WHERE status='active' AND clock_paused_at IS NULL;
+ ELSE
+  UPDATE ace_runtime_private.live_jobs SET reveal_at=reveal_at+(t-clock_paused_at),next_at=next_at+(t-clock_paused_at),clock_paused_at=NULL
+   WHERE status='active' AND clock_paused_at IS NOT NULL;
+ END IF;
+END;$$;
 CREATE FUNCTION ace_runtime_private.freeze_on_clock_change() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
-DECLARE t timestamptz;
 BEGIN
  IF NEW.season IS DISTINCT FROM OLD.season AND EXISTS(SELECT 1 FROM ace_runtime_private.live_jobs WHERE status IN ('active','settling')) THEN
   RAISE EXCEPTION 'Drain active Ace matches before season cutover';
  END IF;
- IF (NEW.is_paused OR NEW.speed_multiplier<=0) AND NOT (OLD.is_paused OR OLD.speed_multiplier<=0) THEN
-  t:=clock_timestamp();
-  UPDATE ace_runtime_private.live_jobs SET clock_paused_at=t,lease_token=NULL,lease_until=NULL WHERE status='active' AND clock_paused_at IS NULL;
- ELSIF NOT (NEW.is_paused OR NEW.speed_multiplier<=0) AND (OLD.is_paused OR OLD.speed_multiplier<=0) THEN
-  t:=clock_timestamp();
-  UPDATE ace_runtime_private.live_jobs SET reveal_at=reveal_at+(t-clock_paused_at),next_at=next_at+(t-clock_paused_at),clock_paused_at=NULL WHERE status='active' AND clock_paused_at IS NOT NULL;
- END IF;
  RETURN NEW;
 END;$$;
-CREATE TRIGGER ace_freeze_clock BEFORE UPDATE OF season,is_paused,speed_multiplier ON public.game_clock FOR EACH ROW EXECUTE FUNCTION ace_runtime_private.freeze_on_clock_change();
+CREATE FUNCTION ace_runtime_private.sync_on_clock_change() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+BEGIN
+ PERFORM ace_runtime_private.sync_clock_freeze();
+ RETURN NEW;
+END;$$;
+CREATE TRIGGER ace_freeze_clock BEFORE UPDATE OF season ON public.game_clock FOR EACH ROW EXECUTE FUNCTION ace_runtime_private.freeze_on_clock_change();
+CREATE TRIGGER ace_sync_physical_clock AFTER UPDATE OF season,is_paused,speed_multiplier ON public.game_clock FOR EACH ROW EXECUTE FUNCTION ace_runtime_private.sync_on_clock_change();
+CREATE TRIGGER ace_sync_maintenance_clock AFTER UPDATE OF status ON control_center_private.tennis_season_maintenance_control_v1 FOR EACH ROW EXECUTE FUNCTION ace_runtime_private.sync_on_clock_change();
+CREATE TRIGGER ace_sync_boundary_clock AFTER UPDATE OF enabled,source_season,stop_at_total_seconds ON public.season_transition_boundary_guard_v1 FOR EACH ROW EXECUTE FUNCTION ace_runtime_private.sync_on_clock_change();
 -- NULL means the existing Legacy watchdog rules still apply.
 -- For an active Ace job, monitor actual worker health and progress, not the
 -- absence of a precomputed replay row. Intentional clock pauses are not stalls.
@@ -128,6 +139,8 @@ CREATE FUNCTION public.ace_live_claim_v1() RETURNS jsonb LANGUAGE plpgsql SECURI
 DECLARE j ace_runtime_private.live_jobs%rowtype; cmds jsonb;
 BEGIN
  UPDATE ace_runtime_private.live_control SET worker_seen_at=clock_timestamp() WHERE id;
+ -- Also observe an automatic effective-clock stop without a table update.
+ PERFORM ace_runtime_private.sync_clock_freeze();
  IF EXISTS(SELECT 1 FROM ace_runtime_private.live_control WHERE worker_paused) OR NOT ace_runtime_private.clock_running() THEN RETURN NULL; END IF;
  SELECT * INTO j FROM ace_runtime_private.live_jobs WHERE status='active' AND clock_paused_at IS NULL AND next_at<=clock_timestamp() AND (lease_until IS NULL OR lease_until<=clock_timestamp()) ORDER BY next_at,match_id LIMIT 1 FOR UPDATE SKIP LOCKED;
  IF NOT FOUND THEN RETURN NULL; END IF;

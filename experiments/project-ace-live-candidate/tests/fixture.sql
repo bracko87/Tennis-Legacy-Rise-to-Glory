@@ -285,7 +285,16 @@ CREATE FUNCTION public.get_effective_match_tactic_internal_v2(uuid,uuid) RETURNS
 CREATE FUNCTION public.get_match_engine_profile_v1(uuid,text) RETURNS jsonb LANGUAGE sql AS $$ SELECT jsonb_build_object('player_id',$1,'name','Fixture '||right($1::text,1),'playing_style','All-court','ratings',jsonb_build_object('serve',70,'return',65,'rally',68),'technical',jsonb_build_object('serve',70,'forehand',65,'backhand',65),'physical',jsonb_build_object('fitness',72,'stamina',70,'movement',70),'condition',jsonb_build_object('fatigue',12,'sharpness',80,'morale',75,'confidence',75,'focus',70),'surface_multiplier',1.015) $$;
 CREATE FUNCTION public.get_match_engine_profile_for_match_v2(uuid,text,uuid) RETURNS jsonb LANGUAGE sql AS $$ SELECT jsonb_build_object('player_id',$1,'equipment_support',jsonb_build_object('effective_serve_pct',2,'effective_return_pct',0,'effective_rally_pct',0,'effective_net_pct',0),'equipment_missing',jsonb_build_object('racket',false,'shoes',false,'apparel',false),'staff_support',jsonb_build_object('match_multiplier',1.0044)) $$;
 
-CREATE FUNCTION public.get_game_clock_v1() RETURNS TABLE(server_now timestamptz,speed_multiplier numeric,game_total_seconds bigint) LANGUAGE sql AS $$ SELECT now(),CASE WHEN c.is_paused THEN 0::numeric ELSE c.speed_multiplier END,20::bigint*86400+600*60 FROM public.game_clock c WHERE id=1 $$;
+CREATE TABLE control_center_private.tennis_season_maintenance_control_v1(id boolean PRIMARY KEY,status text NOT NULL);
+INSERT INTO control_center_private.tennis_season_maintenance_control_v1 VALUES(true,'off');
+CREATE TABLE public.season_transition_boundary_guard_v1(id boolean PRIMARY KEY,source_season integer NOT NULL,stop_at_total_seconds bigint NOT NULL,enabled boolean NOT NULL);
+INSERT INTO public.season_transition_boundary_guard_v1 VALUES(true,1,31622399,true);
+CREATE FUNCTION public.get_game_clock_v1() RETURNS TABLE(server_now timestamptz,speed_multiplier numeric,game_total_seconds bigint) LANGUAGE sql AS $$
+ SELECT now(),CASE WHEN c.is_paused OR m.status IN ('active','extended','preseason')
+ OR (b.enabled AND b.source_season=c.season AND b.stop_at_total_seconds<=20::bigint*86400+600*60)
+ THEN 0::numeric ELSE c.speed_multiplier END,20::bigint*86400+600*60
+ FROM public.game_clock c CROSS JOIN control_center_private.tennis_season_maintenance_control_v1 m CROSS JOIN public.season_transition_boundary_guard_v1 b WHERE c.id=1 AND m.id AND b.id
+$$;
 CREATE FUNCTION public.ensure_tournament_match_weather_v1(uuid) RETURNS jsonb LANGUAGE sql AS $$ SELECT public.calculate_tournament_match_weather_v1($1) $$;
 CREATE FUNCTION public.simulate_tournament_match_v2(uuid,text) RETURNS jsonb LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'Fixture Legacy simulator reached'; END $$;
 CREATE FUNCTION public.reschedule_following_player_matches_v1(uuid) RETURNS jsonb LANGUAGE sql AS $$ SELECT '{}'::jsonb $$;

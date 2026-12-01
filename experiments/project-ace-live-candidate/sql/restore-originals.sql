@@ -218,6 +218,9 @@ BEGIN
 END;
 $$;
 
+DROP TRIGGER ace_sync_boundary_clock ON public.season_transition_boundary_guard_v1;
+DROP TRIGGER ace_sync_maintenance_clock ON control_center_private.tennis_season_maintenance_control_v1;
+DROP TRIGGER ace_sync_physical_clock ON public.game_clock;
 DROP TRIGGER ace_freeze_clock ON public.game_clock;
 DROP TRIGGER ace_guard_legacy_insert ON public.tournament_match_simulations;
 DROP TRIGGER ace_guard_active_match ON public.tournament_matches;
