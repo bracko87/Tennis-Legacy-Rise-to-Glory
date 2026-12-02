@@ -253,13 +253,13 @@ export default function TournamentPage() {
     }
   }
 
-  const loadTournamentExtras = useCallback(async () => {
+  const loadTournamentExtras = useCallback(async (refreshLogo = true) => {
     if (!competitionId) return
     const [logoResponse, drawResponse] = await Promise.all([
-      supabase.rpc('get_tournament_detail_v1', { p_competition_id: competitionId }),
+      refreshLogo ? supabase.rpc('get_tournament_detail_v1', { p_competition_id: competitionId }) : Promise.resolve(null),
       supabase.rpc('get_tournament_draw_display_v1', { p_competition_id: competitionId }).then(response => response.error ? supabase.rpc('get_tournament_draw_v1', { p_competition_id: competitionId }) : response),
     ])
-    if (!logoResponse.error) {
+    if (logoResponse && !logoResponse.error) {
       const row = (Array.isArray(logoResponse.data) ? logoResponse.data[0] : logoResponse.data) as TournamentLogoRow | null
       const nextLogoUrl = row?.logo_url ?? null
       setLogoUrl(nextLogoUrl)
@@ -279,9 +279,9 @@ export default function TournamentPage() {
       return
     }
     void loadTournamentExtras()
-    const timer = window.setInterval(() => void loadTournamentExtras(), 15000)
+    const timer = window.setInterval(() => void loadTournamentExtras(false), 15000)
     const channel = supabase.channel(`tournament-draw-display-${competitionId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'tournament_matches', filter: `competition_id=eq.${competitionId}` }, () => void loadTournamentExtras())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tournament_matches', filter: `competition_id=eq.${competitionId}` }, () => void loadTournamentExtras(false))
       .subscribe()
     return () => { window.clearInterval(timer); void supabase.removeChannel(channel) }
   }, [competitionId, loadTournamentExtras])
@@ -338,7 +338,7 @@ export default function TournamentPage() {
     void loadMatchDetail(selectedMatchId)
     const reload = () => {
       void loadMatchDetail(selectedMatchId)
-      void loadTournamentExtras()
+      void loadTournamentExtras(false)
     }
     const channel = supabase.channel(`tournament-match-${selectedMatchId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tournament_matches', filter: `id=eq.${selectedMatchId}` }, reload)
