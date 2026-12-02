@@ -391,8 +391,17 @@ function SeasonCalendarView() {
           if (primaryTournamentState) classes.push(`tlg-calendar-day-tournament-${primaryTournamentState}`)
           if (primaryNationalTeamState) classes.push(`tlg-calendar-day-national-team-${primaryNationalTeamState}`)
 
-          return (
-            <div key={`${month.name}-${day}`} className={classes.join(' ')}>
+          const tournamentPath = (activity: PlayerCalendarActivityRow) =>
+            activity.activity_type === 'tournament' && activity.reference_id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(activity.reference_id)
+              ? `/game/tournaments/${activity.reference_id}${activity.source?.startsWith('doubles_') ? '/doubles' : ''}`
+              : null
+          const tournamentPaths = [...new Set(dayActivities.map(tournamentPath).filter((value): value is string => value !== null))]
+          // Whole tile is a native link when there is a single unambiguous tournament
+          // and no separate travel controls. Mixed days keep individual event links.
+          const tilePath = primaryActivity?.activity_type === 'tournament' && tournamentPaths.length === 1 && travelOptionsForDay.length === 0
+            ? tournamentPaths[0] : null
+          const tileContent = (
+            <>
               <span className="tlg-calendar-day-number">{monthName} {day}</span>
               {current && <span className="tlg-calendar-today-badge">{t('calendarPage.today')}</span>}
               {openingDay && !current && <span className="tlg-calendar-today-badge">{t('calendarPage.seasonOpening')}</span>}
@@ -435,11 +444,11 @@ function SeasonCalendarView() {
                       : ''
                     const visualState = tournamentState || nationalTeamState
 
-                    return (
-                      <div
-                        key={`${activity.source ?? activity.activity_type}-${activity.reference_id ?? activityIndex}-${activityIndex}`}
-                        className={`tlg-calendar-player-activity ${activity.activity_type}${visualState ? ` ${visualState}` : ''}`}
-                      >
+                    const activityKey = `${activity.source ?? activity.activity_type}-${activity.reference_id ?? activityIndex}-${activityIndex}`
+                    const activityClass = `tlg-calendar-player-activity ${activity.activity_type}${visualState ? ` ${visualState}` : ''}`
+                    const activityPath = tournamentPath(activity)
+                    const activityContent = (
+                      <>
                         {activity.activity_type === 'travel' && <Plane size={13} className="tlg-calendar-travel-icon" aria-hidden="true" />}
                         <span>{activity.activity_type === 'tournament'
                           ? t('calendarPage.activities.tournamentState', {
@@ -452,8 +461,11 @@ function SeasonCalendarView() {
                         <strong>{activity.activity_type === 'national_team'
                           ? t('calendarPage.activities.national_team')
                           : activity.note || playerActivityLabel(activity.activity_type, t)}</strong>
-                      </div>
+                      </>
                     )
+                    return activityPath && !tilePath
+                      ? <Link key={activityKey} className={`${activityClass} tlg-calendar-tournament-link`} to={activityPath}>{activityContent}</Link>
+                      : <div key={activityKey} className={activityClass}>{activityContent}</div>
                   })}
                 </div>
               )}
@@ -468,8 +480,11 @@ function SeasonCalendarView() {
                   {option.has_planned_flight?travelCopy.changeFlight:travelCopy.planTrip}
                 </button>
               ))}
-            </div>
+            </>
           )
+          return tilePath
+            ? <Link key={`${month.name}-${day}`} className={`${classes.join(' ')} tlg-calendar-tournament-link`} to={tilePath}>{tileContent}</Link>
+            : <div key={`${month.name}-${day}`} className={classes.join(' ')}>{tileContent}</div>
         })}
       </div>
 

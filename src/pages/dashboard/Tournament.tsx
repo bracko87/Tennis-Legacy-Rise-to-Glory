@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom'
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { useTranslation, type TFunction } from 'react-i18next'
-import { Link, useLocation, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 
 import { useAuth } from '../../auth/AuthContext'
 import CountryFlag from '../../components/common/CountryFlag'
@@ -45,12 +45,16 @@ interface TournamentDrawMatch {
   player1_last_name: string | null
   player1_country_code: string | null
   player1_seed: number | null
+  player1_pending_qualifier?: boolean
+  player1_qualifier?: boolean
   player1_set_scores: number[]
   player2_id: string | null
   player2_first_name: string | null
   player2_last_name: string | null
   player2_country_code: string | null
   player2_seed: number | null
+  player2_pending_qualifier?: boolean
+  player2_qualifier?: boolean
   player2_set_scores: number[]
   winner_id: string | null
 }
@@ -216,6 +220,7 @@ export default function TournamentPage() {
   const { t } = useTranslation()
   const { competitionId } = useParams()
   const location = useLocation()
+  const navigate = useNavigate()
   const { player } = useAuth()
   const [logoUrl, setLogoUrl] = useState<string | null>(null)
   const [logoStatus, setLogoStatus] = useState<LogoStatus>('none')
@@ -230,15 +235,31 @@ export default function TournamentPage() {
   const [matchLoading, setMatchLoading] = useState(false)
   const [matchError, setMatchError] = useState<string | null>(null)
 
+  const requestedMatchId = new URLSearchParams(location.search).get('match')
   const returnPath = `${location.pathname}${location.search}${location.hash}`
 
-  const loadTournamentExtras = useCallback(async () => {
+  useEffect(() => {
+    if (requestedMatchId && drawMatches.some(match => match.match_id === requestedMatchId)) {
+      setSelectedMatchId(requestedMatchId)
+    }
+  }, [requestedMatchId, drawMatches])
+
+  function closeMatch() {
+    setSelectedMatchId(null)
+    if (requestedMatchId) {
+      const params = new URLSearchParams(location.search)
+      params.delete('match')
+      navigate({ pathname: location.pathname, search: params.toString(), hash: location.hash }, { replace: true })
+    }
+  }
+
+  const loadTournamentExtras = useCallback(async (refreshLogo = true) => {
     if (!competitionId) return
     const [logoResponse, drawResponse] = await Promise.all([
-      supabase.rpc('get_tournament_detail_v1', { p_competition_id: competitionId }),
-      supabase.rpc('get_tournament_draw_v1', { p_competition_id: competitionId }),
+      refreshLogo ? supabase.rpc('get_tournament_detail_v1', { p_competition_id: competitionId }) : Promise.resolve(null),
+      supabase.rpc('get_tournament_draw_display_v1', { p_competition_id: competitionId }).then(response => response.error ? supabase.rpc('get_tournament_draw_v1', { p_competition_id: competitionId }) : response),
     ])
-    if (!logoResponse.error) {
+    if (logoResponse && !logoResponse.error) {
       const row = (Array.isArray(logoResponse.data) ? logoResponse.data[0] : logoResponse.data) as TournamentLogoRow | null
       const nextLogoUrl = row?.logo_url ?? null
       setLogoUrl(nextLogoUrl)
@@ -258,6 +279,11 @@ export default function TournamentPage() {
       return
     }
     void loadTournamentExtras()
+    const timer = window.setInterval(() => void loadTournamentExtras(false), 15000)
+    const channel = supabase.channel(`tournament-draw-display-${competitionId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tournament_matches', filter: `competition_id=eq.${competitionId}` }, () => void loadTournamentExtras(false))
+      .subscribe()
+    return () => { window.clearInterval(timer); void supabase.removeChannel(channel) }
   }, [competitionId, loadTournamentExtras])
 
   useEffect(() => {
@@ -312,7 +338,7 @@ export default function TournamentPage() {
     void loadMatchDetail(selectedMatchId)
     const reload = () => {
       void loadMatchDetail(selectedMatchId)
-      void loadTournamentExtras()
+      void loadTournamentExtras(false)
     }
     const channel = supabase.channel(`tournament-match-${selectedMatchId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tournament_matches', filter: `id=eq.${selectedMatchId}` }, reload)
@@ -342,7 +368,7 @@ export default function TournamentPage() {
       )}
 
       {selectedMatchId && !replayMatchId && (
-        <MatchDetailModal detail={matchDetail} drawMatches={drawMatches} loading={matchLoading} error={matchError} currentPlayerId={player?.id ?? null} returnPath={returnPath} tournamentName={tournamentName} tournamentWorld={tournamentWorld} onClose={() => setSelectedMatchId(null)} onReplay={setReplayMatchId} />
+        <MatchDetailModal detail={matchDetail} drawMatches={drawMatches} loading={matchLoading} error={matchError} currentPlayerId={player?.id ?? null} returnPath={returnPath} tournamentName={tournamentName} tournamentWorld={tournamentWorld} onClose={closeMatch} onReplay={setReplayMatchId} />
       )}
       {replayMatchId && (
         <>
@@ -411,8 +437,8 @@ function PublishedDrawTree({ matches, currentPlayerId, returnPath, tournamentNam
                 const ownMatch = Boolean(currentPlayerId && match && (match.player1_id === currentPlayerId || match.player2_id === currentPlayerId))
                 return (
                   <div key={`${round.label}-${matchIndex}`} className={`tlg-detail-bracket-match tlg-live-tree-match${ownMatch ? ' own-match' : ''}${match ? ' clickable' : ''}`} style={{ top, width: BRACKET_MATCH_WIDTH, height: BRACKET_MATCH_HEIGHT }} role={match ? 'button' : undefined} tabIndex={match ? 0 : undefined} onClick={match ? () => onOpenMatch(match.match_id) : undefined} onKeyDown={match ? (event) => { if (event.key === 'Enter' || event.key === ' ') onOpenMatch(match.match_id) } : undefined}>
-                    <BracketPlayer matchExists={Boolean(match)} matchStatus={match?.match_status ?? null} playerId={match?.player1_id ?? null} firstName={match?.player1_first_name ?? null} lastName={match?.player1_last_name ?? null} countryCode={match?.player1_country_code ?? null} seed={match?.player1_seed ?? null} scores={match?.player1_set_scores ?? []} winner={Boolean(match?.winner_id && match.winner_id === match.player1_id)} returnPath={returnPath} tournamentName={tournamentName} />
-                    <BracketPlayer matchExists={Boolean(match)} matchStatus={match?.match_status ?? null} playerId={match?.player2_id ?? null} firstName={match?.player2_first_name ?? null} lastName={match?.player2_last_name ?? null} countryCode={match?.player2_country_code ?? null} seed={match?.player2_seed ?? null} scores={match?.player2_set_scores ?? []} winner={Boolean(match?.winner_id && match.winner_id === match.player2_id)} returnPath={returnPath} tournamentName={tournamentName} />
+                    <BracketPlayer matchExists={Boolean(match)} matchStatus={match?.match_status ?? null} playerId={match?.player1_id ?? null} firstName={match?.player1_first_name ?? null} lastName={match?.player1_last_name ?? null} countryCode={match?.player1_country_code ?? null} seed={match?.player1_seed ?? null} pendingQualifier={Boolean(match?.player1_pending_qualifier)} qualifier={Boolean(match?.player1_qualifier)} scores={match?.player1_set_scores ?? []} winner={Boolean(match?.winner_id && match.winner_id === match.player1_id)} returnPath={returnPath} tournamentName={tournamentName} />
+                    <BracketPlayer matchExists={Boolean(match)} matchStatus={match?.match_status ?? null} playerId={match?.player2_id ?? null} firstName={match?.player2_first_name ?? null} lastName={match?.player2_last_name ?? null} countryCode={match?.player2_country_code ?? null} seed={match?.player2_seed ?? null} pendingQualifier={Boolean(match?.player2_pending_qualifier)} qualifier={Boolean(match?.player2_qualifier)} scores={match?.player2_set_scores ?? []} winner={Boolean(match?.winner_id && match.winner_id === match.player2_id)} returnPath={returnPath} tournamentName={tournamentName} />
                   </div>
                 )
               })}
@@ -424,17 +450,18 @@ function PublishedDrawTree({ matches, currentPlayerId, returnPath, tournamentNam
   )
 }
 
-function BracketPlayer({ matchExists, matchStatus, playerId, firstName, lastName, countryCode, seed, scores, winner, returnPath, tournamentName }: { matchExists: boolean; matchStatus: TournamentDrawMatch['match_status'] | null; playerId: string | null; firstName: string | null; lastName: string | null; countryCode: string | null; seed: number | null; scores: number[]; winner: boolean; returnPath: string; tournamentName: string }) {
+function BracketPlayer({ matchExists, matchStatus, playerId, firstName, lastName, countryCode, seed, pendingQualifier, qualifier, scores, winner, returnPath, tournamentName }: { matchExists: boolean; matchStatus: TournamentDrawMatch['match_status'] | null; playerId: string | null; firstName: string | null; lastName: string | null; countryCode: string | null; seed: number | null; pendingQualifier: boolean; qualifier: boolean; scores: number[]; winner: boolean; returnPath: string; tournamentName: string }) {
   const { t } = useTranslation()
   if (!matchExists) return <div className="tlg-live-tree-player"><span className="flag-slot" /><strong className="player-name">{t('tournamentPage.draw.tbd')}</strong><span className="seed-slot" /><span className="score-slot">—</span></div>
-  if (!playerId) return <div className="tlg-live-tree-player tlg-live-tree-bye"><span className="flag-slot" /><strong className="player-name">{t('tournamentPage.draw.bye')}</strong><span className="seed-slot" /><span className="score-slot">—</span></div>
+  if (!playerId && pendingQualifier) return <div className="tlg-live-tree-player"><span className="flag-slot" /><strong className="player-name">{t('tournamentPage.draw.qualifier', { defaultValue: 'Qualifier' })}</strong><span className="seed-slot"><strong>Q</strong></span><span className="score-slot">—</span></div>
+  if (!playerId) return <div className={`tlg-live-tree-player${matchStatus === 'bye' ? ' tlg-live-tree-bye' : ''}`}><span className="flag-slot" /><strong className="player-name">{t(matchStatus === 'bye' ? 'tournamentPage.draw.bye' : 'tournamentPage.draw.tbd')}</strong><span className="seed-slot" /><span className="score-slot">—</span></div>
   const name = `${firstName ?? ''} ${lastName ?? ''}`.trim() || 'Player'
   const scoreLabel = scores.length > 0 ? scores.join(' ') : matchStatus === 'walkover' && winner ? 'W/O' : '—'
   return (
     <div className={`tlg-live-tree-player${winner ? ' tlg-live-tree-winner' : ''}`}>
       <span className="flag-slot"><CountryFlag countryCode={countryCode ?? ''} countryName={countryCode ?? ''} width={19} height={13} /></span>
       <Link className="player-name" to={`/game/players/${playerId}`} state={{ playerProfileReturn: returnPath, playerProfileReturnLabel: t('tournamentPage.match.backToTournament', { name: tournamentName }) }} onClick={(event) => event.stopPropagation()}>{name}</Link>
-      <span className="seed-slot">{seed ? <strong>{seed}</strong> : null}</span>
+      <span className="seed-slot">{qualifier ? <strong title={t('tournamentPage.draw.qualifier', { defaultValue: 'Qualifier' })}>Q</strong> : seed ? <strong>{seed}</strong> : null}</span>
       <span className="score-slot">{scoreLabel}</span>
     </div>
   )

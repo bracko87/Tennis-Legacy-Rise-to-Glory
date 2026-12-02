@@ -1,0 +1,49 @@
+name: Tennis qualifier draw display validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/20261202081500_tournament_qualifier_draw_display_v1.sql'
+      - 'tests/tournamentQualifierDrawDisplay.sql'
+      - 'src/pages/dashboard/Tournament.tsx'
+      - 'src/components/tournament/TournamentExperienceEnhancements.tsx'
+      - '.github/workflows/tennis-qualifier-draw-display.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: qualifier_display_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: disposable_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d qualifier_display_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate actual migration in disposable PostgreSQL
+        env:
+          PGPASSWORD: disposable_test_password
+          PGHOST: localhost
+          PGPORT: "5432"
+          PGUSER: postgres
+          PGDATABASE: qualifier_display_test
+        run: |
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y postgresql-client
+          fi
+          psql -X -v ON_ERROR_STOP=1 -f tests/tournamentQualifierDrawDisplay.sql

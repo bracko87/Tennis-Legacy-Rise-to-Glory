@@ -26,6 +26,7 @@ import CareerLocationPreview from '../../components/private-life/CareerLocationP
 import SeasonTransitionNotice from '../../components/season/SeasonTransitionNotice'
 import Season2Week1PreRegistration from '../../components/season/Season2Week1PreRegistration'
 import usePlayerAvatarUrl from '../../hooks/usePlayerAvatarUrl'
+import { useGameClock } from '../../hooks/useGameClock'
 import { useLocalization } from '../../i18n/LocalizationProvider'
 import { localizeNotification } from '../../i18n/notificationLocalization'
 import { supabase } from '../../lib/supabase'
@@ -342,7 +343,21 @@ export default function OverviewPage() {
       setLoading(false)
     }
     void load()
-    return () => { mounted = false }
+    let refreshing = false
+    const refreshOverview = async () => {
+      if (!mounted || refreshing || document.visibilityState === 'hidden') return
+      refreshing = true
+      try {
+        const response = await supabase.rpc('get_overview_dashboard_v2')
+        if (mounted && !response.error && response.data) setDashboard(response.data as OverviewDashboard)
+      } finally {
+        refreshing = false
+      }
+    }
+    const timer = window.setInterval(() => void refreshOverview(), 60000)
+    const onVisible = () => { if (document.visibilityState === 'visible') void refreshOverview() }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => { mounted = false; window.clearInterval(timer); document.removeEventListener('visibilitychange', onVisible) }
   }, [])
 
   const equipment = dashboard?.equipment?.loadout
@@ -499,6 +514,80 @@ export default function OverviewPage() {
   )
 }
 
+type MatchStartSchedule = {
+  matchId: string
+  season: number
+  week: number
+  day: number
+  minute: number | null
+  status: string
+}
+
+function NextMatchCountdown({ match }: { match: NonNullable<NextMatch> }) {
+  const { t } = useTranslation()
+  const { localeTag } = useLocalization()
+  const clock = useGameClock()
+  const refreshClock = clock.refresh
+  const [schedule, setSchedule] = useState<MatchStartSchedule | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    let sequence = 0
+    const load = async () => {
+      const current = ++sequence
+      const [draw, detail] = await Promise.all([
+        supabase.rpc('get_tournament_draw_v1', { p_competition_id: match.competition_id }),
+        supabase.rpc('get_tournament_detail_v1', { p_competition_id: match.competition_id }),
+      ])
+      if (cancelled || current !== sequence) return
+      const row = (draw.data ?? []).find((item: { match_id: string }) => item.match_id === match.match_id)
+      const event = Array.isArray(detail.data) ? detail.data[0] : detail.data
+      if (draw.error || detail.error || !row || !event || !Number.isInteger(Number(event.season_number))) {
+        setSchedule(null)
+        return
+      }
+      setSchedule({ matchId: match.match_id, season: Number(event.season_number),
+        week: row.scheduled_season_week, day: row.scheduled_day,
+        minute: row.scheduled_start_minute, status: row.match_status })
+    }
+    void load()
+    const timer = window.setInterval(() => { void load(); void refreshClock() }, 30000)
+    const channel = supabase.channel(`overview-next-match-${match.match_id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tournament_matches', filter: `id=eq.${match.match_id}` }, () => void load())
+      .subscribe()
+    return () => { cancelled = true; window.clearInterval(timer); void supabase.removeChannel(channel) }
+  }, [match.match_id, match.competition_id, refreshClock])
+
+  const current = schedule?.matchId === match.match_id ? schedule : null
+  let headline = t('overviewPage.matchTimePending', { defaultValue: 'Start time pending' })
+  let realTime = ''
+  if (current?.status === 'in_progress') {
+    headline = t('overviewPage.matchLiveNow', { defaultValue: 'LIVE NOW' })
+  } else if (current && !['scheduled', 'in_progress'].includes(current.status)) {
+    headline = t('overviewPage.matchStatusChanged', { defaultValue: 'Match status updated' })
+  } else if (current && current.minute != null && !clock.loading && !clock.error && clock.speedMultiplier > 0) {
+    // Match-start scheduler: each season has 366 days and week 1 starts January 3.
+    const target = ((current.season - 1) * 366 + 2 + (current.week - 1) * 7 + current.day - 1) * 86400 + current.minute * 60
+    const seconds = Math.ceil((target - clock.totalGameSeconds) / clock.speedMultiplier)
+    if (Number.isFinite(seconds)) {
+      realTime = new Intl.DateTimeFormat(localeTag, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' }).format(new Date(Date.now() + seconds * 1000))
+    }
+    if (seconds > 0) {
+      const hours = Math.floor(seconds / 3600)
+      const minutes = Math.floor(seconds % 3600 / 60)
+      const remainder = seconds % 60
+      headline = [hours, minutes, remainder].map(value => String(value).padStart(2, '0')).join(':')
+    } else {
+      headline = t('overviewPage.matchAwaitingStart', { defaultValue: 'Awaiting start' })
+    }
+  } else if (current && !clock.loading && !clock.error && clock.speedMultiplier <= 0) {
+    headline = t('overviewPage.matchClockPaused', { defaultValue: 'Game clock paused' })
+  }
+  return <div style={{ textAlign: 'right', flex: '0 1 auto', minWidth: 0 }}>
+    <strong style={{ display: 'block', fontVariantNumeric: 'tabular-nums', fontSize: '1.1rem', color: '#0869ba' }}>{headline}</strong>
+    <small style={{ display: 'block' }}>{realTime}</small>
+  </div>
+}
+
 function NextTournamentCard({ tournament, match }: { tournament: NextTournament; match: NextMatch }) {
   const { t } = useTranslation()
   const hasNextMatch = Boolean(match?.opponent_id && (match.opponent_first_name?.trim() || match.opponent_last_name?.trim()))
@@ -548,11 +637,16 @@ function NextTournamentCard({ tournament, match }: { tournament: NextTournament;
                   <strong className="tlg-overview-match-tournament-name">{match.tournament_name}</strong>
                 </div>
                 <div className="tlg-overview-upcoming-match-main">
-                  <div className="tlg-overview-match-box tlg-overview-upcoming-match-box">
+                  <Link className="tlg-overview-match-box tlg-overview-upcoming-match-box" to={`/game/tournaments/${match.competition_id}?match=${encodeURIComponent(match.match_id)}`} style={{ display: 'block', textDecoration: 'none', color: 'inherit' }} aria-label={t('overviewPage.openNextMatch', { defaultValue: 'Open next match' })}>
                     <div className="tlg-overview-next-opponent-label">{t('overviewPage.nextMatch')} · {match.round_label}</div>
-                    <div className="opponent"><span>{t('overviewPage.versus')}</span><CountryFlag countryCode={match.opponent_country_code} width={22} height={15} /><Link to={`/game/players/${match.opponent_id}`}>{match.opponent_first_name} {match.opponent_last_name}</Link></div>
-                    <small>{t('overviewPage.tournamentDay')}: {t('overviewPage.week', { week: match.season_week })} · {t('overviewPage.day', { day: match.day })}</small>
-                  </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                      <div>
+                        <div className="opponent"><span>{t('overviewPage.versus')}</span><CountryFlag countryCode={match.opponent_country_code} width={22} height={15} /><strong>{match.opponent_first_name} {match.opponent_last_name}</strong></div>
+                        <small>{t('overviewPage.tournamentDay')}: {t('overviewPage.week', { week: match.season_week })} · {t('overviewPage.day', { day: match.day })}</small>
+                      </div>
+                      <NextMatchCountdown match={match} />
+                    </div>
+                  </Link>
                 </div>
               </section>
             )}
