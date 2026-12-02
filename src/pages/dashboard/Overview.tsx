@@ -343,7 +343,21 @@ export default function OverviewPage() {
       setLoading(false)
     }
     void load()
-    return () => { mounted = false }
+    let refreshing = false
+    const refreshOverview = async () => {
+      if (!mounted || refreshing || document.visibilityState === 'hidden') return
+      refreshing = true
+      try {
+        const response = await supabase.rpc('get_overview_dashboard_v2')
+        if (mounted && !response.error && response.data) setDashboard(response.data as OverviewDashboard)
+      } finally {
+        refreshing = false
+      }
+    }
+    const timer = window.setInterval(() => void refreshOverview(), 60000)
+    const onVisible = () => { if (document.visibilityState === 'visible') void refreshOverview() }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => { mounted = false; window.clearInterval(timer); document.removeEventListener('visibilitychange', onVisible) }
   }, [])
 
   const equipment = dashboard?.equipment?.loadout
@@ -513,6 +527,7 @@ function NextMatchCountdown({ match }: { match: NonNullable<NextMatch> }) {
   const { t } = useTranslation()
   const { localeTag } = useLocalization()
   const clock = useGameClock()
+  const refreshClock = clock.refresh
   const [schedule, setSchedule] = useState<MatchStartSchedule | null>(null)
   useEffect(() => {
     let cancelled = false
@@ -535,12 +550,12 @@ function NextMatchCountdown({ match }: { match: NonNullable<NextMatch> }) {
         minute: row.scheduled_start_minute, status: row.match_status })
     }
     void load()
-    const timer = window.setInterval(() => void load(), 30000)
+    const timer = window.setInterval(() => { void load(); void refreshClock() }, 30000)
     const channel = supabase.channel(`overview-next-match-${match.match_id}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tournament_matches', filter: `id=eq.${match.match_id}` }, () => void load())
       .subscribe()
     return () => { cancelled = true; window.clearInterval(timer); void supabase.removeChannel(channel) }
-  }, [match.match_id, match.competition_id])
+  }, [match.match_id, match.competition_id, refreshClock])
 
   const current = schedule?.matchId === match.match_id ? schedule : null
   let headline = t('overviewPage.matchTimePending', { defaultValue: 'Start time pending' })
@@ -553,12 +568,14 @@ function NextMatchCountdown({ match }: { match: NonNullable<NextMatch> }) {
     // Match-start scheduler: each season has 366 days and week 1 starts January 3.
     const target = ((current.season - 1) * 366 + 2 + (current.week - 1) * 7 + current.day - 1) * 86400 + current.minute * 60
     const seconds = Math.ceil((target - clock.totalGameSeconds) / clock.speedMultiplier)
+    if (Number.isFinite(seconds)) {
+      realTime = new Intl.DateTimeFormat(localeTag, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' }).format(new Date(Date.now() + seconds * 1000))
+    }
     if (seconds > 0) {
       const hours = Math.floor(seconds / 3600)
       const minutes = Math.floor(seconds % 3600 / 60)
       const remainder = seconds % 60
       headline = [hours, minutes, remainder].map(value => String(value).padStart(2, '0')).join(':')
-      realTime = new Intl.DateTimeFormat(localeTag, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' }).format(new Date(Date.now() + seconds * 1000))
     } else {
       headline = t('overviewPage.matchAwaitingStart', { defaultValue: 'Awaiting start' })
     }
