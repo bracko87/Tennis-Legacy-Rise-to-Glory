@@ -115,7 +115,7 @@ export default function ProPackagesPage() {
   const financialLabels = financialIntelligenceLabels(i18n.resolvedLanguage ?? i18n.language)
   const equipmentLabels = equipmentIntelligenceLabels(i18n.resolvedLanguage ?? i18n.language)
   const careerLabels = careerIntelligenceLabels(i18n.resolvedLanguage ?? i18n.language)
-  const { formatDate, locale, localeTag } = useLocalization()
+  const { formatRealDate, locale, localeTag } = useLocalization()
   const { user } = useAuth()
   const isGuest = user?.is_anonymous === true
   const commerce = useCommerce()
@@ -225,7 +225,7 @@ export default function ProPackagesPage() {
     window.location.assign(url.toString())
   }
 
-  const date = (value: string | null | undefined) => value ? formatDate(value, { year: 'numeric', month: 'long', day: 'numeric' }) : '—'
+  const date = (value: string | null | undefined) => value ? formatRealDate(value, { year: 'numeric', month: 'long', day: 'numeric' }) : '—'
   const membership = commerce.membership
   const trialPendingLaunch = commerce.trial?.state === 'pending_launch'
   const prelaunchTrialCopy = premiumPrelaunchTrialCopy(locale)

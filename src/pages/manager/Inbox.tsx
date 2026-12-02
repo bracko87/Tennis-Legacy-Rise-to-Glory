@@ -37,7 +37,7 @@ function ConversationAvatar({ path, name, alt }: { path: string | null; name: st
 
 export default function InboxPage() {
   const { t } = useTranslation()
-  const { localeTag } = useLocalization()
+  const { formatRealDate } = useLocalization()
   const [searchParams, setSearchParams] = useSearchParams()
   const selectedId = searchParams.get('conversation')
   const [conversations, setConversations] = useState<InboxConversation[]>([])
@@ -173,7 +173,7 @@ export default function InboxPage() {
                   ) : messages.map((message) => (
                     <div key={message.message_id} className={`tlg-inbox-message ${message.is_mine ? 'tlg-inbox-message-mine' : ''}`}>
                       <p>{message.body}</p>
-                      <span>{new Intl.DateTimeFormat(localeTag, { dateStyle: 'short', timeStyle: 'short' }).format(new Date(message.created_at))}</span>
+                      <span>{formatRealDate(message.created_at, { dateStyle: 'short', timeStyle: 'short' })}</span>
                     </div>
                   ))}
                 </div>

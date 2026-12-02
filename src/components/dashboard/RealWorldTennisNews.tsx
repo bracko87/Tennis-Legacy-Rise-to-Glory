@@ -13,7 +13,7 @@ type Article = {
 
 export default function RealWorldTennisNews() {
   const { t } = useTranslation()
-  const { localeTag } = useLocalization()
+  const { formatRealDate } = useLocalization()
   const [articles, setArticles] = useState<Article[]>([])
   const [loading, setLoading] = useState(true)
   const [unavailable, setUnavailable] = useState(false)
@@ -63,7 +63,7 @@ export default function RealWorldTennisNews() {
             <div className="tlg-overview-world-news-meta">
               <span>{item.source}</span>
               <time dateTime={item.published_at}>
-                {new Intl.DateTimeFormat(localeTag, { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(item.published_at))}
+                {formatRealDate(item.published_at, { day: '2-digit', month: 'short', year: 'numeric' })}
               </time>
               <span>{t('overviewPage.extra.fullArticle')}</span>
             </div>

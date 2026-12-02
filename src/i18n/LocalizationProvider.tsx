@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
 import { supabase } from '../lib/supabase'
 import { formatGameCurrency } from '../lib/moneyFormatting'
+import { useGamePreferences } from '../preferences/GamePreferencesProvider'
+import { formatRealTimestamp, resolveRealTimeZone } from '../lib/realTimeZone'
 import i18n, { ENABLED_LOCALES, LOCALE_TAGS, normalizeAppLocale, type AppLocale } from './index'
 
 type LocalizationContextValue = {
@@ -17,6 +19,8 @@ type LocalizationContextValue = {
   formatCurrency: (value: number, currency?: string) => string
   formatPercent: (value: number) => string
   formatDate: (value: Date | string | number, options?: Intl.DateTimeFormatOptions) => string
+  realTimeZone: string
+  formatRealDate: (value: Date | string | number, options?: Intl.DateTimeFormatOptions) => string
 }
 
 const LocalizationContext = createContext<LocalizationContextValue | null>(null)
@@ -25,6 +29,8 @@ const STORAGE_KEY = 'tlg:locale'
 
 export function LocalizationProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
+  const { preferences } = useGamePreferences()
+  const realTimeZone = resolveRealTimeZone(preferences.time_zone)
   const { i18n: reactI18n } = useTranslation()
   const [locale, setLocaleState] = useState<AppLocale>(() => normalizeAppLocale(
     window.localStorage.getItem(STORAGE_KEY) || 'en',
@@ -116,7 +122,9 @@ export function LocalizationProvider({ children }: { children: ReactNode }) {
     formatCurrency: (value, currency = 'EUR') => formatGameCurrency(value, localeTag, currency),
     formatPercent: (value) => new Intl.NumberFormat(localeTag, { style: 'percent', maximumFractionDigits: 1 }).format(value),
     formatDate: (value, options) => new Intl.DateTimeFormat(localeTag, options).format(new Date(value)),
-  }), [locale, localeTag, loading, saving, setLocale])
+    realTimeZone,
+    formatRealDate: (value, options) => formatRealTimestamp(value, localeTag, realTimeZone, options),
+  }), [locale, localeTag, loading, saving, setLocale, realTimeZone])
 
   return <LocalizationContext.Provider value={value}>{children}</LocalizationContext.Provider>
 }

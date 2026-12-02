@@ -210,8 +210,8 @@ export default function App() {
     <BrowserRouter>
       <SeasonMaintenanceBoundary>
       <AuthProvider>
-        <LocalizationProvider>
-          <GamePreferencesProvider>
+        <GamePreferencesProvider>
+          <LocalizationProvider>
           <TutorialProvider>
           <AnalyticsTracker />
           <Routes>
@@ -268,8 +268,8 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
           </TutorialProvider>
-          </GamePreferencesProvider>
-        </LocalizationProvider>
+          </LocalizationProvider>
+        </GamePreferencesProvider>
       </AuthProvider>
       </SeasonMaintenanceBoundary>
     </BrowserRouter>

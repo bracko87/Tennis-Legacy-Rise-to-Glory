@@ -1,4 +1,4 @@
-import { Bell, BookOpen, Check, ChevronRight, GraduationCap, Languages, LayoutGrid, RotateCcw, ShieldCheck, SlidersHorizontal } from 'lucide-react'
+import { Bell, BookOpen, Check, ChevronRight, Clock3, GraduationCap, Languages, LayoutGrid, RotateCcw, ShieldCheck, SlidersHorizontal } from 'lucide-react'
 import { notificationTemplateKey } from '../../i18n/notificationLocalization'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -11,7 +11,8 @@ import '../../styles/private-life-career.css'
 import CountryFlag from '../../components/common/CountryFlag'
 import { ENABLED_LOCALES, type AppLocale } from '../../i18n'
 import { useLocalization } from '../../i18n/LocalizationProvider'
-import { useGamePreferences, type TableDensity } from '../../preferences/GamePreferencesProvider'
+import { useGamePreferences, type InterfacePreferences } from '../../preferences/GamePreferencesProvider'
+import { AUTO_TIME_ZONE, realTimeZoneOptions } from '../../lib/realTimeZone'
 import { useTutorial } from '../../tutorial/TutorialProvider'
 import { supabase } from '../../lib/supabase'
 import '../../styles/game-preferences.css'
@@ -56,8 +57,8 @@ const CATEGORY_ORDER = [
 export default function GamePreferencesPage() {
   const {t}=useTranslation()
   const {user}=useAuth()
-  const {locale,setLocale,saving:languageSaving,loading:languageLoading}=useLocalization()
-  const {preferences,save:saveDisplay,loading:displayLoading,saving:displaySaving,error:displayError}=useGamePreferences()
+  const {locale,setLocale,saving:languageSaving,loading:languageLoading,realTimeZone,formatRealDate}=useLocalization()
+  const {preferences,save:saveDisplay,loading:displayLoading,saving:displaySaving,timeZoneAvailable,error:displayError}=useGamePreferences()
   const {status:tutorialStatus,restartTutorial}=useTutorial()
   const [groups,setGroups]=useState<NotificationGroup[]>([])
   const [notificationsLoading,setNotificationsLoading]=useState(true)
@@ -88,7 +89,7 @@ export default function GamePreferencesPage() {
     setNotice({kind:saved?'success':'error',message:t(saved?'preferencesCenter.saved':'preferencesCenter.saveError')})
   }
 
-  async function changeDisplay(patch:{table_density?:TableDensity;reduce_animations?:boolean}){
+  async function changeDisplay(patch:Partial<InterfacePreferences>){
     if(displaySaving||displayLoading)return
     setNotice(null)
     const saved=await saveDisplay(patch)
@@ -198,6 +199,30 @@ export default function GamePreferencesPage() {
             ))}
           </div>
           <p className="tlg-language-note">{t('preferencesCenter.localeTimeNote')}</p>
+        </section>
+
+        <section className="tlg-preferences-section">
+          <header className="tlg-preferences-section-head">
+            <div>
+              <span>{t('preferencesCenter.general')}</span>
+              <h3>{t('preferencesCenter.timeZone')}</h3>
+              <p>{t('preferencesCenter.timeZoneDescription')}</p>
+            </div>
+            <Clock3 size={21} aria-hidden="true"/>
+          </header>
+          <div className="tlg-preferences-section-body">
+            <label className="tlg-pref-option-copy" htmlFor="tlg-real-time-zone">
+              <strong>{t('preferencesCenter.timeZone')}</strong>
+            </label>
+            <select id="tlg-real-time-zone" className="tlg-real-time-zone-select" value={preferences.time_zone}
+              disabled={displayLoading||displaySaving||!timeZoneAvailable}
+              onChange={event=>void changeDisplay({time_zone:event.target.value})}>
+              <option value={AUTO_TIME_ZONE}>{t('preferencesCenter.timeZoneAutomatic')}</option>
+              {realTimeZoneOptions(preferences.time_zone).map(zone=><option key={zone} value={zone}>{zone.replaceAll('_',' ')}</option>)}
+            </select>
+            <p className="tlg-pref-help">{t('preferencesCenter.timeZonePreview')}: <strong>{formatRealDate(Date.now(), {dateStyle:'medium',timeStyle:'short'})}</strong> · {realTimeZone}</p>
+            {!displayLoading&&!timeZoneAvailable&&<p className="tlg-pref-help">{t('preferencesCenter.timeZoneUnavailable')}</p>}
+          </div>
         </section>
 
         <section className="tlg-preferences-section">

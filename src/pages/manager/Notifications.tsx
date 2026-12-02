@@ -49,7 +49,7 @@ const SEVERITY_ORDER: Record<NotificationSeverity, number> = {
   error: 4,
 }
 
-function relativeTime(value: string, t: TFunction, localeTag: string) {
+function relativeTime(value: string, t: TFunction, localeTag: string, realTimeZone: string) {
   const created = new Date(value).getTime()
   const seconds = Math.max(0, Math.floor((Date.now() - created) / 1000))
 
@@ -61,15 +61,15 @@ function relativeTime(value: string, t: TFunction, localeTag: string) {
   const days = Math.floor(hours / 24)
   if (days < 7) return t('notifications.time.daysAgo', { count: days })
 
-  return new Intl.DateTimeFormat(localeTag, {
+  return new Intl.DateTimeFormat(localeTag, { timeZone: realTimeZone, hourCycle: 'h23',
     month: 'short',
     day: 'numeric',
     year: created < new Date().setFullYear(new Date().getFullYear() - 1) ? 'numeric' : undefined,
   }).format(new Date(value))
 }
 
-function fullDateTime(value: string, localeTag: string) {
-  return new Intl.DateTimeFormat(localeTag, {
+function fullDateTime(value: string, localeTag: string, realTimeZone: string) {
+  return new Intl.DateTimeFormat(localeTag, { timeZone: realTimeZone, hourCycle: 'h23',
     year: 'numeric',
     month: 'short',
     day: 'numeric',
@@ -434,7 +434,7 @@ function matchesFilter(notification: NotificationRow, filter: NotificationFilter
 
 export default function NotificationsPage() {
   const { t } = useTranslation()
-  const { localeTag } = useLocalization()
+  const { localeTag, realTimeZone } = useLocalization()
   const navigate = useNavigate()
   const { user } = useAuth()
   const [notifications, setNotifications] = useState<NotificationRow[]>([])
@@ -662,7 +662,7 @@ export default function NotificationsPage() {
                   <div className="tlg-notification-copy">
                     <div className="tlg-notification-meta">
                       <span>{categoryLabel(notification, t)}</span>
-                      <time dateTime={notification.created_at}>{relativeTime(notification.created_at, t, localeTag)}</time>
+                      <time dateTime={notification.created_at}>{relativeTime(notification.created_at, t, localeTag, realTimeZone)}</time>
                       {!notification.read_at && <b>{t('notifications.unread')}</b>}
                     </div>
                     <h3>{display.title}</h3>
@@ -693,7 +693,7 @@ export default function NotificationsPage() {
                       </div>
 
                       <dl className="tlg-notification-detail-grid">
-                        <div><dt>{t('notifications.created')}</dt><dd>{fullDateTime(notification.created_at, localeTag)}</dd></div>
+                        <div><dt>{t('notifications.created')}</dt><dd>{fullDateTime(notification.created_at, localeTag, realTimeZone)}</dd></div>
                         <div><dt>{t('notifications.category')}</dt><dd>{categoryLabel(notification, t)}</dd></div>
                         <div><dt>{t('notifications.type')}</dt><dd>{notificationTypeLabel(notification, t)}</dd></div>
                         <div><dt>{t('notifications.priority')}</dt><dd>{severityLabel(notification.severity, t)}</dd></div>

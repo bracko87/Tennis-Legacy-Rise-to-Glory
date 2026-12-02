@@ -3,6 +3,7 @@ import { Check, Clock3, Crown, Gift, LockKeyhole, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 
+import { useLocalization } from '../../i18n/LocalizationProvider'
 import { useCommerce } from '../../hooks/useCommerce'
 import { supabase } from '../../lib/supabase'
 
@@ -18,6 +19,7 @@ export default function WelcomePremiumTrial({
   onBlockingChange: (blocking: boolean) => void
 }) {
   const { t } = useTranslation()
+  const { formatRealDate } = useLocalization()
   const navigate = useNavigate()
   const { trial, isPaidPremium, loading, refresh } = useCommerce()
   const [busy, setBusy] = useState(false)
@@ -39,7 +41,7 @@ export default function WelcomePremiumTrial({
   const welcome = trial.show_welcome === true
   const expires = trial.expires_at ? new Date(trial.expires_at) : null
   const expiryText = expires && Number.isFinite(expires.getTime())
-    ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(expires)
+    ? formatRealDate(expires, { dateStyle: 'medium', timeStyle: 'short' })
     : '—'
 
   async function dismiss(goToPlans: boolean) {

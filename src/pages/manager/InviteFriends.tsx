@@ -64,10 +64,10 @@ interface ReferralDashboard {
   contests?: ReferralContest[]
 }
 
-function formatDate(value: string, localeTag: string) {
+function formatDate(value: string, localeTag: string, realTimeZone: string) {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return '—'
-  return new Intl.DateTimeFormat(localeTag, { month: 'short', day: 'numeric', year: 'numeric' }).format(date)
+  return new Intl.DateTimeFormat(localeTag, { timeZone: realTimeZone, month: 'short', day: 'numeric', year: 'numeric' }).format(date)
 }
 
 function statusLabel(item: ReferralActivityItem, t: TFunction) {
@@ -96,7 +96,7 @@ function prizeLabel(prize: ContestPrize, t: TFunction) {
 
 export default function InviteFriendsPage() {
   const { t } = useTranslation()
-  const { localeTag } = useLocalization()
+  const { localeTag, realTimeZone } = useLocalization()
   const [dashboard, setDashboard] = useState<ReferralDashboard | null>(null)
   const [loading, setLoading] = useState(true)
   const [copied, setCopied] = useState(false)
@@ -238,8 +238,8 @@ export default function InviteFriendsPage() {
                     <p>{contest.description || t('referrals.fallbackContestName')}</p>
                   </div>
                   <div className="tlg-invite-contest-dates">
-                    <span>{formatDate(contest.starts_at, localeTag)} – {formatDate(contest.ends_at, localeTag)}</span>
-                    <small>{t('referrals.validationUntil', { date: formatDate(contest.validation_deadline, localeTag) })}</small>
+                    <span>{formatDate(contest.starts_at, localeTag, realTimeZone)} – {formatDate(contest.ends_at, localeTag, realTimeZone)}</span>
+                    <small>{t('referrals.validationUntil', { date: formatDate(contest.validation_deadline, localeTag, realTimeZone) })}</small>
                   </div>
                   <div className="tlg-invite-contest-you">
                     <div><span>{t('referrals.yourRank')}</span><strong>{contest.your_rank ? `#${contest.your_rank}` : '—'}</strong></div>
@@ -297,7 +297,7 @@ export default function InviteFriendsPage() {
                     <span className="tlg-invite-activity-icon"><UsersRound size={16} /></span>
                     <div>
                       <strong>{t('referrals.invitedPlayer', { number: dashboard!.activity.length - index })}</strong>
-                      <span>{formatDate(item.registered_at, localeTag)} · {statusLabel(item, t)}</span>
+                      <span>{formatDate(item.registered_at, localeTag, realTimeZone)} · {statusLabel(item, t)}</span>
                     </div>
                   </div>
                   <div className="tlg-invite-activity-rewards">

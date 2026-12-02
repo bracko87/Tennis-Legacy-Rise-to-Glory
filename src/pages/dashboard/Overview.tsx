@@ -525,7 +525,7 @@ type MatchStartSchedule = {
 
 function NextMatchCountdown({ match }: { match: NonNullable<NextMatch> }) {
   const { t } = useTranslation()
-  const { localeTag } = useLocalization()
+  const { formatRealDate } = useLocalization()
   const clock = useGameClock()
   const refreshClock = clock.refresh
   const [schedule, setSchedule] = useState<MatchStartSchedule | null>(null)
@@ -569,7 +569,7 @@ function NextMatchCountdown({ match }: { match: NonNullable<NextMatch> }) {
     const target = ((current.season - 1) * 366 + 2 + (current.week - 1) * 7 + current.day - 1) * 86400 + current.minute * 60
     const seconds = Math.ceil((target - clock.totalGameSeconds) / clock.speedMultiplier)
     if (Number.isFinite(seconds)) {
-      realTime = new Intl.DateTimeFormat(localeTag, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' }).format(new Date(Date.now() + seconds * 1000))
+      realTime = formatRealDate(Date.now() + seconds * 1000, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
     }
     if (seconds > 0) {
       const hours = Math.floor(seconds / 3600)

@@ -36,6 +36,8 @@ jobs:
         run: npm run check:pt
       - name: Validate Preferences translations
         run: npm run check:preferences
+      - name: Verify real-world time zone conversions and DST
+        run: node --experimental-strip-types --test tests/realTimeZone.test.mjs
       - name: Validate Premium package descriptions in all eight languages
         run: node --experimental-strip-types --test tests/premiumFeatureGuide.test.mjs
       - name: Verify server-controlled registration gate is safe in both states
