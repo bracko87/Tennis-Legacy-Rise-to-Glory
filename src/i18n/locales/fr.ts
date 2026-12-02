@@ -1985,6 +1985,7 @@ const frenchTranslations = {
     "tournamentDetails": "Détails du tournoi",
     "noCompletedMatch": "Aucun match officiel terminé pour le moment.",
     "resultRecorded": "Résultat enregistré",
+    resultSetLabel: "Set {{number}}",
     "financeEyebrow": "FINANCES",
     "careerMoney": "Trésorerie de carrière",
     "balance": "Solde",

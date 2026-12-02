@@ -2689,6 +2689,7 @@ export const portugueseTranslations = {
     tournamentDetails: 'Detalhes do torneio',
     noCompletedMatch: 'Ainda não há partidas oficiais concluídas.',
     resultRecorded: 'Resultado registrado',
+    resultSetLabel: "{{number}}º set",
     financeEyebrow: 'FINANÇAS', careerMoney: 'Dinheiro da carreira',
     balance: 'Saldo', seasonIncome: 'Receitas da temporada',
     seasonExpenses: 'Despesas da temporada', net: 'Líquido',

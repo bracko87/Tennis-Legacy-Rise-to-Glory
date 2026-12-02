@@ -300,9 +300,10 @@ function gameDate(day: GameDay | undefined, localeTag: string, fallback: string,
   return `${dateLabel} · ${seasonLabel}`
 }
 
-function resultScore(result: LatestResult, fallback: string) {
-  if (!result || result.sets.length === 0) return fallback
-  return result.sets.map((set) => result.player_side === 1 ? `${set.player1_games}-${set.player2_games}` : `${set.player2_games}-${set.player1_games}`).join('  ')
+function setOrdinal(number: number) {
+  const remainder = number % 100
+  const suffix = remainder >= 11 && remainder <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[number % 10] ?? 'th'
+  return `${number}${suffix}`
 }
 
 export default function OverviewPage() {
@@ -681,7 +682,16 @@ function LatestResultCard({ result }: { result: LatestResult }) {
             <div className="tlg-overview-result-main">
               <div className="tournament tlg-overview-previous-tournament-row"><CountryFlag countryCode={result.country_code} width={24} height={16} /><div><strong>{result.tournament_name}</strong><span>{result.round_label} · {result.city}</span></div><span className={`tlg-overview-result-badge ${result.won ? 'win' : 'loss'}`}>{result.won ? t('overviewPage.win') : t('overviewPage.loss')}</span></div>
               <div className="tlg-overview-match-box">
-                <div className="score">{resultScore(result, t('overviewPage.resultRecorded'))}</div>
+                {result.sets.length > 0 ? (
+                  <div className="tlg-overview-set-scores">
+                    {[...result.sets].sort((a, b) => a.set_number - b.set_number).map(set => (
+                      <div className="tlg-overview-set-score" key={set.set_number}>
+                        <span className="tlg-overview-set-label">{t('overviewPage.resultSetLabel', { number: set.set_number, ordinal: setOrdinal(set.set_number) })}</span>
+                        <strong>{result.player_side === 1 ? `${set.player1_games}-${set.player2_games}` : `${set.player2_games}-${set.player1_games}`}</strong>
+                      </div>
+                    ))}
+                  </div>
+                ) : <div className="score">{t('overviewPage.resultRecorded')}</div>}
                 <div className="opponent"><span>{t('overviewPage.versus')}</span><CountryFlag countryCode={result.opponent_country_code} width={22} height={15} /><Link to={`/game/players/${result.opponent_id}`}>{result.opponent_first_name} {result.opponent_last_name}</Link></div>
               </div>
             </div>

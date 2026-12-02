@@ -3850,6 +3850,7 @@ export default {
     tournamentDetails: "Detalles del torneo",
     noCompletedMatch: "Aún no se ha completado ningún partido oficial.",
     resultRecorded: "Resultado registrado",
+    resultSetLabel: "Set {{number}}",
     financeEyebrow: "FINANZAS",
     careerMoney: "Dinero para la carrera profesional",
     balance: "Balance",

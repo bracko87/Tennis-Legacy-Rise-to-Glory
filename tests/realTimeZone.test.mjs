@@ -49,3 +49,16 @@ test('next match surface stretches and labels the existing real-world countdown'
  assert.match(css,/\.tlg-overview-next-opponent-card \.tlg-overview-upcoming-match-box\s*\{[^}]*display:flex;[^}]*flex:1 1 auto;/)
  assert.match(css,/\.tlg-overview-live-countdown\s*\{[^}]*align-items:flex-end;/)
 })
+
+
+test('latest result separates and labels sets while retaining player-first scoring and empty-result fallback', async()=>{
+ const {readFileSync}=await import('node:fs')
+ const overview=readFileSync(new URL('../src/pages/dashboard/Overview.tsx',import.meta.url),'utf8')
+ const css=readFileSync(new URL('../src/styles/overview-dashboard.css',import.meta.url),'utf8')
+ assert.match(overview,/className="tlg-overview-set-scores"/)
+ assert.match(overview,/sort\(\(a, b\) => a.set_number - b.set_number\)/)
+ assert.match(overview,/overviewPage.resultSetLabel/)
+ assert.match(overview,/result.player_side === 1 \? `\$\{set.player1_games\}-\$\{set.player2_games\}` : `\$\{set.player2_games\}-\$\{set.player1_games\}`/)
+ assert.match(overview,/overviewPage.resultRecorded/)
+ assert.match(css,/\.tlg-overview-set-scores\s*\{[^}]*flex-wrap:wrap;[^}]*gap:/)
+})

@@ -2023,6 +2023,7 @@ export default {
     tournamentDetails: 'Detalji turnira',
     noCompletedMatch: 'Još nema završenog zvaničnog meča.',
     resultRecorded: 'Rezultat je zabeležen',
+    resultSetLabel: "{{number}}. set",
     financeEyebrow: 'FINANSIJE',
     careerMoney: 'Novac karijere',
     balance: 'Stanje',

@@ -1502,6 +1502,7 @@ const russianTranslations = {
     "tournamentDetails": "Подробнее о турнире",
     "noCompletedMatch": "Завершённых официальных матчей пока нет.",
     "resultRecorded": "Результат записан",
+    resultSetLabel: "{{number}}-й сет",
     "financeEyebrow": "ФИНАНСЫ",
     "careerMoney": "Средства карьеры",
     "balance": "Баланс",

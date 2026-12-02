@@ -1495,6 +1495,7 @@ export default {
     "tournamentDetails": "Dettagli del torneo",
     "noCompletedMatch": "Nessuna partita ufficiale ancora completata.",
     "resultRecorded": "Risultato registrato",
+    resultSetLabel: "{{number}}º set",
     "financeEyebrow": "FINANZE",
     "careerMoney": "Denaro della carriera",
     "balance": "Saldo",
