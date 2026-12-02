@@ -9,6 +9,8 @@ import {
   XCircle,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import * as Dialog from '@radix-ui/react-dialog'
+import { readCompletedDoublesScore } from '../../lib/doublesCompletedScore.mjs'
 import { useTranslation, type TFunction } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 
@@ -239,6 +241,7 @@ interface DoublesDrawMatch {
   team2_player2_first_name: string | null
   team2_player2_last_name: string | null
   winner_team_id: string | null
+  set_scores?: unknown // optional authoritative completed-match RPC field
 }
 
 
@@ -371,7 +374,7 @@ interface DoublesBracketRound {
   roundNumber: number
 }
 
-const DOUBLES_BRACKET_MATCH_WIDTH = 300
+const DOUBLES_BRACKET_MATCH_WIDTH = 350
 const DOUBLES_BRACKET_MATCH_HEIGHT = 76
 const DOUBLES_BRACKET_COLUMN_GAP = 80
 const DOUBLES_BRACKET_FIRST_ROUND_GAP = 14
@@ -421,7 +424,7 @@ function doublesBracketStatus(match: DoublesDrawMatch | undefined, side: 1 | 2, 
   return match.match_status === 'bye' ? t('tournamentDoublesPage.bracket.bye') : '—'
 }
 
-function DoublesPublishedDrawTree({ matches, teams, currentPlayerId }: { matches: DoublesDrawMatch[]; teams: TeamRow[]; currentPlayerId: string | null }) {
+function DoublesPublishedDrawTree({ matches, teams, currentPlayerId, onOpenMatch }: { matches: DoublesDrawMatch[]; teams: TeamRow[]; currentPlayerId: string | null; onOpenMatch: (id: string) => void }) {
   const { t } = useTranslation()
   const firstRound = matches.filter((match) => match.round_number === 1)
   const first = firstRound[0]
@@ -495,25 +498,30 @@ function DoublesPublishedDrawTree({ matches, teams, currentPlayerId }: { matches
                 const top = doublesBracketMatchCenter(roundIndex, matchIndex) - DOUBLES_BRACKET_MATCH_HEIGHT / 2
                 const match = matchByRound.get(`${round.roundNumber}:${matchIndex + 1}`)
                 const ownMatch = Boolean(match && isPlayerInDoublesMatch(match, currentPlayerId))
+                const scores = readCompletedDoublesScore(match)
+                const clickable = Boolean(match?.team1_id && match?.team2_id)
 
                 return (
                   <div
                     key={`${round.label}-${matchIndex}`}
-                    className={`tlg-detail-bracket-match tlg-doubles-tree-match${ownMatch ? ' own-match' : ''}`}
+                    className={`tlg-detail-bracket-match tlg-doubles-tree-match${ownMatch ? ' own-match' : ''}${scores ? ' scored' : ''}`}
                     style={{ top, width: DOUBLES_BRACKET_MATCH_WIDTH, height: DOUBLES_BRACKET_MATCH_HEIGHT }}
                   >
                     <DoublesBracketTeam
                       label={doublesTeamLabel(match, 1, t)}
                       team={match?.team1_id ? teamById.get(match.team1_id) : undefined}
                       status={doublesBracketStatus(match, 1, t)}
+                      scores={scores?.map(s => s.score[0])}
                       winner={Boolean(match?.team1_id && match.winner_team_id === match.team1_id)}
                     />
                     <DoublesBracketTeam
                       label={doublesTeamLabel(match, 2, t)}
                       team={match?.team2_id ? teamById.get(match.team2_id) : undefined}
                       status={doublesBracketStatus(match, 2, t)}
+                      scores={scores?.map(s => s.score[1])}
                       winner={Boolean(match?.team2_id && match.winner_team_id === match.team2_id)}
                     />
+                    {clickable && match && <button type="button" className="tlg-doubles-tree-open" aria-label={`${t('tournamentDoublesPage.matchDetails.title', { defaultValue: 'Match overview' })}: ${doublesTeamLabel(match, 1, t)} / ${doublesTeamLabel(match, 2, t)}`} onClick={() => onOpenMatch(match.match_id)} />}
                   </div>
                 )
               })}
@@ -525,7 +533,7 @@ function DoublesPublishedDrawTree({ matches, teams, currentPlayerId }: { matches
   )
 }
 
-function DoublesBracketTeam({ label, team, status, winner }: { label: string; team?: TeamRow; status: string; winner: boolean }) {
+function DoublesBracketTeam({ label, team, status, winner, scores }: { label: string; team?: TeamRow; status: string; winner: boolean; scores?: number[] }) {
   return (
     <div className={`tlg-doubles-tree-team${winner ? ' winner' : ''}`}>
       <span className="tlg-doubles-tree-flags" aria-hidden="true">
@@ -538,8 +546,33 @@ function DoublesBracketTeam({ label, team, status, winner }: { label: string; te
       </span>
       <span className="tlg-doubles-tree-team-name">{label}</span>
       <span className="tlg-doubles-tree-seed">{team?.seed_number ? `#${team.seed_number}` : ''}</span>
-      <span className={`tlg-doubles-tree-team-status status-${status.toLowerCase()}`}>{status}</span>
+      {scores ? <span className="tlg-doubles-tree-scores">{[0, 1, 2].map(i => <span key={i}>{scores[i] ?? ''}</span>)}</span> : <span className={`tlg-doubles-tree-team-status status-${status.toLowerCase()}`}>{status}</span>}
     </div>
+  )
+}
+
+function DoublesMatchDetails({ match, onClose }: { match: DoublesDrawMatch | undefined; onClose: () => void }) {
+  const { t } = useTranslation()
+  const scores = readCompletedDoublesScore(match)
+  const title = t('tournamentDoublesPage.matchDetails.title', { defaultValue: 'Match overview' })
+  return (
+    <Dialog.Root open={Boolean(match)} onOpenChange={open => { if (!open) onClose() }}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="tlg-doubles-details-overlay" />
+        <Dialog.Content className="tlg-doubles-details-dialog">
+          <Dialog.Title>{title}</Dialog.Title>
+          {match && <>
+            <Dialog.Description>{match.round_label} · {doublesScheduleLabel(match, t)}</Dialog.Description>
+            <table className="tlg-doubles-details-score">
+              <thead><tr><th scope="col">{t('tournamentDoublesPage.matchDetails.team', { defaultValue: 'Team' })}</th>{scores?.map((s, i) => <th key={i} scope="col">{s.type === 'matchTiebreak' ? 'MTB' : i + 1}</th>)}<th scope="col">{t('tournamentDoublesPage.matchDetails.result', { defaultValue: 'Result' })}</th></tr></thead>
+              <tbody>{([1, 2] as const).map(side => <tr key={side}><th scope="row">{doublesTeamLabel(match, side, t)}</th>{scores?.map((s,i) => <td key={i}>{s.score[side-1]}{s.tiebreak && <sup>{s.tiebreak[side-1]}</sup>}</td>)}<td>{doublesBracketStatus(match, side, t)}</td></tr>)}</tbody>
+            </table>
+            {!scores && <p>{t('tournamentDoublesPage.matchDetails.noScore', { defaultValue: 'No verified set score is available for this match.' })}</p>}
+          </>}
+          <Dialog.Close asChild><button type="button" className="tlg-detail-secondary-button">{t('tournamentDoublesPage.matchDetails.close', { defaultValue: 'Close' })}</button></Dialog.Close>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   )
 }
 
@@ -551,6 +584,9 @@ export default function TournamentDoublesPage() {
   const [hub, setHub] = useState<DoublesHub | null>(null)
   const [detail, setDetail] = useState<TournamentDetailRow | null>(null)
   const [draw, setDraw] = useState<DoublesDrawMatch[]>([])
+  const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null)
+  const selectedMatch = draw.find(match => match.match_id === selectedMatchId)
+  useEffect(() => { setSelectedMatchId(null) }, [competitionId])
   const [loading, setLoading] = useState(true)
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -1082,8 +1118,10 @@ export default function TournamentDoublesPage() {
         )}
 
         {core.draw_published && draw.length > 0 && (
-          <DoublesPublishedDrawTree matches={draw} teams={hub.teams} currentPlayerId={player?.id ?? null} />
+          <DoublesPublishedDrawTree matches={draw} teams={hub.teams} currentPlayerId={player?.id ?? null} onOpenMatch={setSelectedMatchId} />
         )}
+
+        <DoublesMatchDetails match={selectedMatch} onClose={() => setSelectedMatchId(null)} />
 
         {core.draw_published && activeOwnDrawMatch && player?.id && (
           <section className="tlg-detail-panel tlg-doubles-own-tactic-panel">
