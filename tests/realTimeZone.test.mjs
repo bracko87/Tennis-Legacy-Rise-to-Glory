@@ -62,3 +62,16 @@ test('latest result separates and labels sets while retaining player-first scori
  assert.match(overview,/overviewPage.resultRecorded/)
  assert.match(css,/\.tlg-overview-set-scores\s*\{[^}]*flex-wrap:wrap;[^}]*gap:/)
 })
+
+
+test('latest result opens the exact completed match without nesting the opponent link', async()=>{
+ const {readFileSync}=await import('node:fs')
+ const overview=readFileSync(new URL('../src/pages/dashboard/Overview.tsx',import.meta.url),'utf8')
+ const css=readFileSync(new URL('../src/styles/overview-dashboard.css',import.meta.url),'utf8')
+ const card=overview.slice(overview.indexOf('function LatestResultCard('),overview.indexOf('function FinanceCard('))
+ assert.match(card,/className="tlg-overview-latest-match-link" to=\{\x60\/game\/tournaments\/\$\{result.competition_id\}\?match=\$\{encodeURIComponent\(result.match_id\)\}\x60\}/)
+ assert.match(card,/<\/Link>\s*<div className="opponent">.*<Link to=\{\x60\/game\/players\/\$\{result.opponent_id\}\x60\}/)
+ assert.match(css,/\.tlg-overview-latest-match-box\s*\{[^}]*position:relative;/)
+ assert.match(css,/\.tlg-overview-latest-match-link::after\s*\{[^}]*position:absolute;[^}]*inset:0;/)
+ assert.match(css,/\.tlg-overview-latest-match-box \.opponent a\s*\{[^}]*z-index:2;/)
+})
