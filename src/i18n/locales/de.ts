@@ -3752,6 +3752,10 @@ export default {
     historyAria: 'Technischer, körperlicher und Bereitschaftsverlauf',
   },
   overviewPage: {
+    "privateLifeProperties": "Wohnungen & Häuser",
+    "privateLifeTransport": "Autos, Yachten & Privatflugzeuge",
+    "privateLifeNoInvestments": "Noch keine Investitionen",
+    "privateLifeExplore": "Privatleben entdecken",
     equipmentStrings: "Saiten",
     privateLifeAccess: "Zugriff",
     privateLifePrevious: "Vorheriger Besitz",

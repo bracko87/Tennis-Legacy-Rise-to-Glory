@@ -756,3 +756,60 @@ a.tlg-tour-result-link:focus-visible { outline: 2px solid #1979b4; outline-offse
 @media (max-width: 520px) {
   .tlg-overview-equipment-conditions { padding-left: 18px; }
 }
+
+/* A single grid owns all result column widths, so variable set counts cannot shift other rows. */
+.tlg-overview-news-list {
+  grid-template-columns: minmax(0,1fr) 12px minmax(0,1fr) max-content minmax(0,1.3fr);
+  column-gap: 7px;
+}
+.tlg-overview-news-list > .tlg-overview-news-row.tlg-tour-result-link {
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  column-gap: inherit;
+  padding-inline: 3px;
+}
+.tlg-overview-news-list > .tlg-overview-empty { grid-column: 1 / -1; }
+.tlg-tour-result-link .tlg-tour-divider { justify-self: center; }
+.tlg-tour-result-link .tlg-tour-score { justify-self: start; }
+@container (max-width: 580px) {
+  .tlg-overview-news-list > .tlg-overview-news-row.tlg-tour-result-link {
+    grid-template-columns: minmax(0,1fr) 12px minmax(0,1fr);
+    gap: 4px 6px;
+  }
+  .tlg-tour-result-link .tlg-tour-score { grid-column: 1 / 3; }
+  .tlg-tour-result-link small { grid-column: 3; }
+}
+@supports not (grid-template-columns: subgrid) {
+  .tlg-overview-news-list > .tlg-overview-news-row.tlg-tour-result-link {
+    grid-template-columns: minmax(0,1fr) 12px minmax(0,1fr) minmax(0,26%) minmax(0,1.3fr);
+  }
+  @container (max-width: 580px) {
+    .tlg-overview-news-list > .tlg-overview-news-row.tlg-tour-result-link { grid-template-columns: minmax(0,1fr) 12px minmax(0,1fr); }
+  }
+}
+/* Eight real equipment slots, compact enough for the original card height. */
+.tlg-overview-equipment-conditions { gap: 3px; padding-block: 0 8px; }
+.tlg-overview-equipment-conditions > div { grid-template-columns: minmax(0, 76px) minmax(22px,1fr) 46px; gap: 6px; line-height: 1.2; }
+.tlg-overview-equipment-conditions > div > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tlg-overview-equipment-conditions .tlg-equipment-condition-track { height: 5px; }
+.tlg-overview-operations-card .tlg-overview-operation { padding-block: 10px; }
+/* Separate property and transport carousels; empty groups remain useful links. */
+.tlg-private-preview-stacked { gap: 12px; }
+.tlg-private-preview-group { display: grid; gap: 8px; min-width: 0; }
+.tlg-private-preview-group + .tlg-private-preview-group { border-top: 1px solid #edf1f4; padding-top: 12px; }
+.tlg-private-preview-group .tlg-private-preview-image { height: clamp(100px, 11vw, 165px); }
+.tlg-private-preview-placeholder {
+  min-height: 100px; border: 1px dashed #dbe5ec; border-radius: 8px; background: #f5f9fc;
+  display: grid; grid-template-columns: 30px minmax(0,1fr) 14px; align-items: center; gap: 10px;
+  padding: 14px; color: #536d7f; text-decoration: none; font-size: .72rem;
+}
+.tlg-private-preview-placeholder svg { color: #6795b2; }
+.tlg-private-preview-placeholder strong,.tlg-private-preview-placeholder small { display: block; }
+.tlg-private-preview-placeholder small { margin-top: 5px; font-size: .64rem; line-height: 1.4; }
+.tlg-private-preview-investments { margin-top: 0; }
+.tlg-private-preview-cta { margin-top: auto; padding: 10px 12px; border: 1px solid #dbe5ec; background: #f5f9fc; border-radius: 7px; color: #1779b4; font-weight: 720; font-size: .7rem; display: flex; justify-content: space-between; align-items: center; text-decoration: none; }
+.tlg-private-preview-cta:hover,.tlg-private-preview-placeholder:hover { background: #eaf5fb; }
+@media (min-width: 1051px) {
+  .tlg-private-preview-stacked { justify-content: flex-start; }
+  .tlg-private-preview-group:nth-child(2) { flex: 1; align-content: start; }
+}

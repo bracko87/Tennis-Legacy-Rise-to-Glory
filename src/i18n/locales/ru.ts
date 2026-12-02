@@ -1404,6 +1404,10 @@ const russianTranslations = {
     }
   },
   "overviewPage": {
+    "privateLifeProperties": "Квартиры и дома",
+    "privateLifeTransport": "Автомобили, яхты и частные самолёты",
+    "privateLifeNoInvestments": "Пока нет инвестиций",
+    "privateLifeExplore": "Открыть личную жизнь",
     "equipmentStrings": "Струны",
     "privateLifeAccess": "Доступ",
     "privateLifePrevious": "Предыдущий актив",

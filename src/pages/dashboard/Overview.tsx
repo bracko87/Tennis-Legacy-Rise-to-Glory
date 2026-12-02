@@ -227,14 +227,21 @@ type EquipmentSlot = {
   }
 } | null
 
+type EquipmentAccessoryKind = 'bag' | 'bottle' | 'cap' | 'towel' | 'wristband'
+const EQUIPMENT_ACCESSORY_ORDER: EquipmentAccessoryKind[] = ['bag', 'bottle', 'cap', 'towel', 'wristband']
 type EquipmentSummary = {
   loadout: {
     racket?: EquipmentSlot
-    string?: EquipmentSlot
     shoes?: EquipmentSlot
-    string_tension_kg?: number
-    apparel_brand?: string
+    apparel?: EquipmentSlot
+    accessories?: (NonNullable<EquipmentSlot> & { accessory_kind: EquipmentAccessoryKind })[]
   }
+}
+function equipmentCondition(slot: EquipmentSlot | undefined) {
+  return slot && slot.condition != null && Number.isFinite(Number(slot.condition)) ? Math.max(0, Math.min(100, Number(slot.condition))) : null
+}
+function equipmentConditionText(value: number) {
+  return `${Number(value.toFixed(2))}%`
 }
 
 type ClubSummary = {
@@ -370,8 +377,8 @@ export default function OverviewPage() {
   const money = (value: number | null | undefined) => formatCurrency(Math.round(Number(value) || 0), 'USD')
 
   const equipmentAverage = useMemo(() => {
-    const values = [equipment?.racket?.condition, equipment?.string?.condition, equipment?.shoes?.condition].filter((value): value is number => typeof value === 'number')
-    return values.length ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length) : 0
+    const values = [equipment?.racket, equipment?.shoes, equipment?.apparel, ...(equipment?.accessories ?? [])].map(equipmentCondition).filter((value): value is number => value !== null)
+    return values.length ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length) : null
   }, [equipment])
 
   return (
@@ -828,7 +835,7 @@ function ReadinessCard({ training }: { training: TrainingSummary }) {
   )
 }
 
-function OperationsCard({ dashboard, equipmentAverage }: { dashboard: OverviewDashboard; equipmentAverage: number }) {
+function OperationsCard({ dashboard, equipmentAverage }: { dashboard: OverviewDashboard; equipmentAverage: number | null }) {
   const { t } = useTranslation()
   const { formatCurrency, formatNumber } = useLocalization()
   const loadout = dashboard.equipment?.loadout
@@ -838,20 +845,21 @@ function OperationsCard({ dashboard, equipmentAverage }: { dashboard: OverviewDa
   return (
     <article className="tlg-overview-panel tlg-overview-compact-panel tlg-overview-operations-card">
       <div className="tlg-overview-panel-head"><div><span>{t('overviewPage.careerOperationsEyebrow')}</span><h3>{t('overviewPage.gearTeamClub')}</h3></div></div>
-      <OperationRow icon={<ShoppingBag size={15} />} title={t('overviewPage.equipment')} value={t('overviewPage.condition', { value: equipmentAverage })} detail={loadout?.racket ? `${loadout.racket.item.brand} ${loadout.racket.item.model}` : t('overviewPage.noRacket')} to="/game/equipment" />
+      <OperationRow icon={<ShoppingBag size={15} />} title={t('overviewPage.equipment')} value={equipmentAverage === null ? '—' : t('overviewPage.condition', { value: equipmentAverage })} detail={loadout?.racket ? `${loadout.racket.item.brand} ${loadout.racket.item.model}` : t('overviewPage.noRacket')} to="/game/equipment" />
       <Link to="/game/equipment" className="tlg-overview-equipment-conditions">
         {([
-          [t('equipmentPage.categories.racket'), loadout?.racket],
-          [t('overviewPage.equipmentStrings', { defaultValue: 'Strings' }), loadout?.string],
-          [t('equipmentPage.categories.shoes'), loadout?.shoes],
-        ] as const).map(([label, slot]) => {
-          const value = slot && Number.isFinite(Number(slot.condition)) ? Math.max(0, Math.min(100, Number(slot.condition))) : null
-          return <div key={label} title={slot ? `${slot.item.brand} ${slot.item.model}` : undefined}>
+          [t('equipmentPage.categories.racket'), loadout?.racket] as const,
+          [t('equipmentPage.categories.shoes'), loadout?.shoes] as const,
+          [t('equipmentPage.categories.apparel'), loadout?.apparel] as const,
+          ...EQUIPMENT_ACCESSORY_ORDER.map(kind => [t(`equipmentPage.accessories.${kind}`), loadout?.accessories?.find(entry => entry.accessory_kind === kind)] as const),
+        ]).map(([label, slot]) => {
+          const value = equipmentCondition(slot)
+          return <div key={label} title={slot ? `${slot.item.brand} ${slot.item.model}` : t('equipmentPage.ui.summary.notEquipped')}>
             <span>{label}</span>
-            <div className="tlg-equipment-condition-track" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value ?? undefined} aria-valuetext={value === null ? '—' : `${Math.round(value)}%`}>
+            <div className="tlg-equipment-condition-track" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value ?? undefined} aria-valuetext={value === null ? t('equipmentPage.ui.summary.notEquipped') : equipmentConditionText(value)}>
               <i className={value !== null && value < 20 ? 'critical' : value !== null && value < 50 ? 'warning' : ''} style={{ width: `${value ?? 0}%` }} />
             </div>
-            <strong>{value === null ? '—' : `${Math.round(value)}%`}</strong>
+            <strong>{value === null ? '—' : equipmentConditionText(value)}</strong>
           </div>
         })}
       </Link>

@@ -3752,6 +3752,10 @@ export default {
     historyAria: 'Technical, physical and readiness development history',
   },
   overviewPage: {
+    "privateLifeProperties": "Apartments & houses",
+    "privateLifeTransport": "Cars, yachts & private planes",
+    "privateLifeNoInvestments": "No investments yet",
+    "privateLifeExplore": "Explore Private Life",
     equipmentStrings: "Strings",
     privateLifeAccess: "Access",
     privateLifePrevious: "Previous asset",

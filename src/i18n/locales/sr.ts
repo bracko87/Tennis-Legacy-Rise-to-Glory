@@ -1923,6 +1923,10 @@ export default {
     historyAria: 'Istorija razvoja tehnike, fizičkih sposobnosti i spremnosti',
   },
   overviewPage: {
+    "privateLifeProperties": "Stanovi i kuće",
+    "privateLifeTransport": "Automobili, jahte i privatni avioni",
+    "privateLifeNoInvestments": "Još nema investicija",
+    "privateLifeExplore": "Istraži privatni život",
     equipmentStrings: "Žice",
     privateLifeAccess: "Pristup",
     privateLifePrevious: "Prethodna imovina",

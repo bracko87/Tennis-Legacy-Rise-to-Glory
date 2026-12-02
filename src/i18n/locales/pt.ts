@@ -2617,6 +2617,10 @@ export const portugueseTranslations = {
     historyAria: 'Histórico de desenvolvimento técnico, físico e de preparação',
   },
   overviewPage: {
+    "privateLifeProperties": "Apartamentos e casas",
+    "privateLifeTransport": "Carros, iates e aviões privados",
+    "privateLifeNoInvestments": "Ainda sem investimentos",
+    "privateLifeExplore": "Explorar vida privada",
     equipmentStrings: "Cordas",
     privateLifeAccess: "Acessar",
     privateLifePrevious: "Ativo anterior",
