@@ -3835,6 +3835,7 @@ export default {
     noTournament: 'Kein Turnier geplant',
     openTournament: 'Turnier öffnen',
     nextMatch: 'NÄCHSTES MATCH',
+    nextLiveMatch: "Nächstes Live-Match",
     opponent: 'Gegner',
     tournamentDay: 'Turniertag',
     entryActive: 'Deine Teilnahme ist aktiv. Dein nächstes Match erscheint hier, sobald die Auslosung es ansetzt.',

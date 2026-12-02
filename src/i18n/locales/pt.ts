@@ -2679,6 +2679,7 @@ export const portugueseTranslations = {
     nextTournament: 'PRÓXIMO TORNEIO',
     noTournament: 'Nenhum torneio programado',
     openTournament: 'Abrir torneio', nextMatch: 'PRÓXIMA PARTIDA',
+    nextLiveMatch: "Próxima partida ao vivo",
     opponent: 'Adversário', tournamentDay: 'Dia do torneio',
     entryActive: 'Inscrição ativa. Sua próxima partida aparecerá aqui quando a programação da chave for definida.',
     prepareTournament: 'Preparar torneio', viewCalendar: 'Ver calendário',

@@ -1970,6 +1970,7 @@ const frenchTranslations = {
     "noTournament": "Aucun tournoi prévu",
     "openTournament": "Ouvrir le tournoi",
     "nextMatch": "PROCHAIN MATCH",
+    nextLiveMatch: "Prochain match en direct",
     "opponent": "Adversaire",
     "tournamentDay": "Jour de tournoi",
     "entryActive": "Votre inscription est active. Votre prochain match apparaîtra ici après sa programmation dans le tableau.",

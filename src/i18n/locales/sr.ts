@@ -2008,6 +2008,7 @@ export default {
     noTournament: 'Nema zakazanog turnira',
     openTournament: 'Otvori turnir',
     nextMatch: 'SLEDEĆI MEČ',
+    nextLiveMatch: "Sledeći meč uživo",
     opponent: 'Protivnik',
     tournamentDay: 'Dan turnira',
     entryActive: 'Prijava je aktivna. Sledeći meč će se pojaviti ovde kada žreb odredi termin.',

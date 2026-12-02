@@ -35,3 +35,17 @@ test('time zone selector shares the exact travel preference label and select sty
  assert.match(travel,/<label className="tlg-career-preference">\s*<span>[^\n]*<\/span>\s*<select/)
  assert.doesNotMatch(preferences,/tlg-real-time-zone-select/)
 })
+
+
+test('next match surface stretches and labels the existing real-world countdown', async()=>{
+ const {readFileSync}=await import('node:fs')
+ const overview=readFileSync(new URL('../src/pages/dashboard/Overview.tsx',import.meta.url),'utf8')
+ const css=readFileSync(new URL('../src/styles/overview-dashboard.css',import.meta.url),'utf8')
+ assert.match(overview,/t\('overviewPage.nextLiveMatch'\)/)
+ assert.match(overview,/className="tlg-overview-live-countdown-value"\>\{headline\}/)
+ assert.match(overview,/\{realTime && <small>\{realTime\}<\/small>\}/)
+ assert.match(overview,/\?match=\$\{encodeURIComponent\(match.match_id\)\}/)
+ assert.match(css,/\.tlg-overview-upcoming-match-main\s*\{[^}]*display:flex;[^}]*flex:1 1 auto;/)
+ assert.match(css,/\.tlg-overview-next-opponent-card \.tlg-overview-upcoming-match-box\s*\{[^}]*display:flex;[^}]*flex:1 1 auto;/)
+ assert.match(css,/\.tlg-overview-live-countdown\s*\{[^}]*align-items:flex-end;/)
+})

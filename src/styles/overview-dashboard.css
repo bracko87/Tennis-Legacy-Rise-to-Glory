@@ -585,3 +585,66 @@
 .tlg-overview-next-dashboard-text-only .tlg-overview-next-opponent-card .tlg-overview-match-box{
   margin-top:0;
 }
+
+
+/* Keep the clickable next-match surface aligned with the neighbouring facts. */
+.tlg-overview-next-dashboard-text-only .tlg-overview-next-opponent-card {
+  display:flex;
+  flex-direction:column;
+}
+.tlg-overview-upcoming-match-main {
+  display:flex;
+  flex:1 1 auto;
+  min-width:0;
+}
+.tlg-overview-next-opponent-card .tlg-overview-upcoming-match-box {
+  display:flex;
+  flex:1 1 auto;
+  flex-direction:column;
+  min-width:0;
+  text-decoration:none;
+  color:inherit;
+}
+.tlg-overview-upcoming-match-box:focus-visible {
+  outline:2px solid #0871c5;
+  outline-offset:2px;
+}
+.tlg-overview-upcoming-match-content {
+  display:flex;
+  flex:1 1 auto;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px 12px;
+}
+.tlg-overview-upcoming-match-opponent {
+  flex:1 1 155px;
+  min-width:0;
+}
+.tlg-overview-live-countdown {
+  display:flex;
+  flex:0 1 auto;
+  flex-direction:column;
+  align-items:flex-end;
+  min-width:0;
+  max-width:100%;
+  margin-left:auto;
+  text-align:right;
+  gap:3px;
+  overflow-wrap:anywhere;
+}
+.tlg-overview-live-countdown-label {
+  color:#6d8495;
+  font-size:.66rem;
+  font-weight:650;
+  line-height:1.35;
+}
+.tlg-overview-live-countdown-value {
+  color:#0869ba;
+  font-size:1.1rem;
+  font-variant-numeric:tabular-nums;
+  line-height:1.2;
+}
+.tlg-overview-upcoming-match-box .tlg-overview-live-countdown small {
+  margin:0;
+}

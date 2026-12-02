@@ -582,9 +582,10 @@ function NextMatchCountdown({ match }: { match: NonNullable<NextMatch> }) {
   } else if (current && !clock.loading && !clock.error && clock.speedMultiplier <= 0) {
     headline = t('overviewPage.matchClockPaused', { defaultValue: 'Game clock paused' })
   }
-  return <div style={{ textAlign: 'right', flex: '0 1 auto', minWidth: 0 }}>
-    <strong style={{ display: 'block', fontVariantNumeric: 'tabular-nums', fontSize: '1.1rem', color: '#0869ba' }}>{headline}</strong>
-    <small style={{ display: 'block' }}>{realTime}</small>
+  return <div className="tlg-overview-live-countdown">
+    <span className="tlg-overview-live-countdown-label">{t('overviewPage.nextLiveMatch')}</span>
+    <strong className="tlg-overview-live-countdown-value">{headline}</strong>
+    {realTime && <small>{realTime}</small>}
   </div>
 }
 
@@ -637,10 +638,10 @@ function NextTournamentCard({ tournament, match }: { tournament: NextTournament;
                   <strong className="tlg-overview-match-tournament-name">{match.tournament_name}</strong>
                 </div>
                 <div className="tlg-overview-upcoming-match-main">
-                  <Link className="tlg-overview-match-box tlg-overview-upcoming-match-box" to={`/game/tournaments/${match.competition_id}?match=${encodeURIComponent(match.match_id)}`} style={{ display: 'block', textDecoration: 'none', color: 'inherit' }} aria-label={t('overviewPage.openNextMatch', { defaultValue: 'Open next match' })}>
+                  <Link className="tlg-overview-match-box tlg-overview-upcoming-match-box" to={`/game/tournaments/${match.competition_id}?match=${encodeURIComponent(match.match_id)}`} aria-label={t('overviewPage.openNextMatch', { defaultValue: 'Open next match' })}>
                     <div className="tlg-overview-next-opponent-label">{t('overviewPage.nextMatch')} · {match.round_label}</div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                      <div>
+                    <div className="tlg-overview-upcoming-match-content">
+                      <div className="tlg-overview-upcoming-match-opponent">
                         <div className="opponent"><span>{t('overviewPage.versus')}</span><CountryFlag countryCode={match.opponent_country_code} width={22} height={15} /><strong>{match.opponent_first_name} {match.opponent_last_name}</strong></div>
                         <small>{t('overviewPage.tournamentDay')}: {t('overviewPage.week', { week: match.season_week })} · {t('overviewPage.day', { day: match.day })}</small>
                       </div>

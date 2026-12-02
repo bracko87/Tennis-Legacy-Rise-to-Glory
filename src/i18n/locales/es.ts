@@ -3835,6 +3835,7 @@ export default {
     noTournament: "No hay ningún torneo programado.",
     openTournament: "Torneo abierto",
     nextMatch: "PRÓXIMO PARTIDO",
+    nextLiveMatch: "Próximo partido en directo",
     opponent: "Adversario",
     tournamentDay: "Día del torneo",
     entryActive: "La inscripción está activa. Tu próximo partido aparecerá aquí cuando se realice el sorteo.",

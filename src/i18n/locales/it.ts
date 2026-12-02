@@ -1480,6 +1480,7 @@ export default {
     "noTournament": "Nessun torneo in programma",
     "openTournament": "Apri il torneo",
     "nextMatch": "PROSSIMA PARTITA",
+    nextLiveMatch: "Prossimo incontro in diretta",
     "opponent": "Avversario",
     "tournamentDay": "Giorno del torneo",
     "entryActive": "L'iscrizione è attiva. La prossima partita comparirà qui dopo la pubblicazione del tabellone.",

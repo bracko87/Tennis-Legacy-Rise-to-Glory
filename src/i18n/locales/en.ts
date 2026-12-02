@@ -3835,6 +3835,7 @@ export default {
     noTournament: 'No tournament scheduled',
     openTournament: 'Open tournament',
     nextMatch: 'NEXT MATCH',
+    nextLiveMatch: "Next live match",
     opponent: 'Opponent',
     tournamentDay: 'Tournament Day',
     entryActive: 'Entry is active. Your next match will appear here when the draw schedules it.',

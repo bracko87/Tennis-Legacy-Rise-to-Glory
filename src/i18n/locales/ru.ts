@@ -1487,6 +1487,7 @@ const russianTranslations = {
     "noTournament": "Турниры не запланированы",
     "openTournament": "Открыть турнир",
     "nextMatch": "СЛЕДУЮЩИЙ МАТЧ",
+    nextLiveMatch: "Следующий матч в прямом эфире",
     "opponent": "Соперник",
     "tournamentDay": "День турнира",
     "entryActive": "Участие подтверждено. Следующий матч появится после публикации расписания сетки.",
