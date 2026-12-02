@@ -21,6 +21,8 @@ import { nationalCountryName } from '../../lib/nationalCountryName'
 import { supabase } from '../../lib/supabase'
 import { DoublesMatchDetails, type DoublesDrawMatch } from '../../pages/dashboard/TournamentDoubles'
 import { nationalDoublesOverview } from '../../lib/nationalDoublesOverview.mjs'
+import { nationalSinglesAccess } from '../../lib/nationalSinglesAccess.mjs'
+import TournamentMatchReplayModal from '../tournament/TournamentMatchReplayModal'
 
 interface NationalWindow {
   id: string
@@ -376,6 +378,9 @@ export default function NationalTeamCompetition() {
   const [selectedFixtureId, setSelectedFixtureId] = useState<string | null>(null)
   const [detail, setDetail] = useState<FixtureDetail | null>(null)
   const [selectedDoublesSlot, setSelectedDoublesSlot] = useState<string | null>(null)
+  const [selectedSinglesSlot, setSelectedSinglesSlot] = useState<string | null>(null)
+  useEffect(() => { setSelectedSinglesSlot(null) }, [selectedFixtureId])
+  const selectedSingles = detail && detail.fixture.id === selectedFixtureId ? nationalSinglesAccess(detail.fixture, detail.matches.find(m => m.slot_id === selectedSinglesSlot), player?.id, detail.lineups_revealed) : null
   useEffect(() => { setSelectedDoublesSlot(null) }, [selectedFixtureId])
   const selectedDoublesMatch: DoublesDrawMatch | undefined = detail && detail.lineups_revealed && detail.fixture.id === selectedFixtureId ? nationalDoublesOverview(detail.fixture, detail.matches.find(m => m.slot_id === selectedDoublesSlot)) ?? undefined : undefined
   const [squadSelection, setSquadSelection] = useState<string[]>([])
@@ -1085,6 +1090,7 @@ export default function NationalTeamCompetition() {
                         || match.away_players.player1_id === player.id
                         || match.away_players.player2_id === player.id
                       ))
+                      const singlesAccess = nationalSinglesAccess(detail.fixture, match, player?.id, detail.lineups_revealed)
                       const route = detail.fixture.engine_competition_id
                         ? match.discipline === 'doubles'
                           ? `/game/tournaments/${detail.fixture.engine_competition_id}/doubles`
@@ -1100,13 +1106,15 @@ export default function NationalTeamCompetition() {
                           </div>
                           {match.winner_association_id && <b>{t('nationalTeamPage.competition.completed')}</b>}
                           {detail.lineups_revealed && nationalDoublesOverview(detail.fixture, match) && <button type="button" className="tlg-detail-secondary-button" onClick={() => setSelectedDoublesSlot(match.slot_id)}>{t('tournamentDoublesPage.matchDetails.title', { defaultValue: 'Match overview' })}</button>}
-                          {isMine && route && match.status === 'scheduled' && (
+                          {singlesAccess && <button type="button" className="tlg-detail-secondary-button" onClick={() => setSelectedSinglesSlot(match.slot_id)}>{t('nationalTeamPage.competition.openSinglesMatch', { defaultValue: 'Open singles match' })}</button>}
+                          {isMine && route && match.status === 'scheduled' && (match.discipline === 'doubles' || singlesAccess?.preMatch) && (
                             <Link to={route}>{t('nationalTeamPage.competition.openControls')}</Link>
                           )}
                         </article>
                       )
                     })}
                   </div>
+                  {selectedSingles && <TournamentMatchReplayModal key={selectedSingles.matchId} matchId={selectedSingles.matchId} onClose={() => setSelectedSinglesSlot(null)} />}
                   <DoublesMatchDetails match={selectedDoublesMatch} onClose={() => setSelectedDoublesSlot(null)} contextLabel={t('nationalTeamPage.competition.doubles')} />
                   <p className="nt-rule-note">
                     {t('nationalTeamPage.competition.matchOrderNote')}
