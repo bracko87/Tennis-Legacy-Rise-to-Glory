@@ -672,10 +672,11 @@ export default function TournamentDoublesPage() {
   const load = useCallback(async () => {
     if (!competitionId) return
 
-    const [hubResponse, drawResponse, detailResponse] = await Promise.all([
+    const [hubResponse, drawResponse, detailResponse, scoresResponse] = await Promise.all([
       supabase.rpc('get_tournament_doubles_hub_v1', { p_competition_id: competitionId }),
       supabase.rpc('get_tournament_doubles_draw_v1', { p_competition_id: competitionId }),
       supabase.rpc('get_tournament_detail_v1', { p_competition_id: competitionId }),
+      supabase.rpc('get_completed_doubles_scores_v1', { p_competition_id: competitionId }),
     ])
 
     if (hubResponse.error) {
@@ -686,7 +687,8 @@ export default function TournamentDoublesPage() {
     } else {
       setError(null)
       setHub(hubResponse.data as DoublesHub)
-      setDraw(drawResponse.error ? [] : ((drawResponse.data ?? []) as DoublesDrawMatch[]))
+      const scoreMap = !scoresResponse.error && scoresResponse.data && typeof scoresResponse.data === 'object' && !Array.isArray(scoresResponse.data) ? scoresResponse.data as Record<string, unknown> : {}
+      setDraw(drawResponse.error ? [] : ((drawResponse.data ?? []) as DoublesDrawMatch[]).map(match => ({ ...match, set_scores: match.match_status === 'completed' ? (Object.prototype.hasOwnProperty.call(scoreMap, match.match_id) ? scoreMap[match.match_id] : match.set_scores) : undefined })))
       const detailRow = Array.isArray(detailResponse.data) ? detailResponse.data[0] : detailResponse.data
       setDetail(detailResponse.error || !detailRow ? null : (detailRow as TournamentDetailRow))
     }
