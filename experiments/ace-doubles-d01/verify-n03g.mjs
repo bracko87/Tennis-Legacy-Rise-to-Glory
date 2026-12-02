@@ -1,0 +1,45 @@
+import {spawn,spawnSync} from 'node:child_process';
+import assert from 'node:assert/strict';
+import {tickDoubles} from './doubles-worker.mjs';
+const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
+const quote=v=>"'"+String(v).replaceAll("'","''")+"'";
+const args=['-X','-qAt','-v','ON_ERROR_STOP=1'];
+function sql(s,role='postgres',bad=null){const p=spawnSync('psql',args,{input:'SET ROLE '+role+';\n'+s,encoding:'utf8',maxBuffer:20*1024*1024});if(bad){assert.notEqual(p.status,0);assert.match(p.stderr,bad);return;}assert.equal(p.status,0,p.stderr);return p.stdout.trim();}
+function parallel(s,role='postgres'){return new Promise((resolve,reject)=>{const p=spawn('psql',args);let out='',err='';p.stdout.on('data',d=>out+=d);p.stderr.on('data',d=>err+=d);p.on('error',reject);p.on('close',code=>code===0?resolve(out.trim()):reject(Error(err)));p.stdin.end('SET ROLE '+role+'; SET statement_timeout=15000;\n'+s);});}
+const call=(name,a=[],role='service_role',bad=null)=>{const r=sql('SELECT '+name+'('+a.join(',')+');',role,bad);return r?JSON.parse(r):null};
+const route=m=>call('ace_doubles_review_private.route_due_v1',[quote(id(m))],'postgres');
+const claim=()=>call('public.ace_doubles_claim_candidate_v1');
+const rpc=async(name,a)=>name==='ace_doubles_claim_candidate_v1'?claim():call('public.'+name,[quote(a.p_match_id),quote(a.p_token),quote(JSON.stringify(a.p_archive))+'::jsonb']);
+sql("INSERT INTO ace_doubles_review_private.scoring_formats VALUES(n03_id(41),1,true,'matchTiebreak'),(n03_id(42),1,false,'fullSet'); INSERT INTO ace_doubles_review_private.selection VALUES(n03_id(21)),(n03_id(22)); UPDATE ace_doubles_review_private.control SET enabled=true;");
+const starts=await Promise.all([21,22].map(m=>parallel('SELECT ace_doubles_review_private.route_due_v1('+quote(id(m))+');')));
+assert.deepEqual(starts.map(x=>JSON.parse(x).status).sort(),['held_active_doubles','reserved']);
+const chosen=JSON.parse(starts[0]).status==='reserved'?21:22,other=chosen===21?22:21;
+const claims=await Promise.all(Array.from({length:8},()=>parallel('SELECT public.ace_doubles_claim_candidate_v1();','service_role')));
+assert.equal(claims.filter(Boolean).length,1);
+const old=JSON.parse(claims.find(Boolean));
+sql("UPDATE ace_doubles_review_private.jobs SET lease_until=now()-interval '1 second';");
+assert.equal((await tickDoubles(rpc)).status,'stored');
+call('public.ace_doubles_commit_candidate_v1',[quote(id(chosen)),quote(old.token),"'{}'::jsonb"],'service_role',/invalid or expired lease/i);
+assert.deepEqual(call('public.ace_doubles_due_settlement_candidate_v1'),[]);
+sql('UPDATE public.n03_clock SET sec=1000000;');
+assert.deepEqual(call('public.ace_doubles_due_settlement_candidate_v1'),[id(chosen)]);
+const finishes=await Promise.all(Array.from({length:5},()=>parallel('SELECT public.ace_doubles_finish_candidate_v1('+quote(id(chosen))+');','service_role')));
+assert.equal(finishes.map(x=>JSON.parse(x).status).filter(x=>x==='completed').length,1);
+assert.equal(finishes.map(x=>JSON.parse(x).status).filter(x=>x==='already_settled').length,4);
+assert.equal(sql('SELECT count(*) FROM public.n03_effect_sink;'),'1');
+assert.equal(sql('SELECT settled_game_second FROM ace_doubles_review_private.archives;'),'1000000');
+assert.equal(route(other).status,'held_recovery');
+assert.equal(sql("SELECT ace_doubles_review_private.singles_conflict_v1(n03_id(101),1000001);"),'t');
+assert.equal(sql("SELECT ace_doubles_review_private.singles_conflict_v1(n03_id(101),1010800);"),'f');
+sql('UPDATE public.n03_clock SET sec=1010800;');
+assert.equal(route(other).status,'reserved');
+for(let i=0;i<3;i++){assert(claim());sql("UPDATE ace_doubles_review_private.jobs SET lease_until=now()-interval '1 second' WHERE status='reserved';");}
+assert.equal(claim(),null);
+assert.deepEqual(call('public.ace_doubles_watchdog_candidate_v1'),{quarantined_now:1,quarantined_total:1});
+assert.deepEqual(call('public.ace_doubles_watchdog_candidate_v1'),{quarantined_now:0,quarantined_total:1});
+assert.equal(route(other).status,'already_owned');
+assert.equal(sql('SELECT status FROM public.tournament_doubles_matches WHERE id='+quote(id(other))+';'),'in_progress');
+assert.equal(sql('SELECT count(*) FROM public.n03_legacy_calls;'),'0');
+assert.equal(sql('SELECT count(*) FROM public.n03_effect_sink;'),'1');
+call('public.ace_doubles_watchdog_candidate_v1',[],'authenticated',/permission denied/i);
+console.log('N03-G concurrent reservations/claims/settlement, real finish recovery, retry quarantine PASS');
