@@ -685,3 +685,13 @@
   font-variant-numeric:tabular-nums;
   white-space:nowrap;
 }
+
+/* Stretch the completed-match link over its blue box; keep the opponent link independent. */
+.tlg-overview-latest-match-box { position:relative; }
+.tlg-overview-latest-match-link { display:block; color:inherit; text-decoration:none; }
+.tlg-overview-latest-match-link::after { content:''; position:absolute; inset:0; border-radius:inherit; cursor:pointer; z-index:1; }
+.tlg-overview-latest-match-box:hover { border-color:#a9cce6; }
+.tlg-overview-latest-match-link:focus-visible { outline:none; }
+.tlg-overview-latest-match-link:focus-visible::after { outline:2px solid #0871c5; outline-offset:2px; }
+.tlg-overview-latest-match-box .opponent a { position:relative; z-index:2; }
+.tlg-overview-latest-match-box .opponent a:hover { text-decoration:underline; }
