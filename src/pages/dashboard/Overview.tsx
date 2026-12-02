@@ -560,7 +560,8 @@ function NextMatchCountdown({ match }: { match: NonNullable<NextMatch> }) {
   const current = schedule?.matchId === match.match_id ? schedule : null
   let headline = t('overviewPage.matchTimePending', { defaultValue: 'Start time pending' })
   let realTime = ''
-  if (current?.status === 'in_progress') {
+  const status = current?.status ?? match.status
+  if (status === 'in_progress') {
     headline = t('overviewPage.matchLiveNow', { defaultValue: 'LIVE NOW' })
   } else if (current && !['scheduled', 'in_progress'].includes(current.status)) {
     headline = t('overviewPage.matchStatusChanged', { defaultValue: 'Match status updated' })
@@ -582,8 +583,8 @@ function NextMatchCountdown({ match }: { match: NonNullable<NextMatch> }) {
   } else if (current && !clock.loading && !clock.error && clock.speedMultiplier <= 0) {
     headline = t('overviewPage.matchClockPaused', { defaultValue: 'Game clock paused' })
   }
-  return <div className="tlg-overview-live-countdown">
-    <span className="tlg-overview-live-countdown-label">{t('overviewPage.nextLiveMatch')}</span>
+  return <div className={`tlg-overview-live-countdown${status === 'in_progress' ? ' is-live' : ''}`}>
+    <span className="tlg-overview-live-countdown-label">{status === 'in_progress' ? t('overviewPage.liveMatch', { defaultValue: 'Live match' }) : t('overviewPage.nextLiveMatch')}</span>
     <strong className="tlg-overview-live-countdown-value">{headline}</strong>
     {realTime && <small>{realTime}</small>}
   </div>
@@ -592,6 +593,7 @@ function NextMatchCountdown({ match }: { match: NonNullable<NextMatch> }) {
 function NextTournamentCard({ tournament, match }: { tournament: NextTournament; match: NextMatch }) {
   const { t } = useTranslation()
   const hasNextMatch = Boolean(match?.opponent_id && (match.opponent_first_name?.trim() || match.opponent_last_name?.trim()))
+  const matchLabel = match?.status === 'in_progress' ? t('overviewPage.liveMatch', { defaultValue: 'Live match' }) : t('overviewPage.nextMatch')
   const surface = tournament?.surface?.toLowerCase()
   const surfaceLabel = surface === 'hard'
     ? t('overviewPage.surface.hard')
@@ -601,8 +603,8 @@ function NextTournamentCard({ tournament, match }: { tournament: NextTournament;
         ? t('overviewPage.surface.grass')
         : titleCase(tournament?.surface)
   const upcomingLabel = tournament && hasNextMatch
-    ? `${t('overviewPage.nextTournament')} · ${t('overviewPage.nextMatch')}`
-    : t(tournament ? 'overviewPage.nextTournament' : 'overviewPage.nextMatch')
+    ? `${t('overviewPage.nextTournament')} · ${matchLabel}`
+    : tournament ? t('overviewPage.nextTournament') : matchLabel
 
   return (
     <article className="tlg-overview-panel tlg-overview-next-card tlg-overview-next-card-refined">
@@ -631,15 +633,15 @@ function NextTournamentCard({ tournament, match }: { tournament: NextTournament;
               </section>
             )}
             {hasNextMatch && match && (
-              <section className="tlg-overview-next-opponent-card" aria-label={t('overviewPage.nextMatch')}>
+              <section className="tlg-overview-next-opponent-card" aria-label={matchLabel}>
                 <div className="tlg-overview-match-section-heading">
-                  <strong className="tlg-overview-upcoming-section-label">{t('overviewPage.nextMatch')}</strong>
+                  <strong className="tlg-overview-upcoming-section-label">{matchLabel}</strong>
                   <CountryFlag countryCode={match.country_code} width={24} height={16} />
                   <strong className="tlg-overview-match-tournament-name">{match.tournament_name}</strong>
                 </div>
                 <div className="tlg-overview-upcoming-match-main">
                   <Link className="tlg-overview-match-box tlg-overview-upcoming-match-box" to={`/game/tournaments/${match.competition_id}?match=${encodeURIComponent(match.match_id)}`} aria-label={t('overviewPage.openNextMatch', { defaultValue: 'Open next match' })}>
-                    <div className="tlg-overview-next-opponent-label">{t('overviewPage.nextMatch')} · {match.round_label}</div>
+                    <div className="tlg-overview-next-opponent-label">{matchLabel} · {match.round_label}</div>
                     <div className="tlg-overview-upcoming-match-content">
                       <div className="tlg-overview-upcoming-match-opponent">
                         <div className="opponent"><span>{t('overviewPage.versus')}</span><CountryFlag countryCode={match.opponent_country_code} width={22} height={15} /><strong>{match.opponent_first_name} {match.opponent_last_name}</strong></div>

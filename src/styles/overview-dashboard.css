@@ -648,3 +648,9 @@
 .tlg-overview-upcoming-match-box .tlg-overview-live-countdown small {
   margin:0;
 }
+
+/* The same clickable card remains present once the next singles match starts. */
+.tlg-overview-live-countdown.is-live .tlg-overview-live-countdown-value {
+  color: #b83e35;
+  font-weight: 800;
+}
