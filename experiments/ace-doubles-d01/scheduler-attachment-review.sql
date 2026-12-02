@@ -18,6 +18,8 @@ DECLARE
  v_conflict boolean;
  v_result jsonb;
  v_recovery integer;
+ v_main_first_week integer;
+ v_main_last_week integer;
 BEGIN
  -- Serialize singles and doubles starts in the same database transaction.
  PERFORM pg_advisory_xact_lock(171106,20261117);
@@ -50,6 +52,18 @@ BEGIN
    ORDER BY public.doubles_match_game_second_v1(dm.id),dm.id LIMIT 25
  LOOP
    v_players:=array[m.p1,m.p2,m.p3,m.p4];
+   -- Preserve the deployed main-draw week correction before the routing decision.
+   SELECT min(sl.season_week),max(sl.season_week) INTO v_main_first_week,v_main_last_week
+   FROM public.tournament_world_competitions wc
+   JOIN public.tournament_editions ed ON ed.id=wc.tournament_edition_id
+   JOIN public.tournament_schedule_slots sl ON sl.tournament_edition_id=ed.id
+   WHERE wc.id=m.competition_id AND sl.phase='main_draw';
+   IF v_main_first_week IS NOT NULL AND m.scheduled_season_week NOT BETWEEN v_main_first_week AND v_main_last_week THEN
+     UPDATE public.tournament_doubles_matches SET scheduled_start_minute=NULL,court_number=NULL,schedule_reason='conflict_pending',updated_at=now() WHERE id=m.id AND status='scheduled';
+     v_result:=public.schedule_doubles_match_v1(m.id);
+     IF v_result->>'status'='scheduled' THEN v_rebooked:=v_rebooked+1; ELSE v_failed:=v_failed+1; END IF;
+     CONTINUE;
+   END IF;
    -- A live singles replay is still a real occupied match, regardless of
    -- how far the game clock advanced while the replay was playing.
    IF EXISTS (
