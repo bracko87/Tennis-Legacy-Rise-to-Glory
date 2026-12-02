@@ -1,0 +1,61 @@
+name: Ace doubles and national isolated QA
+on:
+  pull_request:
+    paths:
+      - 'experiments/ace-doubles-d01/**'
+      - 'src/lib/doubles*.mjs'
+      - 'src/lib/national*Access.mjs'
+      - 'src/lib/nationalDoublesOverview.mjs'
+      - 'src/pages/dashboard/TournamentDoubles.tsx'
+      - 'src/components/national-team/NationalTeamCompetition.tsx'
+      - '.github/workflows/ace-doubles-national-qa.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run all candidate tests
+        run: |
+          cd experiments/ace-doubles-d01
+          node verify.cjs
+          node verify-d02.cjs
+          node verify-d03.cjs
+          node verify-d04.mjs
+          node verify-d05.mjs
+          node verify-d06.mjs
+          node verify-n01.mjs
+  permission-sql:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: isolated_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Execute isolated permission harness
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: isolated_test_only
+        run: |
+          cd experiments/ace-doubles-d01
+          psql -X -v ON_ERROR_STOP=1 -f n02-fixture.sql -f national-coaching-review.sql -f n02-permissions.test.sql
