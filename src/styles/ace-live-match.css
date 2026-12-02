@@ -186,3 +186,24 @@
   .tlg-ace-live-modal .tlg-replay-head { padding: 18px 58px 18px 16px; }
   .tlg-ace-live-modal .tlg-replay-close { width: 34px; height: 34px; top: 14px; right: 14px; }
 }
+
+.tlg-ace-insights { margin:18px 22px 0; border:1px solid #dce7ee; border-radius:14px; overflow:hidden; background:#fff; }
+.tlg-ace-insights-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 18px; background:#f8fbfe; border-bottom:1px solid #e4edf3; }
+.tlg-ace-insights-head span { color:#0b6fc8; font-size:.62rem; font-weight:850; letter-spacing:.08em; }
+.tlg-ace-insights-head h3 { margin:4px 0 0; color:#173149; font-size:1rem; }
+.tlg-ace-insights-head small,.tlg-ace-insights-empty { color:#657f91; font-size:.74rem; }
+.tlg-ace-insights-empty { padding:14px 18px; }
+.tlg-ace-analysis-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr)); gap:18px; padding:16px 18px; align-items:start; }
+.tlg-ace-analysis-panel { min-width:0; }
+.tlg-ace-analysis-panel h4 { font-size:.86rem; color:#173149; margin:0 0 9px; }
+.tlg-ace-analysis-panel table { width:100%; table-layout:fixed; border-collapse:collapse; font-size:.73rem; font-variant-numeric:tabular-nums; color:#173149; }
+.tlg-ace-analysis-panel th,.tlg-ace-analysis-panel td { padding:8px 5px; border-bottom:1px solid #e4edf3; text-align:center; overflow-wrap:anywhere; }
+.tlg-ace-analysis-panel thead th { background:#f4f8fc; font-weight:750; }
+.tlg-ace-analysis-panel tbody th { color:#657f91; font-weight:500; }
+.tlg-ace-analysis-panel p { color:#657f91; font-size:.71rem; line-height:1.5; margin:10px 0; }
+.tlg-ace-insights-toggle { padding:7px 11px; border:1px solid #d2e0e9; border-radius:8px; background:#f8fbfe; color:#0b6fc8; font-size:.73rem; font-weight:700; cursor:pointer; margin:4px 0 10px; }
+@media(min-width:1200px) {
+ .tlg-ace-live-modal .tlg-ace-insights { grid-column:1/-1; grid-row:5; margin:0 30px 24px; }
+ .tlg-ace-live-modal .tlg-ace-coaching,.tlg-ace-live-modal .tlg-replay-lock-note,.tlg-ace-live-modal .tlg-replay-feed { grid-row:4; }
+}
+@media(max-width:760px) { .tlg-ace-insights { margin-left:12px; margin-right:12px; } .tlg-ace-analysis-grid { padding:12px; } }

@@ -27,5 +27,6 @@ trap cleanup EXIT
 echo 'PASS: inert staging and separate disabled routing attachment accepted.'
 "$ACE_LOCAL_PSQL" -X -v ON_ERROR_STOP=1 -f tests/hosted-net-fixture.sql -f sql/hosted-ticket-review.sql >> "$ROOT/setup.log"
 node tests/hosted-ticket.test.cjs
+"$ACE_LOCAL_PSQL" -X -v ON_ERROR_STOP=1 -f tests/insights-fixture.sql -f sql/live-insights-review.sql >> "$ROOT/setup.log"
 node tests/live-sql.test.cjs | tee "$ROOT/results.json"
 echo 'PASS: isolated live canary routing and finalization review; no production action.'
