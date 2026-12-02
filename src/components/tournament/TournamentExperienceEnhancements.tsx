@@ -306,7 +306,7 @@ export default function TournamentExperienceEnhancements() {
     const [lifecycleResponse, fieldResponse, drawResponse] = await Promise.all([
       supabase.rpc('get_tournament_entry_lifecycle_v2', { p_competition_id: competitionId }),
       supabase.rpc('get_tournament_application_field_v1', { p_competition_id: competitionId }),
-      supabase.rpc('get_tournament_draw_v1', { p_competition_id: competitionId }),
+      supabase.rpc('get_tournament_draw_display_v1', { p_competition_id: competitionId }).then(response => response.error ? supabase.rpc('get_tournament_draw_v1', { p_competition_id: competitionId }) : response),
     ])
     if (!lifecycleResponse.error && lifecycleResponse.data) setLifecycle(lifecycleResponse.data as LifecycleData)
     if (!fieldResponse.error && fieldResponse.data) setField(fieldResponse.data as ApplicationFieldData)
