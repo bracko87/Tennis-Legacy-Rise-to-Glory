@@ -696,23 +696,26 @@
 .tlg-overview-latest-match-box .opponent a { position:relative; z-index:2; }
 .tlg-overview-latest-match-box .opponent a:hover { text-decoration:underline; }
 
-/* Tour news: one accessible match link, winner-first recorded scores. */
+/* Compact tour news: all five fields stay on one line when the card is wide enough. */
+.tlg-overview-news-list { container-type: inline-size; min-width: 0; }
 .tlg-overview-news-row.tlg-tour-result-link {
-  grid-template-columns: minmax(0,1fr) auto minmax(0,1fr) minmax(100px,auto) minmax(0,1.05fr);
-  gap: 8px; padding: 11px 6px; color: #294a60; text-decoration: none; border-radius: 4px;
+  grid-template-columns: minmax(0,1fr) auto minmax(0,1fr) max-content minmax(0,1.3fr);
+  gap: 7px; padding: 8px 3px; color: #294a60; text-decoration: none; border-radius: 4px;
+  min-width: 0;
 }
 a.tlg-tour-result-link:hover, a.tlg-tour-result-link:focus-visible { background: #edf5fb; }
 a.tlg-tour-result-link:focus-visible { outline: 2px solid #1979b4; outline-offset: -2px; }
-.tlg-tour-result-link .tlg-tour-player { min-width: 0; gap: 6px; }
-.tlg-tour-player strong { font-size: .68rem; font-weight: 720; overflow-wrap: anywhere; min-width: 0; }
+.tlg-tour-result-link .tlg-tour-player { min-width: 0; gap: 5px; }
+.tlg-tour-player strong { font-size: .68rem; font-weight: 720; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tlg-tour-player.winner strong { color: #177c55; }
 .tlg-tour-result-link .tlg-tour-divider { padding: 0; text-align: center; }
-.tlg-tour-result-link .tlg-tour-score { display: flex; flex-wrap: wrap; gap: 3px 6px; justify-content: center; text-align: center; }
-.tlg-tour-score strong { font-size: .78rem; color: #174967; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.tlg-tour-score span { font-size: .64rem; color: #526e82; font-variant-numeric: tabular-nums; }
-.tlg-tour-result-link small { grid-column: auto; padding: 0; text-align: right; overflow-wrap: anywhere; }
-@media (max-width: 760px) {
-  .tlg-overview-news-row.tlg-tour-result-link { grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); gap: 6px; }
-  .tlg-tour-result-link .tlg-tour-score { grid-column: 1 / -1; justify-content: flex-start; }
-  .tlg-tour-result-link small { grid-column: 1 / -1; text-align: left; }
+.tlg-tour-result-link .tlg-tour-score { display: flex; flex-wrap: nowrap; gap: 4px; justify-content: flex-start; align-items: baseline; text-align: left; white-space: nowrap; }
+.tlg-tour-score strong { font-size: .76rem; color: #174967; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tlg-tour-score span { font-size: .64rem; color: #526e82; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tlg-tour-result-link small { grid-column: auto; padding: 0; text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container (max-width: 580px) {
+  .tlg-overview-news-row.tlg-tour-result-link { grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); gap: 4px 6px; }
+  .tlg-tour-result-link .tlg-tour-score { grid-column: 1 / 3; flex-wrap: wrap; white-space: normal; }
+  .tlg-tour-score span { white-space: normal; }
+  .tlg-tour-result-link small { grid-column: 3; text-align: right; white-space: normal; overflow-wrap: anywhere; }
 }

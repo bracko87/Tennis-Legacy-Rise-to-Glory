@@ -857,13 +857,13 @@ function GameNewsCard({ items }: { items: GameNewsItem[] }) {
           const loserSets = sets.filter(set => set.loser_games > set.winner_games).length
           const content = (
             <>
-              <div className="winner tlg-tour-player"><CountryFlag countryCode={item.winner_country_code} width={22} height={15} /><strong>{item.winner_first_name} {item.winner_last_name}</strong></div>
+              <div className="winner tlg-tour-player"><CountryFlag countryCode={item.winner_country_code} width={18} height={12} /><strong title={`${item.winner_first_name} ${item.winner_last_name}`}>{item.winner_first_name} {item.winner_last_name}</strong></div>
               <span className="tlg-tour-divider" aria-hidden="true">–</span>
-              <div className="tlg-tour-player"><CountryFlag countryCode={item.loser_country_code} width={22} height={15} /><strong>{item.loser_first_name} {item.loser_last_name}</strong></div>
+              <div className="tlg-tour-player"><CountryFlag countryCode={item.loser_country_code} width={18} height={12} /><strong title={`${item.loser_first_name} ${item.loser_last_name}`}>{item.loser_first_name} {item.loser_last_name}</strong></div>
               <div className="tlg-tour-score">
                 {sets.length ? <><strong>{winnerSets}-{loserSets}</strong><span>({sets.map(set => `${set.winner_games}-${set.loser_games}`).join(', ')})</span></> : <span>{t('overviewPage.resultRecorded')}</span>}
               </div>
-              <small>{item.tournament_name} · {item.round_label}</small>
+              <small title={`${item.tournament_name} · ${item.round_label}`}>{item.tournament_name} · {item.round_label}</small>
             </>
           )
           return item.competition_id ? (
