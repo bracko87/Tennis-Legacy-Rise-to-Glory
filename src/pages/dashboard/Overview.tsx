@@ -149,6 +149,8 @@ type TodayTournament = {
 
 type GameNewsItem = {
   match_id: string
+  competition_id?: string | null
+  sets?: { set_number: number; winner_games: number; loser_games: number }[]
   tournament_name: string
   round_label: string
   winner_id: string
@@ -849,14 +851,27 @@ function GameNewsCard({ items }: { items: GameNewsItem[] }) {
     <article className="tlg-overview-panel tlg-overview-game-news-card">
       <div className="tlg-overview-panel-head"><div><span>{t('overviewPage.gameNews')}</span><h3>{t('overviewPage.latestTourResults')}</h3><p>{t('overviewPage.gameNewsIntro')}</p></div></div>
       <div className="tlg-overview-news-list">
-        {items.length ? items.slice(0, 5).map((item) => (
-          <div key={item.match_id} className="tlg-overview-news-row">
-            <div className="winner"><CountryFlag countryCode={item.winner_country_code} width={22} height={15} /><Link to={`/game/players/${item.winner_id}`}>{item.winner_first_name} {item.winner_last_name}</Link></div>
-            <span>{t('overviewPage.defeated')}</span>
-            <div><CountryFlag countryCode={item.loser_country_code} width={22} height={15} /><Link to={`/game/players/${item.loser_id}`}>{item.loser_first_name} {item.loser_last_name}</Link></div>
-            <small>{item.tournament_name} · {item.round_label}</small>
-          </div>
-        )) : <EmptyCard text={t('overviewPage.noTourMatches')} />}
+        {items.length ? items.slice(0, 5).map((item) => {
+          const sets = [...(item.sets ?? [])].sort((a, b) => a.set_number - b.set_number)
+          const winnerSets = sets.filter(set => set.winner_games > set.loser_games).length
+          const loserSets = sets.filter(set => set.loser_games > set.winner_games).length
+          const content = (
+            <>
+              <div className="winner tlg-tour-player"><CountryFlag countryCode={item.winner_country_code} width={22} height={15} /><strong>{item.winner_first_name} {item.winner_last_name}</strong></div>
+              <span className="tlg-tour-divider" aria-hidden="true">–</span>
+              <div className="tlg-tour-player"><CountryFlag countryCode={item.loser_country_code} width={22} height={15} /><strong>{item.loser_first_name} {item.loser_last_name}</strong></div>
+              <div className="tlg-tour-score">
+                {sets.length ? <><strong>{winnerSets}-{loserSets}</strong><span>({sets.map(set => `${set.winner_games}-${set.loser_games}`).join(', ')})</span></> : <span>{t('overviewPage.resultRecorded')}</span>}
+              </div>
+              <small>{item.tournament_name} · {item.round_label}</small>
+            </>
+          )
+          return item.competition_id ? (
+            <Link key={item.match_id} className="tlg-overview-news-row tlg-tour-result-link" to={`/game/tournaments/${item.competition_id}?match=${encodeURIComponent(item.match_id)}`}>
+              {content}
+            </Link>
+          ) : <div key={item.match_id} className="tlg-overview-news-row tlg-tour-result-link">{content}</div>
+        }) : <EmptyCard text={t('overviewPage.noTourMatches')} />}
       </div>
       <RealWorldTennisNews />
     </article>
