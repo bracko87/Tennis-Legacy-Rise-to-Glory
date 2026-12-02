@@ -1,13 +1,25 @@
 'use strict';
-const assert=require('node:assert/strict'),{spawnSync,execFile}=require('node:child_process'),{promisify}=require('node:util'),{tick}=require('../worker/live-worker.cjs'),core=require('../worker/worker-core.cjs');
-const run=promisify(execFile), id=n=>'10000000-0000-4000-8000-'+String(n).padStart(12,'0');
+const assert=require('node:assert/strict'),{spawnSync,spawn}=require('node:child_process'),{tick}=require('../worker/live-worker.cjs'),core=require('../worker/worker-core.cjs');
+const id=n=>'10000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const lit=x=>x==null?'NULL':"'"+String(x).replaceAll("'","''")+"'";
 const json=x=>x==null?'NULL':lit(JSON.stringify(x))+'::jsonb';
+const psqlArgs=['-X','-qAt','-v','ON_ERROR_STOP=1'];
 function sql(s,role='postgres',bad=false){
- const r=spawnSync(process.env.ACE_LOCAL_PSQL,['-X','-qAt','-v','ON_ERROR_STOP=1','-c','SET ROLE '+role+'; '+s],{encoding:'utf8',env:process.env,maxBuffer:16*1024*1024});
- if(bad){assert.notEqual(r.status,0);return r.stderr}if(r.status!==0)throw Error(r.stderr);return r.stdout.trim()
+ const r=spawnSync(process.env.ACE_LOCAL_PSQL,psqlArgs,{input:'SET ROLE '+role+';\n'+s+'\n',encoding:'utf8',env:process.env,maxBuffer:16*1024*1024});
+ if(bad){assert.notEqual(r.status,0);return r.stderr}if(r.status!==0)throw Error(r.stderr||String(r.error));return r.stdout.trim()
 }
-async function asyncSql(s,role='service_role'){return (await run(process.env.ACE_LOCAL_PSQL,['-X','-qAt','-v','ON_ERROR_STOP=1','-c','SET ROLE '+role+'; '+s],{env:process.env,maxBuffer:16*1024*1024})).stdout.trim()}
+function asyncSql(s,role='service_role'){
+ return new Promise((resolve,reject)=>{
+  const child=spawn(process.env.ACE_LOCAL_PSQL,psqlArgs,{env:process.env,stdio:['pipe','pipe','pipe']});
+  let stdout='',stderr='';
+  child.stdout.setEncoding('utf8');child.stderr.setEncoding('utf8');
+  child.stdout.on('data',chunk=>{stdout+=chunk;if(stdout.length>16*1024*1024){child.kill();reject(Error('SQL response exceeds test limit'))}});
+  child.stderr.on('data',chunk=>{stderr+=chunk});
+  child.on('error',reject);child.stdin.on('error',reject);
+  child.on('close',code=>code===0?resolve(stdout.trim()):reject(Error(stderr||'psql exited '+code)));
+  child.stdin.end('SET ROLE '+role+';\n'+s+'\n');
+ })
+}
 const parse=s=>s?JSON.parse(s):null;
 const rpc=async(name,a)=>{const head=[lit(a.p_match_id),lit(a.p_token),a.p_expected_revision,lit(a.p_expected_digest)];let args=name==='ace_live_claim_v1'?'':name==='ace_live_commit_v1'?[...head,json(a.p_checkpoint),json(a.p_projection)].join(','):head.join(',');return parse(await asyncSql('SELECT public.'+name+'('+args+');'));};
 const ids=Array.from({length:6},(_,i)=>id(100+i));
@@ -24,7 +36,14 @@ async function main(){
  sql("UPDATE ace_runtime_private.live_control SET admission_enabled=true,worker_seen_at=clock_timestamp()");
  assert.equal(admit(ids[0]).status,'ace_admitted');assert.equal(admit(ids[1]).status,'ace_capacity_wait');assert.equal(count(),1);
  sql("UPDATE ace_runtime_private.live_control SET max_active_matches=5");
- for(const m of ids.slice(1,5))assert.equal(admit(m).status,'ace_admitted');
+ // Race independent admission transactions against the shared scheduler lock.
+ let remaining=ids.slice(1,5);
+ for(let attempt=0;remaining.length&&attempt<10;attempt++){
+  const result=await Promise.all(remaining.map(m=>asyncSql('SELECT ace_runtime_private.admit('+lit(m)+');','postgres').then(parse)));
+  assert(result.every(x=>['ace_admitted','ace_waiting_scheduler'].includes(x.status)),JSON.stringify(result));
+  remaining=remaining.filter((_,i)=>result[i].status==='ace_waiting_scheduler');
+ }
+ assert.equal(remaining.length,0);
  assert.equal(count(),5);assert.equal(admit(ids[5]).status,'ace_capacity_wait');
  assert.equal(sql("SELECT count(DISTINCT capacity_slot) FROM ace_runtime_private.live_jobs WHERE status='active'"),'5');
  assert.match(sql("UPDATE ace_runtime_private.live_jobs SET capacity_slot=1 WHERE match_id="+lit(ids[1]),'postgres',true),/duplicate key/i);
@@ -51,6 +70,6 @@ async function main(){
  assert.equal(sql("SELECT count(*) FROM public.tournament_match_player_stats WHERE match_id IN ("+ids.slice(0,5).map(lit).join(',')+")"),'10');
  assert.equal(sql("SELECT count(*) FROM ace_runtime_private.live_jobs WHERE match_id IN ("+ids.slice(0,5).map(lit).join(',')+") AND status='complete' AND checkpoint IS NULL AND receipt IS NOT NULL"),'5');
  assert.equal(admit(ids[5]).status,'ace_admitted');assert.equal(count(),1);
- console.log(JSON.stringify({status:'PASS',default_capacity:1,peak_active:5,sixth_blocked:true,unique_slots:true,five_single_use_claims:true,concurrent_settlements:5,official_stats:10,capacity_reused:true,rounds,scope:'disposable PostgreSQL, actual engine, simulated HTTP transport and accelerated reveal'}));
+ console.log(JSON.stringify({status:'PASS',default_capacity:1,peak_active:5,sixth_blocked:true,unique_slots:true,parallel_admission:true,five_single_use_claims:true,concurrent_settlements:5,official_stats:10,capacity_reused:true,rounds,scope:'disposable PostgreSQL, actual engine, simulated HTTP transport and accelerated reveal'}));
 }
 main().catch(e=>{console.error(e.stack);process.exitCode=1});
