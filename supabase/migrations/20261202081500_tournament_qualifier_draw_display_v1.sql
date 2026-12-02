@@ -42,9 +42,11 @@ BEGIN
           'player1_qualifier', d.draw_type = 'main_draw' AND EXISTS (SELECT 1 FROM slots s WHERE s.resolved AND s.filled_player_id = d.player1_id),
           'player2_qualifier', d.draw_type = 'main_draw' AND EXISTS (SELECT 1 FROM slots s WHERE s.resolved AND s.filled_player_id = d.player2_id),
           'player1_seed', CASE WHEN d.draw_type = 'qualification' AND d.player1_seed IS NULL
+            AND EXISTS (SELECT 1 FROM slots s WHERE s.resolved AND s.filled_player_id = d.player1_id)
             THEN (SELECT h.seed FROM historical_seeds h CROSS JOIN publication p WHERE h.player_id = d.player1_id AND h.seed <= p.qualifying_seed_count)
             ELSE d.player1_seed END,
           'player2_seed', CASE WHEN d.draw_type = 'qualification' AND d.player2_seed IS NULL
+            AND EXISTS (SELECT 1 FROM slots s WHERE s.resolved AND s.filled_player_id = d.player2_id)
             THEN (SELECT h.seed FROM historical_seeds h CROSS JOIN publication p WHERE h.player_id = d.player2_id AND h.seed <= p.qualifying_seed_count)
             ELSE d.player2_seed END
         ) AS row_data
