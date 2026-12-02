@@ -11,6 +11,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { readCompletedDoublesScore } from '../../lib/doublesCompletedScore.mjs'
+import { readDoublesReplay } from '../../lib/doublesReplay.mjs'
 import { useTranslation, type TFunction } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 
@@ -551,9 +552,85 @@ function DoublesBracketTeam({ label, team, status, winner, scores }: { label: st
   )
 }
 
+function DoublesHistoricalReplay({ match, replay }: { match: DoublesDrawMatch; replay: NonNullable<ReturnType<typeof readDoublesReplay>> }) {
+  const { t } = useTranslation()
+  const [position, setPosition] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const [speed, setSpeed] = useState(1)
+  const length = replay.frames.length
+  useEffect(() => {
+    if (!playing || position >= length) return
+    const timer = window.setTimeout(() => setPosition(p => Math.min(p + 1, length)), 1000 / speed)
+    return () => window.clearTimeout(timer)
+  }, [playing, position, length, speed])
+  useEffect(() => { if (position >= length) setPlaying(false) }, [position, length])
+  const label = (id: string) => {
+    const pairs = [[match.team1_player1_id, match.team1_player1_first_name, match.team1_player1_last_name], [match.team1_player2_id, match.team1_player2_first_name, match.team1_player2_last_name], [match.team2_player1_id, match.team2_player1_first_name, match.team2_player1_last_name], [match.team2_player2_id, match.team2_player2_first_name, match.team2_player2_last_name]]
+    const p = pairs.find(x => x[0] === id)
+    return p ? [p[1], p[2]].filter(Boolean).join(' ') || '—' : '—'
+  }
+  const frame = replay.frames[position - 1]
+  const point = replay.events[position - 1]
+  const [showReplay, setShowReplay] = useState(false)
+  const fmt = (n: number, d: number) => d ? Math.round(100*n/d) + '%' : '—'
+  const metrics = [
+    ['Aces', 'aces'], ['Double faults', 'doubleFaults'], ['First serve in', 'firstServesIn', 'servicePoints'], ['First serve points won', 'firstServePointsWon', 'firstServesIn'], ['Second serve points won', 'secondServePointsWon', 'secondServePoints'], ['Receiving points won', 'returnPointsWon', 'returnPoints'], ['Winners', 'winners'], ['Forced errors', 'forcedErrors'], ['Unforced errors', 'unforcedErrors'], ['Break points converted', 'breakPointsConverted', 'breakPointsOpportunities'], ['Break points saved', 'breakPointsSaved', 'breakPointsFaced'], ['Net points won', 'netPointsWon', 'netPoints'], ['Service games held', 'serviceGamesHeld', 'serviceGames'],
+  ]
+  const metricValue = (stats: Record<string, number>, key: string, denominator?: string) => denominator ? fmt(stats[key], stats[denominator]) : stats[key]
+  const outcomeLabels: Record<string, string> = { ace: 'Ace', doubleFault: 'Double fault', winner: 'Winner', forcedError: 'Forced error', unforcedError: 'Unforced error' }
+  const pointScore = (side: number) => {
+    if (!frame) return '0'
+    if (frame.phase !== 'game') return frame.points[side]
+    const [a,b] = frame.points
+    if (a >= 3 && b >= 3) return a === b ? '40' : frame.points[side] > frame.points[1-side] ? 'AD' : '40'
+    return ['0','15','30','40'][frame.points[side]] ?? '40'
+  }
+  return <section className="tlg-doubles-replay-section">
+    <h3>{t('tournamentDoublesPage.matchDetails.teamStats', { defaultValue: 'Team statistics' })}</h3>
+    <p>{t('tournamentDoublesPage.matchDetails.totalPoints', { defaultValue: 'Total points won' })}: {replay.teamStats[0].pointsWon} – {replay.teamStats[1].pointsWon}</p>
+    <div className="tlg-doubles-stat-scroll"><table className="tlg-doubles-details-score"><thead><tr><th scope="col">{t('tournamentDoublesPage.matchDetails.statistic', { defaultValue: 'Statistic' })}</th>{([1,2] as const).map(s => <th scope="col" key={s}>{doublesTeamLabel(match,s,t)}</th>)}</tr></thead><tbody>
+      {metrics.map(([name,key,denominator]) => <tr key={key}><th scope="row">{t('tournamentDoublesPage.matchDetails.metric.'+key, { defaultValue: name })}</th>{replay.teamStats.map((stats,i) => <td key={i}>{metricValue(stats,key,denominator)}</td>)}</tr>)}
+    </tbody></table></div>
+    <h3>{t('tournamentDoublesPage.matchDetails.playerStats', { defaultValue: 'Individual player statistics' })}</h3>
+    <div className="tlg-doubles-stat-scroll"><table className="tlg-doubles-details-score"><thead><tr><th scope="col">{t('tournamentDoublesPage.matchDetails.statistic', { defaultValue: 'Statistic' })}</th>{replay.stats.map(stats => <th scope="col" key={stats.playerId}>{label(stats.playerId)}</th>)}</tr></thead><tbody>
+      {metrics.map(([name,key,denominator]) => <tr key={key}><th scope="row">{t('tournamentDoublesPage.matchDetails.metric.'+key, { defaultValue: name })}</th>{replay.stats.map(stats => <td key={stats.playerId}>{metricValue(stats,key,denominator)}</td>)}</tr>)}
+    </tbody></table></div>
+    <button type="button" className="tlg-detail-secondary-button" onClick={() => {setShowReplay(v=>!v);setPlaying(false)}}>{showReplay ? t('tournamentDoublesPage.matchDetails.hideReplay',{defaultValue:'Hide replay'}) : t('tournamentDoublesPage.matchDetails.replay',{defaultValue:'Match replay'})}</button>
+    {showReplay && <div className="tlg-doubles-playback">
+      <p>{t('tournamentDoublesPage.matchDetails.historical',{defaultValue:'Historical replay · pre-calculated match'})}</p>
+      <table className="tlg-doubles-details-score"><thead><tr><th scope="col">{t('tournamentDoublesPage.matchDetails.team',{defaultValue:'Team'})}</th>{replay.scores.slice(0,frame?.completedSets??0).map((s,i)=><th key={i} scope="col">{s.type==='matchTiebreak'?'MTB':i+1}</th>)}<th scope="col">{t('tournamentDoublesPage.matchDetails.games',{defaultValue:'Games'})}</th><th scope="col">{t('tournamentDoublesPage.matchDetails.points',{defaultValue:'Points'})}</th></tr></thead><tbody>{([1,2] as const).map(s=><tr key={s}><th scope="row">{doublesTeamLabel(match,s,t)}</th>{replay.scores.slice(0,frame?.completedSets??0).map((score,i)=><td key={i}>{score.score[s-1]}</td>)}<td>{frame?.games[s-1]??0}</td><td>{pointScore(s-1)}</td></tr>)}</tbody></table>
+      <p aria-live="polite">{point ? label(point.actorId)+' · '+t('tournamentDoublesPage.matchDetails.outcome.'+point.outcome,{defaultValue:outcomeLabels[point.outcome]})+' · '+doublesTeamLabel(match,(point.winnerTeam+1) as 1|2,t) : t('tournamentDoublesPage.matchDetails.ready',{defaultValue:'Ready to play'})}</p>
+      <p>{position} / {length}</p>
+      <input type="range" min={0} max={length} value={position} aria-label={t('tournamentDoublesPage.matchDetails.position',{defaultValue:'Replay position'})} onChange={e=>{setPlaying(false);setPosition(Number(e.target.value))}} />
+      <div className="tlg-doubles-playback-controls">
+        <button type="button" onClick={()=>{setPlaying(false);setPosition(0)}}>{t('tournamentDoublesPage.matchDetails.restart',{defaultValue:'Restart'})}</button>
+        <button type="button" disabled={position>=length&&!playing} onClick={()=>setPlaying(v=>!v)}>{playing?t('tournamentDoublesPage.matchDetails.pause',{defaultValue:'Pause'}):t('tournamentDoublesPage.matchDetails.play',{defaultValue:'Play'})}</button>
+        <button type="button" disabled={position>=length} onClick={()=>{setPlaying(false);setPosition(p=>Math.min(p+1,length))}}>{t('tournamentDoublesPage.matchDetails.nextPoint',{defaultValue:'Next point'})}</button>
+        <select value={speed} aria-label={t('tournamentDoublesPage.matchDetails.speed',{defaultValue:'Playback speed'})} onChange={e=>setSpeed(Number(e.target.value))}>{[.5,1,2,4].map(s=><option key={s} value={s}>{s}×</option>)}</select>
+      </div>
+    </div>}
+  </section>
+}
+
 function DoublesMatchDetails({ match, onClose }: { match: DoublesDrawMatch | undefined; onClose: () => void }) {
   const { t } = useTranslation()
-  const scores = readCompletedDoublesScore(match)
+  const [archive, setArchive] = useState<{id:string;data:unknown} | null>(null)
+  const [pendingId, setPendingId] = useState<string | null>(null)
+  const matchId = match?.match_id
+  const terminal = match?.match_status === 'completed'
+  useEffect(() => {
+    setArchive(null)
+    setPendingId(null)
+    if (!matchId || !terminal) return
+    let cancelled = false
+    setPendingId(matchId)
+    void supabase.rpc('get_completed_doubles_replay_v1', { p_match_id: matchId }).then(({data,error}) => {
+      if (!cancelled) { setArchive({id:matchId,data:error?null:data});setPendingId(null) }
+    }, () => { if (!cancelled) {setArchive({id:matchId,data:null});setPendingId(null)} })
+    return () => { cancelled = true }
+  }, [matchId, terminal])
+  const replay = useMemo(() => archive && archive.id === matchId ? readDoublesReplay(match,archive.data) : null,[archive,match,matchId])
+  const scores = readCompletedDoublesScore(match) ?? replay?.scores
   const title = t('tournamentDoublesPage.matchDetails.title', { defaultValue: 'Match overview' })
   return (
     <Dialog.Root open={Boolean(match)} onOpenChange={open => { if (!open) onClose() }}>
@@ -568,6 +645,7 @@ function DoublesMatchDetails({ match, onClose }: { match: DoublesDrawMatch | und
               <tbody>{([1, 2] as const).map(side => <tr key={side}><th scope="row">{doublesTeamLabel(match, side, t)}</th>{scores?.map((s,i) => <td key={i}>{s.score[side-1]}{s.tiebreak && <sup>{s.tiebreak[side-1]}</sup>}</td>)}<td>{doublesBracketStatus(match, side, t)}</td></tr>)}</tbody>
             </table>
             {!scores && <p>{t('tournamentDoublesPage.matchDetails.noScore', { defaultValue: 'No verified set score is available for this match.' })}</p>}
+            {replay ? <DoublesHistoricalReplay key={match.match_id} match={match} replay={replay} /> : terminal && <p>{pendingId===matchId?t('tournamentDoublesPage.matchDetails.loadingReplay',{defaultValue:'Loading match archive…'}):t('tournamentDoublesPage.matchDetails.noReplay',{defaultValue:'No verified historical replay is available.'})}</p>}
           </>}
           <Dialog.Close asChild><button type="button" className="tlg-detail-secondary-button">{t('tournamentDoublesPage.matchDetails.close', { defaultValue: 'Close' })}</button></Dialog.Close>
         </Dialog.Content>
