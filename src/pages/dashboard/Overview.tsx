@@ -681,7 +681,8 @@ function LatestResultCard({ result }: { result: LatestResult }) {
           <div className="tlg-overview-result-layout tlg-overview-result-layout-text-only">
             <div className="tlg-overview-result-main">
               <div className="tournament tlg-overview-previous-tournament-row"><CountryFlag countryCode={result.country_code} width={24} height={16} /><div><strong>{result.tournament_name}</strong><span>{result.round_label} · {result.city}</span></div><span className={`tlg-overview-result-badge ${result.won ? 'win' : 'loss'}`}>{result.won ? t('overviewPage.win') : t('overviewPage.loss')}</span></div>
-              <div className="tlg-overview-match-box">
+              <div className="tlg-overview-match-box tlg-overview-latest-match-box">
+                <Link className="tlg-overview-latest-match-link" to={`/game/tournaments/${result.competition_id}?match=${encodeURIComponent(result.match_id)}`}>
                 {result.sets.length > 0 ? (
                   <div className="tlg-overview-set-scores">
                     {[...result.sets].sort((a, b) => a.set_number - b.set_number).map(set => (
@@ -692,6 +693,7 @@ function LatestResultCard({ result }: { result: LatestResult }) {
                     ))}
                   </div>
                 ) : <div className="score">{t('overviewPage.resultRecorded')}</div>}
+                </Link>
                 <div className="opponent"><span>{t('overviewPage.versus')}</span><CountryFlag countryCode={result.opponent_country_code} width={22} height={15} /><Link to={`/game/players/${result.opponent_id}`}>{result.opponent_first_name} {result.opponent_last_name}</Link></div>
               </div>
             </div>
