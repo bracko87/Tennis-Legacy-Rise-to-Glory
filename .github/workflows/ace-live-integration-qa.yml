@@ -6,6 +6,7 @@ on:
       - 'experiments/project-ace-live-candidate/**'
       - 'src/components/tournament/AceLivePanel.tsx'
       - 'src/components/tournament/TournamentMatchReplayModal.tsx'
+      - 'src/styles/ace-live-match.css'
       - '.github/workflows/ace-live-integration-qa.yml'
   push:
     branches:
@@ -48,6 +49,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
