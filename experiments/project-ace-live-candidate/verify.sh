@@ -30,3 +30,5 @@ node tests/hosted-ticket.test.cjs
 "$ACE_LOCAL_PSQL" -X -v ON_ERROR_STOP=1 -f tests/insights-fixture.sql -f sql/live-insights-review.sql >> "$ROOT/setup.log"
 node tests/live-sql.test.cjs | tee "$ROOT/results.json"
 echo 'PASS: isolated live canary routing and finalization review; no production action.'
+"$ACE_LOCAL_PSQL" -X -v ON_ERROR_STOP=1 -f sql/phase-a-capacity-review.sql >> "$ROOT/setup.log"
+node tests/phase-a-concurrency.test.cjs | tee "$ROOT/phase-a-results.json"
