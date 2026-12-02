@@ -12,15 +12,13 @@ test('server UTC deadline converts to actual German resume time with explicit ti
   const formatted = formatSeasonResumeTime('2026-11-12T11:22:24.404601+00:00', 'en-GB', 'Europe/Berlin')
   assert.match(formatted, /12 Nov 2026/)
   assert.match(formatted, /12:22/)
-  assert.match(formatted, /Europe\/Berlin/)
-  assert.match(formatted, /CET|GMT\+1/)
+  assert.doesNotMatch(formatted, /Europe\/Berlin|CET|GMT\+1/)
 })
 
 test('uses visitor time zone, not a fixed German clock', () => {
   const formatted = formatSeasonResumeTime('2026-11-12T11:22:24+00:00', 'en-US', 'America/New_York')
   assert.match(formatted, /06:22/)
-  assert.match(formatted, /America\/New_York/)
-  assert.match(formatted, /EST|GMT-5/)
+  assert.doesNotMatch(formatted, /America\/New_York|EST|GMT-5/)
 })
 
 test('never fabricates an unpause date when the server has none', () => {
@@ -33,7 +31,7 @@ test('footer displays plain text only for a server-confirmed clock pause', () =>
   assert.match(footer, /clock\.speedMultiplier === 0/)
   assert.match(footer, /maintenance\?\.game_clock_paused === true/)
   assert.match(footer, /maintenance\?\.preseason_active/)
-  assert.match(footer, /maintenance\.preseason_ends_at/)
+  assert.match(footer, /formatSeasonResumeTime\(maintenance\.preseason_ends_at, localeTag, realTimeZone\)/)
   assert.match(footer, /className="tlg-v4-game-clock-pause"/)
   assert.match(footer, /t\('footer\.clockPausedUntil'/)
   assert.match(footer, /t\('footer\.clockPaused'/)

@@ -13,7 +13,7 @@ import { supabase } from '../../lib/supabase'
 const PROPELOTON_URL = 'https://propelotonmanager.com/?source=tennis_legacy'
 export default function GameFooter() {
   const { t } = useTranslation()
-  const { localeTag, locale, formatNumber } = useLocalization()
+  const { localeTag, locale, formatNumber, realTimeZone } = useLocalization()
   const clock = useGameClock()
   const maintenance = useSeasonMaintenance()
   const commerce = useCommerce()
@@ -22,7 +22,7 @@ export default function GameFooter() {
   const gamePaused = !clock.loading && !clock.error && clock.speedMultiplier === 0
     && maintenance?.game_clock_paused === true
   const resumeDate = gamePaused && maintenance?.preseason_active
-    ? formatSeasonResumeTime(maintenance.preseason_ends_at, localeTag)
+    ? formatSeasonResumeTime(maintenance.preseason_ends_at, localeTag, realTimeZone)
     : null
   const weekday = weekdayForDate(clock.monthIndex, clock.day)
 

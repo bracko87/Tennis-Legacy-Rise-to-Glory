@@ -1,4 +1,4 @@
-/** Format a server-owned UTC resume timestamp in the player's device time zone. */
+/** Format a server-owned UTC resume timestamp in the player's selected (or automatic device) time zone. */
 export function formatSeasonResumeTime(
   resumeAt: string | null | undefined,
   localeTag: string,
@@ -10,7 +10,7 @@ export function formatSeasonResumeTime(
   if (Number.isNaN(date.getTime())) return null
 
   const localTimeZone = timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
-  const formatted = new Intl.DateTimeFormat(localeTag, {
+  return new Intl.DateTimeFormat(localeTag, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -18,9 +18,5 @@ export function formatSeasonResumeTime(
     minute: '2-digit',
     hourCycle: 'h23',
     timeZone: localTimeZone,
-    timeZoneName: 'short',
   }).format(date)
-
-  // The IANA identifier removes ambiguity across daylight-saving changes.
-  return `${formatted} (${localTimeZone})`
 }
