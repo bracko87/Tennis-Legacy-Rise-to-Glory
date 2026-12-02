@@ -311,7 +311,7 @@ export default function TournamentMatchReplayModal({ matchId, onClose }: { match
 
   return (
     <div className="tlg-replay-backdrop" role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target) onClose() }}>
-      <section className="tlg-replay-modal" role="dialog" aria-modal="true" aria-label="Match replay">
+      <section className={`tlg-replay-modal${aceActive ? ' tlg-ace-live-modal' : ''}`} role="dialog" aria-modal="true" aria-label="Match replay">
         <button type="button" className="tlg-replay-close" onClick={onClose} aria-label="Close replay">×</button>
 
         <AceLivePanel

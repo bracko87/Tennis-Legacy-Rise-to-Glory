@@ -137,3 +137,52 @@
 @media (max-width: 380px) {
   .tlg-ace-tactic-grid { grid-template-columns: 1fr; }
 }
+
+/* Match the expanded tournament player-profile dialog, without changing historical replay. */
+.tlg-replay-modal.tlg-ace-live-modal {
+  width: min(1420px, 97vw);
+  max-height: 95vh;
+}
+.tlg-ace-live-modal .tlg-replay-head {
+  min-height: 88px;
+  padding-left: 30px;
+  padding-right: 76px;
+}
+.tlg-ace-live-modal .tlg-replay-close {
+  width: 40px;
+  height: 40px;
+  top: 18px;
+  right: 18px;
+}
+@media (min-width: 1200px) {
+  /* Keep the scoreboard full width, with tactics and live points visible together. */
+  .tlg-ace-live-modal .tlg-ace-live-match {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+    column-gap: 18px;
+    align-items: start;
+  }
+  .tlg-ace-live-modal .tlg-replay-head,
+  .tlg-ace-live-modal .tlg-replay-score-table-wrap,
+  .tlg-ace-live-modal .tlg-ace-live-summary {
+    grid-column: 1 / -1;
+  }
+  .tlg-ace-live-modal .tlg-replay-score-table-wrap { margin-left: 30px; margin-right: 30px; }
+  .tlg-ace-live-modal .tlg-ace-live-summary { margin-left: 30px; margin-right: 30px; }
+  .tlg-ace-live-modal .tlg-ace-coaching,
+  .tlg-ace-live-modal .tlg-replay-lock-note { grid-column: 1; margin: 18px 0 24px 30px; }
+  .tlg-ace-live-modal .tlg-replay-feed { grid-column: 2; margin: 18px 30px 24px 0; min-width: 0; }
+  .tlg-ace-live-modal .tlg-replay-feed > div:not(.empty) {
+    grid-template-columns: 44px minmax(0, 1fr);
+    column-gap: 8px;
+    row-gap: 3px;
+  }
+  .tlg-ace-live-modal .tlg-replay-feed > div > small { grid-column: 2; text-align: left; }
+  .tlg-ace-live-modal .tlg-replay-feed header { flex-wrap: wrap; }
+  .tlg-ace-live-modal .tlg-replay-score-row { min-height: 92px; }
+}
+@media (max-width: 760px) {
+  .tlg-replay-modal.tlg-ace-live-modal { width: 100%; max-height: 97vh; }
+  .tlg-ace-live-modal .tlg-replay-head { padding: 18px 58px 18px 16px; }
+  .tlg-ace-live-modal .tlg-replay-close { width: 34px; height: 34px; top: 14px; right: 14px; }
+}
