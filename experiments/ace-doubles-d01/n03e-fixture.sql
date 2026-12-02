@@ -28,3 +28,6 @@ CREATE TABLE public.career_tax_periods(player_id uuid,season int,month smallint,
 CREATE FUNCTION public.game_day_absolute_v1(int,smallint,smallint) RETURNS int LANGUAGE sql IMMUTABLE AS $$ SELECT (($1-1)*366+(make_date(2000,$2,$3)-date '2000-01-01'))::int $$;
 CREATE FUNCTION public.absolute_game_day_v1(int) RETURNS TABLE(season int,month smallint,day smallint) LANGUAGE sql IMMUTABLE AS $$ SELECT $1/366+1,extract(month from (date '2000-01-01'+($1%366)))::smallint,extract(day from (date '2000-01-01'+($1%366)))::smallint $$;
 CREATE FUNCTION public.get_current_game_day_internal_v1() RETURNS TABLE(season int,month smallint,day smallint) LANGUAGE sql STABLE AS $$ SELECT 1,1::smallint,1::smallint $$;
+
+-- Structural substitute for existing guest ranking tie helper (zero-point guest last).
+CREATE FUNCTION public.is_tennis_zero_point_guest_rank_tie_v1(uuid,int) RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT coalesce($1=public.n03_id(14) AND $2=0,false) $$;
