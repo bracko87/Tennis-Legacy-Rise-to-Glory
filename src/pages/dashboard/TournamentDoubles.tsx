@@ -216,7 +216,7 @@ interface DoublesHub {
   teams: TeamRow[]
 }
 
-interface DoublesDrawMatch {
+export interface DoublesDrawMatch {
   match_id: string
   round_number: number
   round_label: string
@@ -612,7 +612,7 @@ function DoublesHistoricalReplay({ match, replay }: { match: DoublesDrawMatch; r
   </section>
 }
 
-function DoublesMatchDetails({ match, onClose }: { match: DoublesDrawMatch | undefined; onClose: () => void }) {
+export function DoublesMatchDetails({ match, onClose, contextLabel }: { match: DoublesDrawMatch | undefined; onClose: () => void; contextLabel?: string }) {
   const { t } = useTranslation()
   const [archive, setArchive] = useState<{id:string;data:unknown} | null>(null)
   const [pendingId, setPendingId] = useState<string | null>(null)
@@ -639,7 +639,7 @@ function DoublesMatchDetails({ match, onClose }: { match: DoublesDrawMatch | und
         <Dialog.Content className="tlg-doubles-details-dialog">
           <Dialog.Title>{title}</Dialog.Title>
           {match && <>
-            <Dialog.Description>{match.round_label} · {doublesScheduleLabel(match, t)}</Dialog.Description>
+            <Dialog.Description>{contextLabel ?? (match.round_label + ' · ' + doublesScheduleLabel(match, t))}</Dialog.Description>
             <table className="tlg-doubles-details-score">
               <thead><tr><th scope="col">{t('tournamentDoublesPage.matchDetails.team', { defaultValue: 'Team' })}</th>{scores?.map((s, i) => <th key={i} scope="col">{s.type === 'matchTiebreak' ? 'MTB' : i + 1}</th>)}<th scope="col">{t('tournamentDoublesPage.matchDetails.result', { defaultValue: 'Result' })}</th></tr></thead>
               <tbody>{([1, 2] as const).map(side => <tr key={side}><th scope="row">{doublesTeamLabel(match, side, t)}</th>{scores?.map((s,i) => <td key={i}>{s.score[side-1]}{s.tiebreak && <sup>{s.tiebreak[side-1]}</sup>}</td>)}<td>{doublesBracketStatus(match, side, t)}</td></tr>)}</tbody>
