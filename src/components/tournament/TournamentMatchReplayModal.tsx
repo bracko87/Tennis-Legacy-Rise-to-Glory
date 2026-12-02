@@ -314,7 +314,13 @@ export default function TournamentMatchReplayModal({ matchId, onClose }: { match
       <section className="tlg-replay-modal" role="dialog" aria-modal="true" aria-label="Match replay">
         <button type="button" className="tlg-replay-close" onClick={onClose} aria-label="Close replay">×</button>
 
-        <AceLivePanel matchId={matchId} names={[matchDetail?.player1 ? `${matchDetail.player1.first_name} ${matchDetail.player1.last_name}` : 'Player 1', matchDetail?.player2 ? `${matchDetail.player2.first_name} ${matchDetail.player2.last_name}` : 'Player 2']} onActive={setAceActive} />
+        <AceLivePanel
+          matchId={matchId}
+          names={[matchDetail?.player1 ? `${matchDetail.player1.first_name} ${matchDetail.player1.last_name}` : 'Player 1', matchDetail?.player2 ? `${matchDetail.player2.first_name} ${matchDetail.player2.last_name}` : 'Player 2']}
+          identities={[<ReplayScorePlayerIdentity player={matchDetail?.player1 ?? null} fallbackName="Player 1" />, <ReplayScorePlayerIdentity player={matchDetail?.player2 ?? null} fallbackName="Player 2" />]}
+          matchLabel={matchDetail ? `${matchDetail.tournament_name} · ${matchDetail.round_label}` : undefined}
+          onActive={setAceActive}
+        />
         {aceActive ? null : loading ? <div className="tlg-replay-state">Loading match replay…</div> : error ? <div className="tlg-replay-state error">{error}</div> : !data || data.status === 'unavailable' ? (
           <div className="tlg-replay-state"><strong>Replay not available yet</strong><span>This match does not yet have a generated point-by-point simulation.</span></div>
         ) : data.status === 'prepared' ? (

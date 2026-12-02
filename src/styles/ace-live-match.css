@@ -1,0 +1,139 @@
+/* Ace uses the original replay header, player identity, set scoreboard and feed. */
+.tlg-ace-live-match {
+  width: 100%;
+  min-width: 0;
+  display: block;
+  padding: 0;
+  color: #173149;
+  text-align: left;
+}
+.tlg-ace-player-cell { min-width: 0; display: flex; align-items: center; }
+.tlg-ace-player-cell > .tlg-replay-score-player { width: 100%; }
+.tlg-ace-live-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 22px 0;
+  color: #718697;
+  font-size: .73rem;
+  font-variant-numeric: tabular-nums;
+}
+.tlg-ace-live-summary strong { color: #173149; font-weight: 750; }
+.tlg-ace-coaching {
+  margin: 18px 22px 0;
+  border: 1px solid #dce7ee;
+  border-radius: 14px;
+  background: #fff;
+  overflow: hidden;
+}
+.tlg-ace-coaching-header {
+  padding: 16px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  border-bottom: 1px solid #e4edf3;
+  background: #f8fbfe;
+}
+.tlg-ace-coaching-header > div > span {
+  color: #0b6fc8;
+  font-size: .61rem;
+  font-weight: 850;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.tlg-ace-coaching-header h3 {
+  color: #173149;
+  margin: 4px 0 0;
+  font-size: 1rem;
+  font-weight: 750;
+}
+.tlg-ace-coaching-header p {
+  margin: 5px 0 0;
+  color: #657f91;
+  font-size: .74rem;
+  line-height: 1.45;
+}
+.tlg-ace-window {
+  flex: 0 0 auto;
+  padding: 7px 10px;
+  color: #61798b;
+  background: #edf2f6;
+  border-radius: 999px;
+  font-size: .68rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.tlg-ace-window.open { color: #23725b; background: #e7f6ef; }
+.tlg-ace-tactic-grid {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 12px 16px;
+  padding: 16px 18px;
+}
+.tlg-ace-tactic { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.tlg-ace-tactic > span {
+  color: #315067;
+  font-weight: 700;
+  font-size: .73rem;
+}
+.tlg-ace-tactic select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 38px;
+  padding: 7px 10px;
+  border: 1px solid #d2e0e9;
+  border-radius: 8px;
+  background: #fff;
+  color: #173149;
+  font: inherit;
+  font-size: .78rem;
+  cursor: pointer;
+}
+.tlg-ace-tactic.changed select {
+  border-color: #0b6fc8;
+  background: #f1f8fe;
+}
+.tlg-ace-tactic select:focus-visible, .tlg-ace-apply:focus-visible {
+  outline: 2px solid #0b6fc8;
+  outline-offset: 2px;
+}
+.tlg-ace-coaching-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px;
+  border-top: 1px solid #e4edf3;
+  background: #fbfdff;
+}
+.tlg-ace-coaching-message { color: #526e80; font-size: .74rem; line-height: 1.4; }
+.tlg-ace-apply {
+  min-height: 38px;
+  flex: 0 0 auto;
+  padding: 8px 16px;
+  border: 1px solid #0b6fc8;
+  border-radius: 9px;
+  background: #0b6fc8;
+  color: #fff;
+  font-size: .76rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+.tlg-ace-apply:disabled {
+  border-color: #d7e3eb;
+  background: #eaf0f4;
+  color: #637c8e;
+  cursor: not-allowed;
+}
+@media (max-width: 760px) {
+  .tlg-ace-coaching, .tlg-ace-live-summary { margin-left: 12px; margin-right: 12px; }
+  .tlg-ace-coaching-header, .tlg-ace-coaching-footer { align-items: flex-start; flex-direction: column; }
+  .tlg-ace-tactic-grid { grid-template-columns: repeat(2,minmax(0,1fr)); padding: 12px; }
+  .tlg-ace-apply { width: 100%; }
+  .tlg-ace-live-summary { flex-wrap: wrap; }
+}
+@media (max-width: 380px) {
+  .tlg-ace-tactic-grid { grid-template-columns: 1fr; }
+}
