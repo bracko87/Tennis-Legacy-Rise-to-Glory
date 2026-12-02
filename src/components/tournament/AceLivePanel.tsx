@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import '../../styles/ace-live-match.css'
 import { supabase } from '../../lib/supabase'
+import AceLiveInsights from './AceLiveInsights'
 
 type Point = { number: number; winner: 0 | 1; server: 0 | 1; points: [number, number]; tiebreak: boolean; ace: boolean; df: boolean; ue: boolean; game: number; set: number }
 type Live = { status: 'active' | 'settling' | 'complete' | 'unavailable'; revision: number; sets: [number, number]; games: [number, number]; completed_sets?: { games: [number, number] }[]; total_points: number; visible_total_points: number; recent_points: Point[]; last_point: Point | null; own_side: number | null; own_player_id: string | null; coaching_open: boolean; clock_paused?: boolean; next_at?: string | null }
@@ -102,6 +103,8 @@ export default function AceLivePanel({matchId, names, identities, matchLabel, on
         <button type="button" className="tlg-ace-apply" disabled={!canCoach||busy||!changed} onClick={()=>void submit()}>{busy?'Applying…':canCoach?'Apply next-game tactics':'Waiting for coaching window'}</button>
       </footer>
     </section>:<div className="tlg-replay-lock-note"><strong>Spectator view</strong><span>Only the participating player can change tactics. The match continues automatically.</span></div>}
+
+    <AceLiveInsights matchId={matchId} names={names} visiblePoints={live.visible_total_points} ownSide={live.own_side} />
 
     <div className="tlg-replay-feed">
       <header><span>Point-by-point</span><strong>{lp?pointDescription(lp):'Live play'}</strong></header>

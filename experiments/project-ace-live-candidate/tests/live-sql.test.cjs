@@ -53,6 +53,16 @@ async function main(){
  assert.equal(parse(coach(u1,p1,0,{risk:'Aggressive'})).status,'accepted');
  assert.equal(parse(coach(u1,p1,0,{serve:'Power serving'})).status,'accepted');
  assert.deepEqual(parse(sql(`SELECT patch FROM ace_runtime_private.live_coaching WHERE match_id='${match}' AND revision=0 AND side=0;`)),{risk:'Aggressive',serve:'Power serving'});
+ // Visibility gate: no analyst means no numerical opponent profile, even over RPC.
+ const insights=(uid=u1,role='authenticated',bad=false)=>sql(`SELECT public.ace_live_insights_v1('${match}');`,role,uid,bad);
+ assert.match(insights(null,'anon',true),/permission denied/i);
+ assert.match(insights(id(13),'authenticated',true),/Guest trial expired/);
+ let info=parse(insights());assert.equal(info.visible_points,0);assert.equal(info.players[0].visibility,'own');assert.equal(info.players[1].visibility,'observed');assert.deepEqual(info.players[1].skills,{});assert.equal(info.players[1].fatigue_range,null);
+ assert.equal(parse(insights(u2)).players[1].visibility,'own');
+ sql(`INSERT INTO public.staff_members VALUES('${id(30)}',90); INSERT INTO public.player_staff_contracts(player_id,staff_id,role,status) VALUES('${p1}','${id(30)}','performance_analyst','active'); INSERT INTO public.player_opponent_scouting_tasks VALUES('${p1}','${p2}','${match}','${id(30)}',20*86400+36000-86400);`);
+ info=parse(insights());assert.equal(info.players[1].visibility,'scouted');assert.equal(info.players[1].scouting_confidence,90);assert.equal(typeof info.players[1].skills.serve.min,'number');assert.equal(typeof info.players[1].skills.serve.max,'number');assert.equal(info.players[1].fatigue,undefined);
+ sql(`UPDATE public.player_staff_contracts SET status='inactive'; UPDATE auth.users SET is_anonymous=false WHERE id='${id(13)}';`);
+ assert.deepEqual(parse(insights(id(13))).players,[]);
  const initial=cp(),expected=core.advance(initial,initial,[{side:0,patch:{risk:'Aggressive',serve:'Power serving'}}]);
  advanceClock();assert.equal((await tick(rpc)).revision,1);assert.deepEqual(cp(),expected);
  // Ace's health predicate distinguishes healthy active jobs, stalled workers and Legacy rows.
@@ -68,6 +78,9 @@ async function main(){
  // Simulate real elapsed time without waiting; one point becomes visible while the game stays unrevealed.
  sql(`UPDATE ace_runtime_private.live_jobs SET reveal_at=clock_timestamp()+make_interval(secs=>((checkpoint->'state'->>'totalPoints')::int-1)*5-1),next_at=clock_timestamp()+interval '60 seconds' WHERE match_id='${match}';`);
  state=get();assert.equal(state.visible_total_points,1);assert.equal(state.recent_points.length,1);assert(!('probability' in state.recent_points[0]));assert(!('conditions' in state.recent_points[0]));
+ const one=parse(insights());assert.equal(one.visible_points,1);assert.equal(one.stats[0].points+one.stats[1].points,1);
+ const first=cp().state.events.find(e=>e.kind==='point');assert.equal(one.players[0].fatigue,Math.round(first.conditions[0].fatigue*10)/10);
+ assert.deepEqual(one.players[1].skills,{});assert(!JSON.stringify(one).includes('probability'));
  assert.match(coach(u1,p1,0,{risk:'Safe'},true),/Coaching window closed/);
  // A physical clock pause freezes already-generated but unrevealed points.
  sql(`UPDATE public.game_clock SET is_paused=true WHERE id=1;`);
