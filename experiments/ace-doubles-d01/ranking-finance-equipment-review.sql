@@ -37,10 +37,12 @@ begin
   return jsonb_build_object('status','applied','wear_multiplier',v_mult,'racket',jsonb_build_array(rb,ra),'shoes',jsonb_build_array(sb,sa),'apparel',jsonb_build_array(ab,aa));
 end;
 $$;
-create or replace function public.process_doubles_rankings_for_day_v1(p_absolute_day integer)
-returns jsonb
-language plpgsql security definer set search_path=public
-as $$
+CREATE OR REPLACE FUNCTION public.process_doubles_rankings_for_day_v1(p_absolute_day integer)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
 declare c record;v_pub integer:=0;v_exp integer:=0;v_act integer:=0;v_cycles integer:=0;v_n integer;v_cycle_pub integer;v_cycle_exp integer;v_cycle_act integer;
 begin
   for c in
@@ -75,17 +77,43 @@ begin
     values(c.competition_id,c.tournament_series_id,c.world,c.season_number,c.publish_day,p_absolute_day,v_cycle_pub,v_cycle_exp,v_cycle_act) on conflict(competition_id) do nothing;
     v_cycles:=v_cycles+1;
   end loop;
-  update public.player_doubles_ranking_contributions set is_active=false,deactivated_absolute_day=p_absolute_day,deactivated_at=now(),replacement_reason=coalesce(replacement_reason,'scheduled_expiration'),updated_at=now()
+
+  update public.player_doubles_ranking_contributions
+  set is_active=false,deactivated_absolute_day=p_absolute_day,deactivated_at=now(),replacement_reason=coalesce(replacement_reason,'scheduled_expiration'),updated_at=now()
   where is_active and expires_absolute_day<=p_absolute_day;
   get diagnostics v_n=row_count;v_exp:=v_exp+v_n;
-  update public.player_doubles_rankings r set ranking_points=coalesce((select sum(c.ranking_points)::integer from public.player_doubles_ranking_contributions c where c.player_id=r.player_id and c.is_active),0),updated_at=now();
+
+  update public.player_doubles_rankings r
+  set ranking_points=coalesce((
+    select sum(rc.ranking_points)::integer
+    from public.player_doubles_ranking_contributions rc
+    where rc.player_id=r.player_id and rc.is_active
+  ),0),
+  updated_at=now();
+
   insert into public.player_doubles_ranking_snapshots(player_id,world,game_absolute_day,ranking_position,ranking_points)
-  select player_id,world,p_absolute_day,row_number() over(partition by world order by ranking_points desc,seed_rating desc,player_id)::integer,ranking_points from public.player_doubles_rankings
+  select r.player_id,r.world,p_absolute_day,
+    row_number() over(partition by r.world
+      order by r.ranking_points desc,
+      public.is_tennis_zero_point_guest_rank_tie_v1(p.owner_user_id,r.ranking_points) asc,
+      r.seed_rating desc,r.player_id)::integer,r.ranking_points
+  from public.player_doubles_rankings r
+  join public.players p on p.id=r.player_id
   on conflict(player_id,game_absolute_day) do update set ranking_position=excluded.ranking_position,ranking_points=excluded.ranking_points;
+
   insert into public.doubles_ranking_publication_runs(game_absolute_day,published_results,defence_cycles_processed,contributions_expired,contributions_activated,processed_at)
-  values(p_absolute_day,v_pub,v_cycles,v_exp,v_act,now()) on conflict(game_absolute_day) do update set published_results=excluded.published_results,defence_cycles_processed=excluded.defence_cycles_processed,contributions_expired=excluded.contributions_expired,contributions_activated=excluded.contributions_activated,processed_at=now();
+  values(p_absolute_day,v_pub,v_cycles,v_exp,v_act,now())
+  on conflict(game_absolute_day) do update set
+    published_results=excluded.published_results,
+    defence_cycles_processed=excluded.defence_cycles_processed,
+    contributions_expired=excluded.contributions_expired,
+    contributions_activated=excluded.contributions_activated,
+    processed_at=now();
+
   return jsonb_build_object('status','published','game_absolute_day',p_absolute_day,'published_results',v_pub,'defence_cycles_processed',v_cycles,'contributions_expired',v_exp,'contributions_activated',v_act);
-end;$$;
+end;
+$function$
+;
 create or replace function public.ensure_player_career_finance_v1(p_player_id uuid)
 returns jsonb language plpgsql security definer set search_path=public as $$
 declare v_start bigint; v_currency text; v_balance bigint; gd record;
