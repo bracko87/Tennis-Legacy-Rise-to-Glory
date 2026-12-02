@@ -26,6 +26,20 @@ test('version increments per first-parent revision and is deterministic on rebui
   git('switch','main')
   git('merge','--no-ff','review','-m','merge review')
   assert.equal(resolveGameVersion(opts).label,'v1.1.11')
+  for(let patch=12;patch<=19;patch++) {
+   git('commit','--allow-empty','-m',`change ${patch}`)
+   assert.equal(resolveGameVersion(opts).label,`v1.1.${patch}`)
+  }
+  git('commit','--allow-empty','-m','minor rollover')
+  assert.equal(resolveGameVersion(opts).label,'v1.2.0')
+  git('commit','--allow-empty','-m','next patch')
+  assert.equal(resolveGameVersion(opts).label,'v1.2.1')
+  for(let patch=2;patch<=19;patch++) {
+   git('commit','--allow-empty','-m',`second minor patch ${patch}`)
+   assert.equal(resolveGameVersion(opts).label,`v1.2.${patch}`)
+  }
+  git('commit','--allow-empty','-m','second minor rollover')
+  assert.equal(resolveGameVersion(opts).label,'v1.3.0')
   assert.throws(()=>resolveGameVersion({...opts,baseline:'0'.repeat(40)}),/full Git checkout/)
   assert.match(resolveGameVersion({...opts,production:false,baseline:'0'.repeat(40)}).label,/-dev$/)
  } finally { rmSync(cwd,{recursive:true,force:true}) }

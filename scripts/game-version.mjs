@@ -16,7 +16,9 @@ export function resolveGameVersion({ cwd = process.cwd(), production = false, ba
     const offset = firstParent.indexOf(baseline)
     if (offset < 0) throw new Error('Version baseline not on the first-parent history')
     const [major, minor, patch] = VERSION_BASE.split('.').map(Number)
-    const version = `${major}.${minor}.${patch + offset}`
+    // Patch values run from 0 to 19, then advance the minor version.
+    const totalPatch = patch + offset
+    const version = `${major}.${minor + Math.floor(totalPatch / 20)}.${totalPatch % 20}`
     return { version, label: `v${version}`, commit }
   } catch (error) {
     if (production) throw new Error('Cannot determine the game release version. Build from a full Git checkout containing the version baseline.', { cause: error })
