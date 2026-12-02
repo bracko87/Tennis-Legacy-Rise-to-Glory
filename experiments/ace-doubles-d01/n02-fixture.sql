@@ -1,0 +1,28 @@
+-- Disposable database ONLY. Minimal structural fixture, no real game data.
+CREATE ROLE anon NOLOGIN;
+CREATE ROLE authenticated NOLOGIN;
+CREATE ROLE service_role NOLOGIN;
+CREATE SCHEMA auth;
+CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+CREATE SCHEMA ace_runtime_private;
+REVOKE ALL ON SCHEMA ace_runtime_private FROM PUBLIC;
+CREATE TABLE public.players(id uuid PRIMARY KEY,owner_user_id uuid,player_type text);
+CREATE TABLE public.tournament_matches(id uuid PRIMARY KEY,competition_id uuid,player1_id uuid,player2_id uuid,status text,winner_id uuid,schedule_reason text);
+CREATE TABLE public.national_team_engine_competitions(fixture_id uuid,competition_id uuid);
+CREATE TABLE public.national_team_fixtures(id uuid PRIMARY KEY,home_association_id uuid,away_association_id uuid,status text);
+CREATE TABLE public.national_team_fixture_match_slots(fixture_id uuid,slot_order int,discipline text,status text,engine_match_id uuid,engine_doubles_match_id uuid,winner_association_id uuid,home_player1_id uuid,home_player2_id uuid,away_player1_id uuid,away_player2_id uuid);
+CREATE TABLE public.national_team_lineups(id uuid,fixture_id uuid,association_id uuid,status text,revealed_at_game_second bigint);
+CREATE TABLE public.national_team_lineup_slots(lineup_id uuid,slot_code text,discipline text,player_id uuid);
+CREATE TABLE ace_runtime_private.live_jobs(match_id uuid PRIMARY KEY,status text,clock_paused_at timestamptz,projection jsonb,revision int,reveal_at timestamptz,next_at timestamptz,lease_until timestamptz);
+CREATE TABLE ace_runtime_private.live_coaching(match_id uuid,revision int,side int,patch jsonb,PRIMARY KEY(match_id,revision,side));
+CREATE FUNCTION public.assert_my_tennis_guest_access_v1() RETURNS void LANGUAGE plpgsql AS $$ BEGIN IF auth.uid() IS NULL THEN RAISE EXCEPTION 'No authenticated account'; END IF; END $$;
+CREATE FUNCTION ace_runtime_private.clock_running() RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT true $$;
+CREATE FUNCTION public.n02_id(n integer) RETURNS uuid LANGUAGE sql IMMUTABLE AS $$ SELECT ('00000000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid $$;
+INSERT INTO public.players VALUES (n02_id(1),n02_id(11),'human'),(n02_id(2),n02_id(12),'human'),(n02_id(3),n02_id(13),'human'),(n02_id(4),NULL,'ai');
+INSERT INTO public.tournament_matches VALUES (n02_id(20),n02_id(30),n02_id(1),n02_id(2),'in_progress',NULL,'national_team'),(n02_id(21),n02_id(31),n02_id(1),n02_id(4),'in_progress',NULL,'standard');
+INSERT INTO public.national_team_engine_competitions VALUES(n02_id(40),n02_id(30));
+INSERT INTO public.national_team_fixtures VALUES(n02_id(40),n02_id(50),n02_id(51),'in_progress');
+INSERT INTO public.national_team_fixture_match_slots VALUES(n02_id(40),1,'singles','scheduled',n02_id(20),NULL,NULL,n02_id(1),NULL,n02_id(2),NULL),(n02_id(40),3,'doubles','scheduled',NULL,n02_id(22),NULL,n02_id(1),n02_id(3),n02_id(2),n02_id(4));
+INSERT INTO public.national_team_lineups VALUES(n02_id(60),n02_id(40),n02_id(50),'locked',10),(n02_id(61),n02_id(40),n02_id(51),'auto_locked',10);
+INSERT INTO public.national_team_lineup_slots VALUES(n02_id(60),'S1','singles',n02_id(1)),(n02_id(61),'S1','singles',n02_id(2));
+INSERT INTO ace_runtime_private.live_jobs SELECT n02_id(n),'active',NULL,NULL,0,now()-interval '1 minute',now()+interval '1 hour',NULL FROM (VALUES(20),(21)) v(n);
