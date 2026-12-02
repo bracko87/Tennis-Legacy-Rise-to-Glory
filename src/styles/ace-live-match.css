@@ -207,3 +207,34 @@
  .tlg-ace-live-modal .tlg-ace-coaching,.tlg-ace-live-modal .tlg-replay-lock-note,.tlg-ace-live-modal .tlg-replay-feed { grid-row:4; }
 }
 @media(max-width:760px) { .tlg-ace-insights { margin-left:12px; margin-right:12px; } .tlg-ace-analysis-grid { padding:12px; } }
+
+/* Mirror both players' condition and skill bars toward the central attribute label.
+   A solid fill represents own values; striped zones represent uncertainty, not a midpoint. */
+.tlg-ace-attribute-bar {
+  position:relative;
+  display:block;
+  width:100%;
+  height:12px;
+  min-width:0;
+  overflow:hidden;
+  border:1px solid #dce7ee;
+  border-radius:4px;
+  background:#edf3f7;
+  box-sizing:border-box;
+}
+.tlg-ace-attribute-bar.left { direction:rtl; }
+.tlg-ace-attribute-bar.right { direction:ltr; }
+.tlg-ace-attribute-fill { position:absolute; top:0; bottom:0; display:block; border-radius:2px; }
+.tlg-ace-attribute-bar.exact.skill .tlg-ace-attribute-fill { background:#1883ca; }
+.tlg-ace-attribute-bar.exact.fatigue .tlg-ace-attribute-fill { background:#d69837; }
+.tlg-ace-attribute-bar.estimated .tlg-ace-attribute-fill {
+  background:repeating-linear-gradient(135deg,#83b8dc 0px,#83b8dc 4px,#c6deef 4px,#c6deef 8px);
+}
+.tlg-ace-attribute-bar.estimated.fatigue .tlg-ace-attribute-fill {
+  background:repeating-linear-gradient(135deg,#d9aa62 0px,#d9aa62 4px,#f2dfbd 4px,#f2dfbd 8px);
+}
+.tlg-ace-attribute-bar.hidden { border-color:#e4edf3; background:#f7fafc; }
+.tlg-ace-attribute-hidden { display:block; text-align:center; font-size:10px; line-height:10px; color:#8ca0af; }
+@media(prefers-reduced-motion:no-preference) {
+ .tlg-ace-attribute-bar.exact .tlg-ace-attribute-fill { transition:width .25s ease; }
+}
