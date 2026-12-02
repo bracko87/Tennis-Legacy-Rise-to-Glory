@@ -1,13 +1,13 @@
 -- REVIEW ONLY. Archived original bodies except explicit national ranking-publication exclusion.
 -- Source blobs 31c1e3c59afca68f74685368ae95e92d2920a14d, 2fe33be21f5e3508f928f3853fb7c8a0545ff6f7, 2cf7b6034dadbfe12f051a1058c5397b34b723ed, 36a7b0215aeee37c6d6c2250a0ea9d1e49d18652, 588c63dda926835d25a8fbe0ba00cbafa50b498d.
-create or replace function public.equipment_condition_factor_v1(p_condition numeric) returns numeric language sql immutable set search_path='public' as $
+create or replace function public.equipment_condition_factor_v1(p_condition numeric) returns numeric language sql immutable set search_path='public' as $$
   select round(greatest(0.35::numeric,least(1.0::numeric,0.35 + 0.65*(least(100::numeric,greatest(0::numeric,coalesce(p_condition,0)))/100.0))),4);
-$;
+$$;
 DROP FUNCTION public.apply_doubles_equipment_wear_v1(uuid,uuid,text,numeric);
 create or replace function public.apply_doubles_equipment_wear_v1(p_player_id uuid,p_doubles_match_id uuid,p_surface text,p_multiplier numeric)
 returns jsonb
 language plpgsql security definer set search_path=public
-as $
+as $$
 declare
   l public.player_equipment_loadouts%rowtype;rb numeric;ra numeric;sb numeric;sa numeric;ab numeric;aa numeric;rw numeric:=0;sw numeric:=0;aw numeric:=0;
   shoe_surface text;shoe_mult numeric:=1;bag_protect numeric:=0;a record;before_acc jsonb:='{}'::jsonb;after_acc jsonb:='{}'::jsonb;a_after numeric;v_surface text:=lower(coalesce(p_surface,'hard'));v_mult numeric:=greatest(0.1,least(1,coalesce(p_multiplier,0.7)));
@@ -36,7 +36,7 @@ begin
   values(p_doubles_match_id,p_player_id,v_surface,v_mult,rb,ra,sb,sa,ab,aa,before_acc,after_acc);
   return jsonb_build_object('status','applied','wear_multiplier',v_mult,'racket',jsonb_build_array(rb,ra),'shoes',jsonb_build_array(sb,sa),'apparel',jsonb_build_array(ab,aa));
 end;
-$;
+$$;
 create or replace function public.process_doubles_rankings_for_day_v1(p_absolute_day integer)
 returns jsonb
 language plpgsql security definer set search_path=public
