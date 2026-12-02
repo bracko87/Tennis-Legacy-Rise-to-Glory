@@ -50,7 +50,7 @@ function AssetGroup({ assets, kind, isPremium }: { assets: Asset[]; kind: 'prope
       <div><strong>{current.name}</strong><small>{current.city ? [current.city, current.country_code].filter(Boolean).join(', ') : t(`privateLifePage.categories.${current.category}`, { defaultValue: current.category })}</small></div>
     </Link> : <Link to={route} className="tlg-private-preview-placeholder">
       <Icon size={28} aria-hidden="true" />
-      <div><strong>{t('privateLifePage.assets.emptyTitle')}</strong><small>{isPremium ? t('privateLifePage.assets.emptyBody') : t('privateLifePage.premium.view')}</small></div>
+      <div><strong>{t('privateLifePage.assets.emptyTitle')}</strong><small>{t('privateLifePage.assets.emptyBody')}</small>{!isPremium && <small className="tlg-private-preview-premium-note">{t('privateLifePage.premium.view')}</small>}</div>
       <ChevronRight size={14} />
     </Link>}
   </section>

@@ -811,5 +811,9 @@ a.tlg-tour-result-link:focus-visible { outline: 2px solid #1979b4; outline-offse
 .tlg-private-preview-cta:hover,.tlg-private-preview-placeholder:hover { background: #eaf5fb; }
 @media (min-width: 1051px) {
   .tlg-private-preview-stacked { justify-content: flex-start; }
-  .tlg-private-preview-group:nth-child(2) { flex: 1; align-content: start; }
+  .tlg-private-preview-group:nth-child(2) { flex: 1 0 auto; grid-template-rows: auto minmax(100px,1fr); align-content: stretch; }
+  .tlg-private-preview-group:nth-child(2) .tlg-private-preview-asset { grid-template-rows: minmax(100px,1fr) auto; }
+  .tlg-private-preview-group:nth-child(2) .tlg-private-preview-image { height: 100%; min-height: 100px; }
 }
+
+.tlg-private-preview-placeholder .tlg-private-preview-premium-note { color: #1779b4; font-weight: 720; }
