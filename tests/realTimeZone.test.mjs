@@ -25,3 +25,13 @@ test('automatic and invalid preferences are safe; Berlin is selectable',()=>{
 test('even explicit zone names are omitted',()=>{
  assert.equal(formatRealTimestamp('2026-12-02T12:30:00Z','en-GB','Europe/Berlin',{hour:'2-digit',minute:'2-digit',timeZoneName:'short'}),'13:30')
 })
+
+
+test('time zone selector shares the exact travel preference label and select styling', async()=>{
+ const {readFileSync}=await import('node:fs')
+ const preferences=readFileSync(new URL('../src/pages/manager/GamePreferences.tsx',import.meta.url),'utf8')
+ const travel=readFileSync(new URL('../src/components/private-life/TravelPreferenceSettings.tsx',import.meta.url),'utf8')
+ assert.match(preferences,/<label className="tlg-career-preference" htmlFor="tlg-real-time-zone">\s*<span>[^\n]*<\/span>\s*<select id="tlg-real-time-zone"/)
+ assert.match(travel,/<label className="tlg-career-preference">\s*<span>[^\n]*<\/span>\s*<select/)
+ assert.doesNotMatch(preferences,/tlg-real-time-zone-select/)
+})

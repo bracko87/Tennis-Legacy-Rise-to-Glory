@@ -211,15 +211,15 @@ export default function GamePreferencesPage() {
             <Clock3 size={21} aria-hidden="true"/>
           </header>
           <div className="tlg-preferences-section-body">
-            <label className="tlg-pref-option-copy" htmlFor="tlg-real-time-zone">
-              <strong>{t('preferencesCenter.timeZone')}</strong>
+            <label className="tlg-career-preference" htmlFor="tlg-real-time-zone">
+              <span>{t('preferencesCenter.timeZone')}</span>
+              <select id="tlg-real-time-zone" value={preferences.time_zone}
+                disabled={displayLoading||displaySaving||!timeZoneAvailable}
+                onChange={event=>void changeDisplay({time_zone:event.target.value})}>
+                <option value={AUTO_TIME_ZONE}>{t('preferencesCenter.timeZoneAutomatic')}</option>
+                {realTimeZoneOptions(preferences.time_zone).map(zone=><option key={zone} value={zone}>{zone.replaceAll('_',' ')}</option>)}
+              </select>
             </label>
-            <select id="tlg-real-time-zone" className="tlg-real-time-zone-select" value={preferences.time_zone}
-              disabled={displayLoading||displaySaving||!timeZoneAvailable}
-              onChange={event=>void changeDisplay({time_zone:event.target.value})}>
-              <option value={AUTO_TIME_ZONE}>{t('preferencesCenter.timeZoneAutomatic')}</option>
-              {realTimeZoneOptions(preferences.time_zone).map(zone=><option key={zone} value={zone}>{zone.replaceAll('_',' ')}</option>)}
-            </select>
             <p className="tlg-pref-help">{t('preferencesCenter.timeZonePreview')}: <strong>{formatRealDate(Date.now(), {dateStyle:'medium',timeStyle:'short'})}</strong> · {realTimeZone}</p>
             {!displayLoading&&!timeZoneAvailable&&<p className="tlg-pref-help">{t('preferencesCenter.timeZoneUnavailable')}</p>}
           </div>
