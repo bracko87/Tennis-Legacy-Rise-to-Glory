@@ -29,7 +29,12 @@ function simulateDoubles(input) {
     stats[server].servicePoints++;stats[receiver].returnPoints++;
     if(winner===side)stats[server].servicePointsWon++;else stats[receiver].returnPointsWon++;
     events.push({index:events.length+1,set:scores.length+1,phase,serverId:a.id,receiverId:b.id,winnerTeam:winner,points:[...points],games:[...games],sets:[...sets]});
+    markTransition();
     return winner;
+  }
+  function markTransition(){
+    const event=events[events.length-1];
+    event.after={games:[...games],sets:[...sets],completedSets:scores.length};
   }
   function tiebreak(target,phase){
     points=[0,0];const first=next;
@@ -42,23 +47,23 @@ function simulateDoubles(input) {
   while(Math.max(...sets)<2){
     games=[0,0];points=[0,0];
     if(sets[0]===1&&sets[1]===1&&cfg.decidingSet==='matchTiebreak'){
-      const w=tiebreak(10,'matchTiebreak');scores.push({type:'matchTiebreak',score:[...points]});sets[w]++;break;
+      const w=tiebreak(10,'matchTiebreak');scores.push({type:'matchTiebreak',score:[...points]});sets[w]++;markTransition();break;
     }
     while(true){
       if(games[0]===6&&games[1]===6){
-        const w=tiebreak(7,'setTiebreak');games[w]++;scores.push({type:'set',score:[...games],tiebreak:[...points]});sets[w]++;break;
+        const w=tiebreak(7,'setTiebreak');games[w]++;scores.push({type:'set',score:[...games],tiebreak:[...points]});sets[w]++;markTransition();break;
       }
       points=[0,0];const server=order[next];
       while(true){
         const decider=cfg.noAd&&points[0]===3&&points[1]===3;
         const w=point(server,'game',decider);
-        if(points[w]>=4&&(decider||points[w]-points[1-w]>=2)){games[w]++;next=(next+1)%4;break;}
+        if(points[w]>=4&&(decider||points[w]-points[1-w]>=2)){games[w]++;next=(next+1)%4;markTransition();break;}
       }
       const w=games[0]>games[1]?0:1;
-      if(games[w]>=6&&games[w]-games[1-w]>=2){scores.push({type:'set',score:[...games]});sets[w]++;break;}
+      if(games[w]>=6&&games[w]-games[1-w]>=2){scores.push({type:'set',score:[...games]});sets[w]++;markTransition();break;}
     }
   }
   const winnerTeam=sets[0]===2?0:1;
-  return {version:'d01-prototype-1',mode:'precalculated',winnerTeam,setsWon:sets,scores,events,stats,teamPoints:[events.filter(e=>e.winnerTeam===0).length,events.filter(e=>e.winnerTeam===1).length]};
+  return {version:'d02-prototype-1',mode:'precalculated',winnerTeam,setsWon:sets,scores,events,stats,teamPoints:[events.filter(e=>e.winnerTeam===0).length,events.filter(e=>e.winnerTeam===1).length]};
 }
 module.exports={simulateDoubles};
