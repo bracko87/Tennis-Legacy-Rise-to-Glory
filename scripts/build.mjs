@@ -1,5 +1,6 @@
 import * as esbuild from 'esbuild'
-import { cp } from 'node:fs/promises'
+import { cp, writeFile } from 'node:fs/promises'
+import { resolveGameVersion } from './game-version.mjs'
 import { rimraf } from 'rimraf'
 import stylePlugin from 'esbuild-style-plugin'
 import autoprefixer from 'autoprefixer'
@@ -8,6 +9,7 @@ import tailwindcss from 'tailwindcss'
 const args = process.argv.slice(2)
 const isProd = args[0] === '--production'
 const compileLocal = args[0] === '--compile-local'
+const gameVersion = resolveGameVersion({ production: isProd })
 
 const configuredUrl = process.env.TL_SUPABASE_URL?.trim() ?? ''
 const configuredKey = process.env.TL_SUPABASE_PUBLISHABLE_KEY?.trim() ?? ''
@@ -28,6 +30,8 @@ await rimraf('dist')
 // Static marketing/game assets live in public/ and must be available from the
 // site root in both local esbuild serve mode and production builds.
 await cp('public', 'dist', { recursive: true })
+await writeFile('dist/version.json', JSON.stringify(gameVersion, null, 2) + '\n')
+console.log('Tennis Legacy build:', gameVersion.label, gameVersion.commit?.slice(0, 7) ?? 'development')
 
 /**
  * @type {esbuild.BuildOptions}
@@ -55,6 +59,9 @@ const esbuildOpts = {
   },
   // esbuild substitutes these at compile time, without browser-exposed secrets.
   define: {
+    __TL_GAME_VERSION__: JSON.stringify(gameVersion.version),
+    __TL_GAME_VERSION_LABEL__: JSON.stringify(gameVersion.label),
+    __TL_GAME_BUILD_COMMIT__: JSON.stringify(gameVersion.commit),
     __TL_SUPABASE_URL__: JSON.stringify(browserBackendUrl),
     __TL_SUPABASE_PUBLISHABLE_KEY__: JSON.stringify(browserBackendKey),
   },

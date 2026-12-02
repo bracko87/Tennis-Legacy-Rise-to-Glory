@@ -29,6 +29,7 @@ import { useGuestTrialDisplay } from '../../hooks/useGuestTrialDisplay'
 import BugReportButton from '../dashboard/BugReportButton'
 import { useTennisClubAlerts } from '../../hooks/useTennisClubAlerts'
 import './tennis-club-alerts.css'
+import { GAME_VERSION, GAME_VERSION_LABEL, GAME_BUILD_COMMIT } from '../../lib/gameVersion'
 
 const TENNIS_LEGACY_LOGO_URL = 'https://cwfznmroiqcyhfkfcrow.supabase.co/storage/v1/object/sign/Admin/Branding/logo%20333.png?token=eyJraWQiOiJmYWIyM2E5ZS02NDA1LTQxNjUtODVmNC0wNzZjZjA4NDgyYmQiLCJhbGciOiJIUzUxMiJ9.eyJ1cmwiOiJBZG1pbi9CcmFuZGluZy9sb2dvIDMzMy5wbmciLCJzY29wZSI6ImRvd25sb2FkIiwiaWF0IjoxNzg3OTQ1MDc5LCJleHAiOjQ5MTAwMDkwNzl9.Q7Ocay_B1kouWo_XmmgtVcGOCh0xtzhzaIm713AhU-ci-xJPY3JanaT3xhdkptAuKV5kUJGHov34fSM2TGjmcQ'
 
@@ -255,7 +256,9 @@ export default function GameSidebar({
             <LogOut size={16} />
             {!collapseNav && <span>{t('nav.signOut')}</span>}
           </button>
-          {!collapseNav && <div className="tlg-v6-version">{t('nav.version', { version: '1.1.9' })}</div>}
+          <div className="tlg-v6-version" title={`${t('nav.version', { version: GAME_VERSION_LABEL })}${GAME_BUILD_COMMIT ? ` · ${GAME_BUILD_COMMIT.slice(0, 7)}` : ''}`} aria-label={t('nav.version', { version: GAME_VERSION_LABEL })}>
+            {collapseNav ? GAME_VERSION_LABEL : t('nav.version', { version: GAME_VERSION })}
+          </div>
         </div>
       </aside>
     </>

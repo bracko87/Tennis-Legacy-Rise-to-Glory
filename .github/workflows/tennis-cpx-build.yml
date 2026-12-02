@@ -25,6 +25,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -36,6 +38,8 @@ jobs:
         run: npm run check:pt
       - name: Validate Preferences translations
         run: npm run check:preferences
+      - name: Verify automatic game version and sidebar visibility
+        run: node --test tests/gameVersion.test.mjs
       - name: Verify real-world time zone conversions and DST
         run: node --experimental-strip-types --test tests/realTimeZone.test.mjs
       - name: Validate Premium package descriptions in all eight languages
@@ -121,6 +125,8 @@ jobs:
           fi
       - name: Build production website
         run: npm run build
+      - name: Verify compiled release version matches the checked-out revision
+        run: node scripts/check-game-version-build.mjs
       - name: Validate public SEO pages, sitemap, and private noindex protections
         run: npm run check:seo
       - name: Assert CPX integration is bundled

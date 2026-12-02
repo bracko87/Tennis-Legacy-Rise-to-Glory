@@ -57,10 +57,18 @@
 
 .tlg-v6-version {
   padding: 0 12px;
-  color: #4d667b;
+  color: #91a8ba;
   font-size: .66rem;
   font-weight: 500;
   line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.tlg-v2-sidebar-collapsed .tlg-v6-version {
+  padding: 2px 0 0;
+  text-align: center;
+  font-size: .625rem;
+  overflow-wrap: anywhere;
 }
 
 /* Footer only contains season/date/time --------------------------------- */

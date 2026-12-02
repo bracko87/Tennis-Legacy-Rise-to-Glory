@@ -14,6 +14,11 @@
 5. Do not store secrets, real user records, payment card data, Supabase service-role credentials or private Stripe API keys in Git.
 6. Standard public-repository GitHub-hosted runners have no per-minute bill. Other GitHub usage, Netlify, Stripe or Supabase charges are independent.
 
+## Automatic game version
+- The browser version is generated at build time from the immutable 1.1.9 baseline and the number of subsequent first-parent Git revisions. Main advances automatically (1.1.10, 1.1.11, etc.); rebuilding the same commit keeps its version.
+- Production builds require full Git history (`fetch-depth: 0` in CI; use `git fetch --unshallow` for shallow local clones). Never manually edit the sidebar version. A merge counts as one main revision; even database-only source revisions advance the number when a new website build is produced.
+- Each artifact includes `version.json` containing the version and full Git commit. Verify this file before uploading to Netlify Drop, then verify `/version.json` and the sidebar after publication. This identifies the website bundle, not the applied database migration state. The development fallback is explicitly labelled `-dev` when history is unavailable.
+
 ## Separating source changes from publication
 - **Committing code to `main` does not mean the game website has been published or updated.** Netlify builds must remain stopped during this phase.
 - Before a deliberate release, inspect all outstanding main changes, run validation, review migrations/secrets and confirm correct environment configuration.
