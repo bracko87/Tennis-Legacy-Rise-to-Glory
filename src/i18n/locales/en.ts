@@ -3850,7 +3850,7 @@ export default {
     tournamentDetails: 'Tournament details',
     noCompletedMatch: 'No completed official match yet.',
     resultRecorded: 'Result recorded',
-    resultSetLabel: "{{ordinal}} set",
+    resultSetLabel: "{{number}} set",
     financeEyebrow: 'FINANCE',
     careerMoney: 'Career money',
     balance: 'Balance',

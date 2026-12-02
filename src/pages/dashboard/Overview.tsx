@@ -671,7 +671,7 @@ function NextTournamentCard({ tournament, match }: { tournament: NextTournament;
 }
 
 function LatestResultCard({ result }: { result: LatestResult }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
 
   return (
     <article className="tlg-overview-panel tlg-overview-result-card tlg-overview-result-card-refined">
@@ -686,7 +686,7 @@ function LatestResultCard({ result }: { result: LatestResult }) {
                   <div className="tlg-overview-set-scores">
                     {[...result.sets].sort((a, b) => a.set_number - b.set_number).map(set => (
                       <div className="tlg-overview-set-score" key={set.set_number}>
-                        <span className="tlg-overview-set-label">{t('overviewPage.resultSetLabel', { number: set.set_number, ordinal: setOrdinal(set.set_number) })}</span>
+                        <span className="tlg-overview-set-label">{t('overviewPage.resultSetLabel', { number: (i18n.resolvedLanguage ?? i18n.language).split('-')[0] === 'en' ? setOrdinal(set.set_number) : set.set_number })}</span>
                         <strong>{result.player_side === 1 ? `${set.player1_games}-${set.player2_games}` : `${set.player2_games}-${set.player1_games}`}</strong>
                       </div>
                     ))}
