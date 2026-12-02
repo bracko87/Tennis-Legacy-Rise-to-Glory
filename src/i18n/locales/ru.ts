@@ -1404,6 +1404,11 @@ const russianTranslations = {
     }
   },
   "overviewPage": {
+    "equipmentStrings": "Струны",
+    "privateLifeAccess": "Доступ",
+    "privateLifePrevious": "Предыдущий актив",
+    "privateLifeNext": "Следующий актив",
+    "privateLifeHoldings": "{{count}} позиций",
     extra: {
       "atAGlance": "Информация о турнире",
       "prizePool": "Призовой фонд",

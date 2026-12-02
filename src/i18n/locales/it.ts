@@ -1397,6 +1397,11 @@ export default {
     "historyAria": "Cronologia dello sviluppo tecnico, fisico e della prontezza"
   },
   "overviewPage": {
+    "equipmentStrings": "Corde",
+    "privateLifeAccess": "Accedi",
+    "privateLifePrevious": "Bene precedente",
+    "privateLifeNext": "Bene successivo",
+    "privateLifeHoldings": "{{count}} posizioni",
     extra: {
       "atAGlance": "Il torneo in breve",
       "prizePool": "Montepremi",
