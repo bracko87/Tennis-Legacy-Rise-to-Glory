@@ -6,7 +6,36 @@ type Person = { visibility: 'own'|'observed'|'scouted'; skills: Record<string,nu
 type Stats = { points:number; aces:number; double_faults:number; winners:number; unforced_errors:number; first_serves_in:number; service_points:number; first_serve_points_won:number; second_serve_points_won:number; break_points_won:number; break_points_total:number }
 type Insights = { status:string; visible_points:number; stats?:[Stats,Stats]; players?:Person[] }
 const skills = [['serve','Serve'],['forehand','Forehand'],['backhand','Backhand'],['return_skill','Return'],['volley','Volley'],['slice','Slice'],['drop_shot','Drop shot'],['lob','Lob'],['smash','Smash'],['fitness','Fitness'],['stamina','Stamina'],['recovery','Recovery'],['movement','Movement']]
-const format = (v:number|Band|null|undefined) => v == null ? '—' : typeof v === 'number' ? String(v) : `${v.min}–${v.max}`
+const clamp = (n: number) => Math.max(0, Math.min(100, n))
+const observedFatigue: Record<string, Band> = {
+  'Fresh': { min: 0, max: 35 },
+  'Moderate fatigue': { min: 35, max: 65 },
+  'High fatigue': { min: 65, max: 100 },
+}
+
+function AttributeBar({ value, person, side, label, fatigue = false }: {
+  value: number | Band | null | undefined; person: Person; side: 0 | 1; label: string; fatigue?: boolean
+}) {
+  // Never render a numeric opponent attribute, even if a future RPC accidentally supplies one.
+  const own = person.visibility === 'own'
+  const exact = own && typeof value === 'number' && Number.isFinite(value)
+  const estimate = !own && value != null && typeof value === 'object'
+    && Number.isFinite(value.min) && Number.isFinite(value.max) && value.max > value.min
+  const allowed = exact || estimate
+  const low = exact ? 0 : estimate ? clamp(value.min) : 0
+  const high = exact ? clamp(value) : estimate ? clamp(value.max) : 0
+  const description = !allowed ? 'Not available' : exact ? 'Own player condition or skill' : person.visibility === 'observed' ? 'Broad observation' : 'Scouting estimate'
+  return <div className={`tlg-ace-attribute-bar ${side === 0 ? 'left' : 'right'} ${fatigue ? 'fatigue' : 'skill'} ${allowed ? exact ? 'exact' : 'estimated' : 'hidden'}`}
+    role="img" aria-label={`${label}: ${description}`}>
+    {allowed ? <span className="tlg-ace-attribute-fill" style={{ insetInlineStart: `${low}%`, width: `${Math.max(0, high-low)}%` }} /> : <span className="tlg-ace-attribute-hidden">—</span>}
+  </div>
+}
+
+function ConditionBar({ person, field, side }: { person: Person; field: 'fatigue'|'focus'|'confidence'; side: 0|1 }) {
+  const value = person.visibility === 'own' ? person[field]
+    : field === 'fatigue' ? person.fatigue_range ?? observedFatigue[person.fatigue_label ?? ''] : null
+  return <AttributeBar value={value} person={person} side={side} label={field} fatigue={field==='fatigue'} />
+}
 const pct = (n:number,d:number) => d ? `${Math.round(n/d*100)}% (${n}/${d})` : '—'
 const rows: [string,(s:Stats)=>string][] = [
  ['Points won',s=>String(s.points)],['Aces',s=>String(s.aces)],['Double faults',s=>String(s.double_faults)],['Winners',s=>String(s.winners)],['Unforced errors',s=>String(s.unforced_errors)],
@@ -46,15 +75,13 @@ export default function AceLiveInsights({matchId,names,visiblePoints,ownSide}:{m
      {people&&<div className="tlg-ace-analysis-panel">
        <h4>Player condition</h4>
        <table><thead><tr><th>{names[0]}</th><th>Condition</th><th>{names[1]}</th></tr></thead><tbody>
-       <tr><td>{people[0].visibility==='own'?format(people[0].fatigue):people[0].fatigue_range?format(people[0].fatigue_range):people[0].fatigue_label??'—'}</td><th scope="row">Fatigue / 100</th><td>{people[1].visibility==='own'?format(people[1].fatigue):people[1].fatigue_range?format(people[1].fatigue_range):people[1].fatigue_label??'—'}</td></tr>
-       <tr><td>{format(people[0].focus)}</td><th scope="row">Focus</th><td>{format(people[1].focus)}</td></tr>
-       <tr><td>{format(people[0].confidence)}</td><th scope="row">Confidence</th><td>{format(people[1].confidence)}</td></tr>
+       {(['fatigue','focus','confidence'] as const).map(field=><tr key={field}><td><ConditionBar person={people[0]} field={field} side={0}/></td><th scope="row">{field==='fatigue'?'Fatigue':field==='focus'?'Focus':'Confidence'}</th><td><ConditionBar person={people[1]} field={field} side={1}/></td></tr>)}
        </tbody></table>
-       <p>Own condition reflects the last revealed point. Opponent fatigue is an observation or scouting estimate; private mental values are hidden.</p>
+       <p>Longer fatigue bars mean more tiredness. Solid bars show your own values; striped bands show the estimated range for your opponent. Hidden information is marked with a dash.</p>
        <button className="tlg-ace-insights-toggle" type="button" aria-expanded={showSkills} onClick={()=>setShowSkills(v=>!v)}>{showSkills?'Hide':'Show'} skill comparison</button>
        {showSkills&&<><table><thead><tr><th>{names[0]}</th><th>Match-start skills</th><th>{names[1]}</th></tr></thead><tbody>
-       {skills.map(([key,label])=><tr key={key}><td>{format(people[0].skills[key])}</td><th scope="row">{label}</th><td>{format(people[1].skills[key])}</td></tr>)}
-       </tbody></table><p>{people.some(p=>p.visibility==='scouted')?`Opponent scouting confidence: ${people.find(p=>p.visibility==='scouted')?.scouting_confidence??'—'}%. Estimated skill bands, not exact ratings.`:'Hire a Performance Analyst to unlock estimated opponent skills. Exact opponent attributes are hidden.'}</p></>}
+       {skills.map(([key,label])=><tr key={key}><td><AttributeBar value={people[0].skills[key]} person={people[0]} side={0} label={label}/></td><th scope="row">{label}</th><td><AttributeBar value={people[1].skills[key]} person={people[1]} side={1} label={label}/></td></tr>)}
+       </tbody></table><p>{people.some(p=>p.visibility==='scouted')?'Opponent skill bands become narrower with better scouting. No exact ratings are displayed.':'Hire a Performance Analyst to unlock estimated opponent skills. Exact opponent attributes are hidden.'}</p></>}
      </div>}
    </div></>}
  </section>
