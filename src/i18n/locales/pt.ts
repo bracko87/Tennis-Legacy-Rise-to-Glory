@@ -2617,6 +2617,11 @@ export const portugueseTranslations = {
     historyAria: 'Histórico de desenvolvimento técnico, físico e de preparação',
   },
   overviewPage: {
+    equipmentStrings: "Cordas",
+    privateLifeAccess: "Acessar",
+    privateLifePrevious: "Ativo anterior",
+    privateLifeNext: "Próximo ativo",
+    privateLifeHoldings: "{{count}} posições",
     extra: {
       "atAGlance": "Torneio em resumo",
       "prizePool": "Prémios monetários",

@@ -1923,6 +1923,11 @@ export default {
     historyAria: 'Istorija razvoja tehnike, fizičkih sposobnosti i spremnosti',
   },
   overviewPage: {
+    equipmentStrings: "Žice",
+    privateLifeAccess: "Pristup",
+    privateLifePrevious: "Prethodna imovina",
+    privateLifeNext: "Sledeća imovina",
+    privateLifeHoldings: "{{count}} pozicija",
     extra: {
       "atAGlance": "Turnir na prvi pogled",
       "prizePool": "Nagradni fond",

@@ -3752,6 +3752,11 @@ export default {
     historyAria: 'Technischer, körperlicher und Bereitschaftsverlauf',
   },
   overviewPage: {
+    equipmentStrings: "Saiten",
+    privateLifeAccess: "Zugriff",
+    privateLifePrevious: "Vorheriger Besitz",
+    privateLifeNext: "Nächster Besitz",
+    privateLifeHoldings: "{{count}} Positionen",
     extra: {
       "atAGlance": "Turnier im Überblick",
       "prizePool": "Preisgeld",

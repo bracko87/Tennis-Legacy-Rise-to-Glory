@@ -3752,6 +3752,11 @@ export default {
     historyAria: "Historial de desarrollo técnico, físico y de preparación",
   },
   overviewPage: {
+    equipmentStrings: "Cuerdas",
+    privateLifeAccess: "Acceder",
+    privateLifePrevious: "Activo anterior",
+    privateLifeNext: "Siguiente activo",
+    privateLifeHoldings: "{{count}} posiciones",
     extra: {
       "atAGlance": "El torneo de un vistazo",
       "prizePool": "Bolsa de premios",

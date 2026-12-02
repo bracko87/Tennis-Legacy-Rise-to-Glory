@@ -3752,6 +3752,11 @@ export default {
     historyAria: 'Technical, physical and readiness development history',
   },
   overviewPage: {
+    equipmentStrings: "Strings",
+    privateLifeAccess: "Access",
+    privateLifePrevious: "Previous asset",
+    privateLifeNext: "Next asset",
+    privateLifeHoldings: "{{count}} holdings",
     extra: {
       "atAGlance": "Tournament at a glance",
       "prizePool": "Prize pool",

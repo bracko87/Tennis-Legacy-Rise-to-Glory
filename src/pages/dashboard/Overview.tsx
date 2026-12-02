@@ -28,7 +28,7 @@ import Season2Week1PreRegistration from '../../components/season/Season2Week1Pre
 import usePlayerAvatarUrl from '../../hooks/usePlayerAvatarUrl'
 import { useGameClock } from '../../hooks/useGameClock'
 import { useLocalization } from '../../i18n/LocalizationProvider'
-import { localizeNotification } from '../../i18n/notificationLocalization'
+import PrivateLifeOverviewCard from '../../components/dashboard/PrivateLifeOverviewCard'
 import { supabase } from '../../lib/supabase'
 import '../../styles/overview-dashboard.css'
 
@@ -495,7 +495,7 @@ export default function OverviewPage() {
 
           <section className="tlg-overview-news-grid">
             <GameNewsCard items={gameNews} />
-            <CareerNewsCard items={dashboard.career_news} />
+            <PrivateLifeOverviewCard key={dashboard.player.id} playerId={dashboard.player.id} />
           </section>
 
           <section className="tlg-overview-quick-panel">
@@ -836,9 +836,25 @@ function OperationsCard({ dashboard, equipmentAverage }: { dashboard: OverviewDa
   const money = (value: number | null | undefined) => formatCurrency(Math.round(Number(value) || 0), 'USD')
 
   return (
-    <article className="tlg-overview-panel tlg-overview-compact-panel">
+    <article className="tlg-overview-panel tlg-overview-compact-panel tlg-overview-operations-card">
       <div className="tlg-overview-panel-head"><div><span>{t('overviewPage.careerOperationsEyebrow')}</span><h3>{t('overviewPage.gearTeamClub')}</h3></div></div>
       <OperationRow icon={<ShoppingBag size={15} />} title={t('overviewPage.equipment')} value={t('overviewPage.condition', { value: equipmentAverage })} detail={loadout?.racket ? `${loadout.racket.item.brand} ${loadout.racket.item.model}` : t('overviewPage.noRacket')} to="/game/equipment" />
+      <Link to="/game/equipment" className="tlg-overview-equipment-conditions">
+        {([
+          [t('equipmentPage.categories.racket'), loadout?.racket],
+          [t('overviewPage.equipmentStrings', { defaultValue: 'Strings' }), loadout?.string],
+          [t('equipmentPage.categories.shoes'), loadout?.shoes],
+        ] as const).map(([label, slot]) => {
+          const value = slot && Number.isFinite(Number(slot.condition)) ? Math.max(0, Math.min(100, Number(slot.condition))) : null
+          return <div key={label} title={slot ? `${slot.item.brand} ${slot.item.model}` : undefined}>
+            <span>{label}</span>
+            <div className="tlg-equipment-condition-track" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value ?? undefined} aria-valuetext={value === null ? '—' : `${Math.round(value)}%`}>
+              <i className={value !== null && value < 20 ? 'critical' : value !== null && value < 50 ? 'warning' : ''} style={{ width: `${value ?? 0}%` }} />
+            </div>
+            <strong>{value === null ? '—' : `${Math.round(value)}%`}</strong>
+          </div>
+        })}
+      </Link>
       <OperationRow icon={<Users size={15} />} title={t('overviewPage.staff')} value={t('overviewPage.activeCount', { count: dashboard.staff.active_count })} detail={t('overviewPage.weeklyPayrollShort', { amount: money(dashboard.staff.weekly_payroll) })} to="/game/staff" />
       <OperationRow icon={<ShieldCheck size={15} />} title={t('overviewPage.tennisClub')} value={club?.name ?? t('overviewPage.noClub')} detail={club ? t('overviewPage.clubDetail', { points: formatNumber(club.points), count: club.member_count }) : t('overviewPage.coinsAvailable', { count: formatNumber(dashboard.club.coins_balance) })} to="/game/tennis-club" />
     </article>
@@ -874,29 +890,6 @@ function GameNewsCard({ items }: { items: GameNewsItem[] }) {
         }) : <EmptyCard text={t('overviewPage.noTourMatches')} />}
       </div>
       <RealWorldTennisNews />
-    </article>
-  )
-}
-
-function CareerNewsCard({ items }: { items: CareerNewsItem[] }) {
-  const { t } = useTranslation()
-
-  return (
-    <article className="tlg-overview-panel">
-      <div className="tlg-overview-panel-head"><div><span>{t('overviewPage.careerNews')}</span><h3>{t('overviewPage.latestUpdates')}</h3></div><Link className="tlg-overview-link" to="/game/notifications">{t('overviewPage.notifications')} <ChevronRight size={14} /></Link></div>
-      <div className="tlg-overview-career-news">
-        {items.length ? items.map((item) => {
-          const localized = localizeNotification(item, t)
-          return (
-            <div key={item.id} className={item.read_at ? '' : 'unread'}>
-              <span>{item.read_at ? t('overviewPage.update') : t('overviewPage.new')}</span>
-              <strong>{localized.title}</strong>
-              <p>{localized.message}</p>
-              {item.route && <Link to={item.route}>{t('overviewPage.open')} <ChevronRight size={13} /></Link>}
-            </div>
-          )
-        }) : <div className="tlg-overview-no-news"><ShieldCheck size={22} /><strong>{t('overviewPage.allCaughtUp')}</strong><p>{t('overviewPage.noCareerNews')}</p></div>}
-      </div>
     </article>
   )
 }
