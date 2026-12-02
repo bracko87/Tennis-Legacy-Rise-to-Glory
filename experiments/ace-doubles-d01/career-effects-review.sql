@@ -17,7 +17,7 @@ begin
     select * into s from public.player_skills where player_id=v_player for update;
     if s.player_id is null then continue; end if;
     v_win:=(new.winner_team_id=t1.id and v_player in (t1.player1_id,t1.player2_id)) or (new.winner_team_id=t2.id and v_player in (t2.player1_id,t2.player2_id));
-    v_gain:=greatest(3,round(public.calculate_match_fatigue_v2(greatest(20,coalesce(new.actual_duration_minutes,90)),greatest(2,coalesce(new.sets_played,2)),greatest(6,coalesce(new.games_played,20)),s.fitness,s.stamina,s.recovery,v_surface)*v_fatigue_mult));
+    v_gain:=greatest(3,round(public.calculate_match_fatigue_v2(greatest(20,coalesce(new.actual_duration_minutes,90)),greatest(2,coalesce(new.sets_played,2))::smallint,greatest(6,coalesce(new.games_played,20)),s.fitness,s.stamina,s.recovery,v_surface)*v_fatigue_mult));
     v_after:=least(100,s.fatigue+v_gain)::smallint;
     update public.player_skills set fatigue=v_after,sharpness=least(100,s.sharpness+1),morale=greatest(1,least(100,s.morale+case when v_win then 1 else -1 end)),confidence=greatest(1,least(100,s.confidence+case when v_win then 2 else -1 end)),updated_at=now() where player_id=v_player;
     insert into public.player_doubles_match_condition_events(doubles_match_id,player_id,outcome,surface,estimated_match_minutes,sets_played,games_played,fatigue_before,fatigue_after)
