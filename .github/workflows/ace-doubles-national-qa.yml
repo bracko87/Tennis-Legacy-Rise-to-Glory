@@ -483,3 +483,37 @@ jobs:
           cd experiments/ace-doubles-d01
           node --check rehearse-installation.mjs
           node verify-n03o-guard.mjs
+
+  replay-authorization-sql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: isolated_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify fail-closed archive access and identity
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: isolated_test_only
+        run: |
+          cd experiments/ace-doubles-d01
+          psql -X -v ON_ERROR_STOP=1 -f n03-fixture.sql -f archive-settlement-review.sql -f n03r-replay-fixture.sql -f replay-authorization-hardening-review.sql
+          node verify-n03r-replay.cjs
