@@ -67,10 +67,10 @@ async function main(){
  const seen=new Set();let rounds=0;const start=Date.now();let hostedClaims=0,peakRoundMs=0;
  // Check a paused clock freezes every active job and rejects claims, then resumes all jobs.
  if(capacity===25){
-  sql('UPDATE public.game_clock SET speed_multiplier=0 WHERE id=1');
+  sql('UPDATE public.game_clock SET is_paused=true WHERE id=1');
   assert.equal(sql("SELECT count(*) FROM ace_runtime_private.live_jobs WHERE status='active' AND clock_paused_at IS NOT NULL"),String(capacity));
   assert.equal(await rpc('ace_live_claim_v1',{}),null);
-  sql('UPDATE public.game_clock SET speed_multiplier=2 WHERE id=1');
+  sql('UPDATE public.game_clock SET is_paused=false WHERE id=1');
   assert.equal(sql("SELECT count(*) FROM ace_runtime_private.live_jobs WHERE status='active' AND clock_paused_at IS NULL"),String(capacity));
  }
  while(count()&&rounds++<100){
