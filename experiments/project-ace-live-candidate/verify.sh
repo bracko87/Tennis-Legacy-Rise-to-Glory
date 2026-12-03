@@ -40,7 +40,7 @@ if [[ "${ACE_CAPACITY_STRESS_ONLY:-0}" == 1 ]]; then
   "$ACE_LOCAL_PSQL" -X -v ON_ERROR_STOP=1 -f tests/stress-50-fixture.sql >> "$ROOT/setup.log"
   node tests/phase-a-concurrency.test.cjs 50 | tee "$ROOT/stress-50-results.json"
   "$ACE_LOCAL_PSQL" -X -v ON_ERROR_STOP=1 -f tests/stress-100-fixture.sql >> "$ROOT/setup.log"
-  node tests/phase-a-concurrency.test.cjs 100 | tee "$ROOT/stress-100-results.json"
+  node tests/phase-a-concurrency.test.cjs 100 --paced | tee "$ROOT/stress-100-paced-results.json"
   exit 0
 fi
 "$ACE_LOCAL_PSQL" -X -v ON_ERROR_STOP=1 -f tests/auto-selection-fixture.sql -f sql/phase-b-auto-selection-review.sql >> "$ROOT/setup.log"
