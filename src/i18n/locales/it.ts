@@ -3309,6 +3309,53 @@ export default {
     }
   },
   "tournamentDoublesPage": {
+    matchDetails: {
+      "metric": {
+        "aces": "Ace",
+        "doubleFaults": "Doppi falli",
+        "firstServesIn": "Prime di servizio in campo",
+        "firstServePointsWon": "Punti vinti con la prima",
+        "secondServePointsWon": "Punti vinti con la seconda",
+        "returnPointsWon": "Punti vinti in risposta",
+        "winners": "Vincenti",
+        "forcedErrors": "Errori forzati",
+        "unforcedErrors": "Errori non forzati",
+        "breakPointsConverted": "Palle break convertite",
+        "breakPointsSaved": "Palle break salvate",
+        "netPointsWon": "Punti vinti a rete",
+        "serviceGamesHeld": "Turni di servizio tenuti"
+      },
+      "outcome": {
+        "ace": "Ace",
+        "doubleFault": "Doppio fallo",
+        "winner": "Vincente",
+        "forcedError": "Errore forzato",
+        "unforcedError": "Errore non forzato"
+      },
+      "title": "Riepilogo dell'incontro",
+      "team": "Coppia",
+      "result": "Risultato",
+      "noScore": "Non è disponibile un punteggio dei set verificato per questo incontro.",
+      "loadingReplay": "Caricamento dell'archivio…",
+      "noReplay": "Non è disponibile una riproduzione storica verificata.",
+      "close": "Chiudi",
+      "teamStats": "Statistiche delle coppie",
+      "totalPoints": "Totale punti vinti",
+      "statistic": "Statistica",
+      "playerStats": "Statistiche individuali",
+      "hideReplay": "Nascondi replay",
+      "replay": "Replay dell'incontro",
+      "historical": "Replay storico · incontro precalcolato",
+      "games": "Game",
+      "points": "Punti",
+      "ready": "Pronto per la riproduzione",
+      "position": "Posizione del replay",
+      "restart": "Ricomincia",
+      "pause": "Pausa",
+      "play": "Riproduci",
+      "nextPoint": "Punto successivo",
+      "speed": "Velocità di riproduzione"
+    },
     "title": "Doppio",
     "loadingSubtitle": "Caricamento del doppio del torneo",
     "subtitle": "Doppio del torneo",
@@ -4771,6 +4818,7 @@ export default {
       "noPay": "Nessuna carica acquistabile"
     },
     "competition": {
+      openSinglesMatch: "Apri incontro di singolare",
       "loading": "Caricamento dei dati delle competizioni nazionali…",
       "unavailable": "I dati delle competizioni nazionali saranno disponibili dopo l'iscrizione alla federazione.",
       "seasonBuilding": "Stagione 1 · Formazione delle federazioni e amichevoli",
