@@ -8,12 +8,11 @@ import {
   Dumbbell,
   LockKeyhole,
   Medal,
-  ShieldCheck,
   ShoppingBag,
   Trophy,
   Users,
 } from 'lucide-react'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
@@ -370,16 +369,10 @@ export default function OverviewPage() {
     return () => { mounted = false; window.clearInterval(timer); document.removeEventListener('visibilitychange', onVisible) }
   }, [])
 
-  const equipment = dashboard?.equipment?.loadout
   const latestFinance = dashboard?.finance?.recent_transactions?.slice(0, 3) ?? []
   const todayTournaments = dashboard?.today_tournaments?.slice(0, 6) ?? []
   const gameNews = dashboard?.game_news?.slice(0, 5) ?? []
   const money = (value: number | null | undefined) => formatCurrency(Math.round(Number(value) || 0), 'USD')
-
-  const equipmentAverage = useMemo(() => {
-    const values = [equipment?.racket, equipment?.shoes, equipment?.apparel, ...(equipment?.accessories ?? [])].map(equipmentCondition).filter((value): value is number => value !== null)
-    return values.length ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length) : null
-  }, [equipment])
 
   return (
     <GameLayout title={t('overviewPage.title')} subtitle={t('overviewPage.subtitle')}>
@@ -497,7 +490,7 @@ export default function OverviewPage() {
           <section className="tlg-overview-three-grid">
             <PlayerFormCard stats={dashboard.season_stats} />
             <ReadinessCard training={dashboard.training} />
-            <OperationsCard dashboard={dashboard} equipmentAverage={equipmentAverage} />
+            <OperationsCard dashboard={dashboard} />
           </section>
 
           <section className="tlg-overview-news-grid">
@@ -835,17 +828,16 @@ function ReadinessCard({ training }: { training: TrainingSummary }) {
   )
 }
 
-function OperationsCard({ dashboard, equipmentAverage }: { dashboard: OverviewDashboard; equipmentAverage: number | null }) {
+function OperationsCard({ dashboard }: { dashboard: OverviewDashboard }) {
   const { t } = useTranslation()
-  const { formatCurrency, formatNumber } = useLocalization()
+  const { formatCurrency } = useLocalization()
   const loadout = dashboard.equipment?.loadout
-  const club = dashboard.club?.club
   const money = (value: number | null | undefined) => formatCurrency(Math.round(Number(value) || 0), 'USD')
 
   return (
     <article className="tlg-overview-panel tlg-overview-compact-panel tlg-overview-operations-card">
-      <div className="tlg-overview-panel-head"><div><span>{t('overviewPage.careerOperationsEyebrow')}</span><h3>{t('overviewPage.gearTeamClub')}</h3></div></div>
-      <OperationRow icon={<ShoppingBag size={15} />} title={t('overviewPage.equipment')} value={equipmentAverage === null ? '—' : t('overviewPage.condition', { value: equipmentAverage })} detail={loadout?.racket ? `${loadout.racket.item.brand} ${loadout.racket.item.model}` : t('overviewPage.noRacket')} to="/game/equipment" />
+      <div className="tlg-overview-panel-head"><div><span>{t('overviewPage.careerOperationsEyebrow')}</span><h3>{t('overviewPage.equipment')} & {t('overviewPage.staff')}</h3></div></div>
+      <OperationRow icon={<ShoppingBag size={15} />} title={t('overviewPage.equipment')} detail={loadout?.racket ? `${loadout.racket.item.brand} ${loadout.racket.item.model}` : t('overviewPage.noRacket')} to="/game/equipment" />
       <Link to="/game/equipment" className="tlg-overview-equipment-conditions">
         {([
           [t('equipmentPage.categories.racket'), loadout?.racket] as const,
@@ -859,12 +851,10 @@ function OperationsCard({ dashboard, equipmentAverage }: { dashboard: OverviewDa
             <div className="tlg-equipment-condition-track" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value ?? undefined} aria-valuetext={value === null ? t('equipmentPage.ui.summary.notEquipped') : equipmentConditionText(value)}>
               <i className={value !== null && value < 20 ? 'critical' : value !== null && value < 50 ? 'warning' : ''} style={{ width: `${value ?? 0}%` }} />
             </div>
-            <strong>{value === null ? '—' : equipmentConditionText(value)}</strong>
           </div>
         })}
       </Link>
-      <OperationRow icon={<Users size={15} />} title={t('overviewPage.staff')} value={t('overviewPage.activeCount', { count: dashboard.staff.active_count })} detail={t('overviewPage.weeklyPayrollShort', { amount: money(dashboard.staff.weekly_payroll) })} to="/game/staff" />
-      <OperationRow icon={<ShieldCheck size={15} />} title={t('overviewPage.tennisClub')} value={club?.name ?? t('overviewPage.noClub')} detail={club ? t('overviewPage.clubDetail', { points: formatNumber(club.points), count: club.member_count }) : t('overviewPage.coinsAvailable', { count: formatNumber(dashboard.club.coins_balance) })} to="/game/tennis-club" />
+      <OperationRow icon={<Users size={15} />} title={t('overviewPage.staff')} value={t('overviewPage.weeklyPayrollShort', { amount: money(dashboard.staff.weekly_payroll) })} to="/game/staff" />
     </article>
   )
 }
@@ -911,8 +901,8 @@ function MetricBar({ label, value, inverse = false }: { label: string; value: nu
   return <div><div><span>{label}</span><strong>{Math.round(bounded)}</strong></div><div className={`bar${inverse ? ' inverse' : ''}`}><i style={{ width: `${bounded}%` }} /></div></div>
 }
 
-function OperationRow({ icon, title, value, detail, to }: { icon: ReactNode; title: string; value: string; detail: string; to: string }) {
-  return <Link className="tlg-overview-operation" to={to}><span className="icon">{icon}</span><div><strong>{title}</strong><small>{detail}</small></div><b>{value}</b><ChevronRight size={14} /></Link>
+function OperationRow({ icon, title, value, detail, to }: { icon: ReactNode; title: string; value?: string; detail?: string; to: string }) {
+  return <Link className="tlg-overview-operation" to={to}><span className="icon">{icon}</span><div><strong>{title}</strong>{detail && <small>{detail}</small>}</div>{value && <b>{value}</b>}<ChevronRight size={14} /></Link>
 }
 
 function EmptyCard({ text }: { text: string }) {

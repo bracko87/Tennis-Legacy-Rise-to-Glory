@@ -101,9 +101,15 @@ function resultForPlayer(match: DrawMatch, playerId: string) {
   const own = playerIsOne ? match.player1_set_scores : match.player2_set_scores
   const opponent = playerIsOne ? match.player2_set_scores : match.player1_set_scores
   if (own.length > 0 && own.length === opponent.length) {
-    return own.map((games, index) => `${games}–${opponent[index]}`).join('  ')
+    const setWon = (won: number, lost: number) =>
+      (won === 6 && lost <= 4) || (won === 7 && (lost === 5 || lost === 6)) || (won >= 8 && won - lost >= 2)
+    const ownSets = own.filter((games, index) => setWon(games, opponent[index])).length
+    const opponentSets = opponent.filter((games, index) => setWon(games, own[index])).length
+    const allSetsComplete = ownSets + opponentSets === own.length
+    const agreesWithWinner = match.winner_id === playerId ? ownSets > opponentSets : opponentSets > ownSets
+    if (allSetsComplete && match.winner_id && agreesWithWinner) return `${ownSets}–${opponentSets}`
   }
-  return match.winner_id === playerId ? 'W' : 'L'
+  return match.winner_id ? (match.winner_id === playerId ? 'W' : 'L') : '—'
 }
 
 function opponentForPlayer(match: DrawMatch, playerId: string) {
@@ -122,8 +128,10 @@ function RoadSide({ match, playerId, align }: { match: DrawMatch | null; playerI
   const { t } = useTranslation()
   if (!match || !playerId) return <div className={`tlg-real-road-side ${align} empty`}>—</div>
   const opponent = opponentForPlayer(match, playerId)
+  const resultClass = match.match_status === 'bye' || !match.winner_id ? '' : match.winner_id === playerId ? ' win' : ' loss'
+  const result = <span className={`tlg-real-road-result${resultClass}`}>{resultForPlayer(match, playerId)}</span>
   if (!opponent) {
-    return <div className={`tlg-real-road-side ${align}`}><span className="tlg-real-road-bye">{t('tournamentPage.enhancements.road.bye')}</span><strong>{resultForPlayer(match, playerId)}</strong></div>
+    return <div className={`tlg-real-road-side ${align}`}><span className="tlg-real-road-bye">{t('tournamentPage.enhancements.road.bye')}</span>{result}</div>
   }
   return (
     <div className={`tlg-real-road-side ${align}`}>
@@ -131,7 +139,7 @@ function RoadSide({ match, playerId, align }: { match: DrawMatch | null; playerI
         <CountryFlag countryCode={opponent.country_code ?? ''} countryName={opponent.country_code ?? ''} width={20} height={14} />
         <b>{fullName(opponent.first_name, opponent.last_name)}</b>
       </span>
-      <strong>{resultForPlayer(match, playerId)}</strong>
+      {result}
     </div>
   )
 }
