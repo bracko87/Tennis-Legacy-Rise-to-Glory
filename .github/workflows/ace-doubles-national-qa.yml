@@ -395,6 +395,7 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f tests/fixture.sql -f tests/archived-core.sql -f tests/production-replay-triggers.sql -f sql/stage-runtime-review.sql -f sql/attach-routing-review.sql -f tests/hosted-net-fixture.sql -f sql/hosted-ticket-review.sql -f sql/phase-a-capacity-review.sql
           cd ../ace-doubles-d01
           psql -X -v ON_ERROR_STOP=1 -f n03j-ace-fixture.sql -f national-ace-runtime-review.sql -f national-coaching-review.sql
+          psql -X -v ON_ERROR_STOP=1 -f n03v-auto-compatibility.test.sql
           node verify-n03j.cjs
 
   doubles-browser:
