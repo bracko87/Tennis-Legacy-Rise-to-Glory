@@ -1,0 +1,7 @@
+# N03-Q2A — national doubles full-schema runtime evidence
+
+Operator terminal output supplied 2026-12-03 confirms the isolated PostgreSQL 17 national doubles runtime pilot passed. All 13 reviewed SQL and six worker/replay fingerprints verified. Schema restore, all 133 preflight checks, attachment and independent rollback passed before installing the candidate in the disposable database.
+
+Six artificial players (four nominated), national associations, clock and synthetic tie at 2:2 were seeded. National lineup reveal gate and actual scheduler reservation passed. Versioned worker stored a validated pre-calculated archive; no live doubles coaching, early appearance or early result. National replay access passed. Deciding rubber produced 3:2 tie result and 161 replay frames. Four appearances, four fatigue effects, four injury-risk records, standings and $1,000 appearance fees verified. No tour points/prizes and no duplicate settlement. Runtime exit code 0; disposable database removed; no production connection.
+
+Limitations: earlier singles outcomes were synthetic walkovers, not actual singles simulation. Synthetic authentication, local ownership and minimal artificial records are not production authentication or onboarding. National singles full-schema runtime acceptance and the missing-fixture-mapping replay authorization hardening remain outstanding. No production activation is authorized by this result.
