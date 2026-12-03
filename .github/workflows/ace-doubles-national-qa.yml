@@ -4,6 +4,8 @@ on:
     paths:
       - 'experiments/ace-doubles-d01/**'
       - 'src/lib/doubles*.mjs'
+      - 'src/i18n/locales/**'
+      - 'src/styles/tournament-doubles.css'
       - 'src/lib/national*Access.mjs'
       - 'src/lib/nationalDoublesOverview.mjs'
       - 'src/pages/dashboard/TournamentDoubles.tsx'
@@ -393,3 +395,22 @@ jobs:
           cd ../ace-doubles-d01
           psql -X -v ON_ERROR_STOP=1 -f n03j-ace-fixture.sql -f national-ace-runtime-review.sql -f national-coaching-review.sql
           node verify-n03j.cjs
+
+  doubles-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - name: Install isolated pinned browser test runner
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ace-browser" --save-exact --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/ace-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Verify real React doubles components and locale coverage
+        run: |
+          ACE_BROWSER_PLAYWRIGHT="$RUNNER_TEMP/ace-browser/node_modules/playwright/index.mjs" node experiments/ace-doubles-d01/verify-n03l-browser.mjs
