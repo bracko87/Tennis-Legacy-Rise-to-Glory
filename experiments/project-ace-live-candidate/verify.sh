@@ -48,4 +48,4 @@ node tests/auto-selection.test.cjs | tee "$ROOT/phase-b-results.json"
 
 # Preserve the original B1 fixture acceptance and run higher capacity in a second disposable database.
 "$PG_BIN/pg_ctl" -D "$ROOT/db" -m fast stop >/dev/null
-ACE_CAPACITY_STRESS_ONLY=1 bash "$0"
+ACE_CAPACITY_STRESS_ONLY=1 bash ./verify.sh
