@@ -6,7 +6,7 @@ const {cycle}=await import(pathToFileURL(process.argv[2]).href);
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const quote=v=>v==null?'NULL':"'"+String(v).replaceAll("'","''")+"'";
 function sql(s,role='postgres',bad=null){const p=spawnSync('psql',['-X','-qAt','-v','ON_ERROR_STOP=1'],{input:'SET ROLE '+role+'; SET statement_timeout=15000;\n'+s,encoding:'utf8',maxBuffer:20*1024*1024});if(bad){assert.notEqual(p.status,0);assert.match(p.stderr,bad);return;}assert.equal(p.status,0,p.stderr);return p.stdout.trim();}
-const call=(name,args=[],role='service_role')=>{const s=sql('SELECT '+name+'('+args.join(',')+');',role);return s?JSON.parse(s):null;};
+const call=(name,args=[],role='service_role')=>{const s=sql('SELECT '+name+'('+args.join(',')+');',role);return s==='t'?true:s==='f'?false:s?JSON.parse(s):null;};
 const issue=(probe=false)=>call('ace_doubles_review_private.enqueue_hosted_tick_v1',[probe?'true':'false'],'postgres');
 const route=n=>call('ace_doubles_review_private.route_due_v1',[quote(id(n))],'postgres');
 const ticket=()=>sql("SELECT headers->>'x-ace-doubles-ticket' FROM net.n03v_requests ORDER BY id DESC LIMIT 1;");
