@@ -32,3 +32,5 @@ node tests/live-sql.test.cjs | tee "$ROOT/results.json"
 echo 'PASS: isolated live canary routing and finalization review; no production action.'
 "$ACE_LOCAL_PSQL" -X -v ON_ERROR_STOP=1 -f sql/phase-a-capacity-review.sql >> "$ROOT/setup.log"
 node tests/phase-a-concurrency.test.cjs | tee "$ROOT/phase-a-results.json"
+"$ACE_LOCAL_PSQL" -X -v ON_ERROR_STOP=1 -f sql/phase-a2-ten-capacity-review.sql >> "$ROOT/setup.log"
+node tests/phase-a-concurrency.test.cjs 10 | tee "$ROOT/phase-a2-results.json"
