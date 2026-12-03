@@ -13,7 +13,7 @@ INSERT INTO public.tournament_schedule_slots VALUES(n03_id(81),3),(n03_id(82),3)
 CREATE TABLE public.player_skills(player_id uuid PRIMARY KEY,fatigue smallint,fitness smallint,stamina smallint,recovery smallint,sharpness int,morale int,confidence int,updated_at timestamptz);
 INSERT INTO public.player_skills SELECT n03_id(i),20,60,60,60,50,50,50,now() FROM generate_series(1,4) i;
 CREATE TABLE public.player_doubles_match_condition_events(doubles_match_id uuid,player_id uuid,outcome text,surface text,estimated_match_minutes int,sets_played int,games_played int,fatigue_before int,fatigue_after int,PRIMARY KEY(doubles_match_id,player_id));
-CREATE FUNCTION public.calculate_match_fatigue_v2(int,smallint,int,smallint,smallint,smallint,text) RETURNS integer LANGUAGE sql AS $ SELECT 20::integer $;
+CREATE FUNCTION public.calculate_match_fatigue_v2(int,smallint,int,smallint,smallint,smallint,text) RETURNS integer LANGUAGE sql AS $$ SELECT 20::integer $$;
 CREATE TABLE public.n03d_wear(match_id uuid,player_id uuid,surface text,multiplier numeric,PRIMARY KEY(match_id,player_id));
 CREATE FUNCTION public.apply_doubles_equipment_wear_v1(uuid,uuid,text,numeric) RETURNS jsonb LANGUAGE plpgsql AS $$ BEGIN INSERT INTO public.n03d_wear VALUES($2,$1,$3,$4);RETURN '{"status":"applied"}';END $$;
 CREATE TABLE public.tournament_doubles_ranking_point_rules(world text,category_code text,stage_code text,points int);
