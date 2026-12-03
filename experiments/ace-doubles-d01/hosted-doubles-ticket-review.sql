@@ -22,7 +22,7 @@ BEGIN
  IF p_probe THEN
   IF c.enabled OR EXISTS(SELECT 1 FROM ace_doubles_review_private.jobs WHERE status IN ('reserved','stored')) THEN RAISE EXCEPTION 'Hosted probe requires disabled, drained admission'; END IF;
  ELSIF NOT EXISTS(SELECT 1 FROM ace_doubles_review_private.jobs WHERE status IN ('reserved','stored'))
-  AND NOT (c.enabled AND EXISTS(SELECT 1 FROM ace_doubles_review_private.selection)) THEN RETURN NULL;
+  AND NOT (c.enabled AND EXISTS(SELECT 1 FROM ace_doubles_review_private.selection s JOIN public.tournament_doubles_matches m ON m.id=s.match_id WHERE m.status='scheduled' AND NOT EXISTS(SELECT 1 FROM ace_doubles_review_private.jobs j WHERE j.match_id=m.id))) THEN RETURN NULL;
  END IF;
  ticket:=encode(extensions.gen_random_bytes(32),'hex');
  UPDATE ace_doubles_review_private.hosted_control SET ticket_hash=encode(sha256(convert_to(ticket,'UTF8')),'hex'),ticket_expires_at=clock_timestamp()+interval '30 seconds',running_hash=NULL,running_until=NULL WHERE id;
