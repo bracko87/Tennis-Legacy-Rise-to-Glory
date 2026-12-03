@@ -13,7 +13,7 @@ BEGIN
  VALUES('aece0000-0000-4000-8000-000000000001','authenticated','authenticated','ace-historical-fixture@example.invalid',
  '{"provider":"email","providers":["email"]}'::jsonb,
  '{"username":"ace_replay_fixture","birthday_month":1,"birthday_day":1,"birthday_year":2000}'::jsonb,now(),now());
- INSERT INTO public.players(id,owner_user_id,world,first_name,last_name,country_code,player_type,moderation_status)
- VALUES('aece0000-0000-4000-8000-000000000002','aece0000-0000-4000-8000-000000000001','ATP','Aleksandar','Levnajic','DE','human','approved');
+ INSERT INTO public.players(id,owner_user_id,world,first_name,last_name,country_code,player_type,moderation_status,home_city)
+ VALUES('aece0000-0000-4000-8000-000000000002','aece0000-0000-4000-8000-000000000001','ATP','Aleksandar','Levnajic','DE','human','approved', (SELECT city FROM public.player_home_city_options WHERE country_code='DE' AND is_active ORDER BY sort_order,city LIMIT 1));
 END
 $fixture$;
