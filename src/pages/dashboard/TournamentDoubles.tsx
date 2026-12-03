@@ -425,7 +425,7 @@ function doublesBracketStatus(match: DoublesDrawMatch | undefined, side: 1 | 2, 
   return match.match_status === 'bye' ? t('tournamentDoublesPage.bracket.bye') : '—'
 }
 
-function DoublesPublishedDrawTree({ matches, teams, currentPlayerId, onOpenMatch }: { matches: DoublesDrawMatch[]; teams: TeamRow[]; currentPlayerId: string | null; onOpenMatch: (id: string) => void }) {
+export function DoublesPublishedDrawTree({ matches, teams, currentPlayerId, onOpenMatch }: { matches: DoublesDrawMatch[]; teams: TeamRow[]; currentPlayerId: string | null; onOpenMatch: (id: string) => void }) {
   const { t } = useTranslation()
   const firstRound = matches.filter((match) => match.round_number === 1)
   const first = firstRound[0]
