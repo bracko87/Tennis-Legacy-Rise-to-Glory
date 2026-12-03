@@ -1,0 +1,59 @@
+-- N03-K baseline schema contract. Read-only catalog SELECT, no user records.
+-- Run on the existing installation before any review attachment.
+WITH expected_columns(schema_name,table_name,columns) AS (VALUES
+ ('public','tournament_doubles_matches','id:uuid,competition_id:uuid,team1_id:uuid,team2_id:uuid,winner_team_id:uuid,status:text,round_number:smallint,scheduled_season_week:integer,scheduled_day:smallint,scheduled_start_minute:smallint,court_number:smallint,actual_duration_minutes:smallint,sets_played:smallint,games_played:integer,completion_reason:text,schedule_reason:text,simulation_metadata:jsonb,started_at:timestamp with time zone,completed_at:timestamp with time zone,updated_at:timestamp with time zone'),
+ ('public','tournament_doubles_teams','id:uuid,competition_id:uuid,player1_id:uuid,player2_id:uuid,world:text,status:text'),
+ ('public','tournament_matches','id:uuid,competition_id:uuid,player1_id:uuid,player2_id:uuid,winner_id:uuid,status:text,schedule_reason:text,scheduled_season_week:integer,court_number:smallint'),
+ ('public','players','id:uuid,owner_user_id:uuid,player_type:text,world:text,country_code:text'),
+ ('public','player_skills','player_id:uuid,serve:smallint,return_skill:smallint,volley:smallint,forehand:smallint,backhand:smallint,movement:smallint,stamina:smallint,focus:smallint,smash:smallint,fatigue:smallint,fitness:smallint,recovery:smallint'),
+ ('public','national_team_engine_competitions','fixture_id:uuid,competition_id:uuid'),
+ ('public','national_team_fixtures','id:uuid,home_association_id:uuid,away_association_id:uuid,status:text'),
+ ('public','national_team_fixture_match_slots','id:uuid,fixture_id:uuid,slot_order:smallint,discipline:text,status:text,engine_match_id:uuid,engine_doubles_match_id:uuid,home_player1_id:uuid,home_player2_id:uuid,away_player1_id:uuid,away_player2_id:uuid,winner_association_id:uuid'),
+ ('public','national_team_lineups','id:uuid,fixture_id:uuid,association_id:uuid,status:text,revealed_at_game_second:bigint'),
+ ('public','national_team_lineup_slots','lineup_id:uuid,slot_code:text,discipline:text,player_id:uuid'),
+ ('public','national_associations','id:uuid,world:text,country_code:text'),
+ ('public','national_association_memberships','association_id:uuid,player_id:uuid,status:text'),
+ ('public','tournament_doubles_settings','tournament_series_id:uuid,minimum_recovery_minutes:integer'),
+ ('public','tournament_world_competitions','id:uuid,tournament_edition_id:uuid'),
+ ('public','tournament_editions','id:uuid,tournament_series_id:uuid,season_number:integer'),
+ ('public','tournament_series','id:uuid,surface:text,category_code:text'),
+ ('auth','users','id:uuid,is_anonymous:boolean'),
+ ('ace_runtime_private','live_control','id:boolean,admission_enabled:boolean,worker_paused:boolean,worker_seen_at:timestamp with time zone,max_active_matches:integer'),
+ ('ace_runtime_private','live_jobs','match_id:uuid,status:text,revision:integer,checkpoint:jsonb,projection:jsonb,lease_until:timestamp with time zone,finished_game_second:bigint,capacity_slot:integer'),
+ ('ace_runtime_private','live_selection','match_id:uuid')
+), column_checks AS (
+ SELECT 'column' AS kind, schema_name||'.'||table_name||'.'||split_part(spec,':',1) AS object,
+ EXISTS(SELECT 1 FROM information_schema.columns c WHERE c.table_schema=e.schema_name AND c.table_name=e.table_name AND c.column_name=split_part(spec,':',1) AND c.data_type=split_part(spec,':',2)) AS passed
+ FROM expected_columns e CROSS JOIN LATERAL unnest(string_to_array(e.columns,',')) spec
+), expected_functions(signature,result_type,access) AS (VALUES
+ ('public.current_game_second_v1()','bigint','internal'),
+ ('public.doubles_match_game_second_v1(uuid)','bigint','internal'),
+ ('public.get_equipment_match_modifiers_readonly_v2(uuid,text)','jsonb','internal'),
+ ('public.get_effective_doubles_match_tactic_internal_v1(uuid,uuid)','jsonb','internal'),
+ ('public.player_tournament_blocked_by_health_v1(uuid,integer)','boolean','internal'),
+ ('public.simulate_doubles_match_v1(uuid)','jsonb','internal'),
+ ('public.process_due_doubles_matches_v1()','jsonb','internal'),
+ ('public.prepare_tournament_match_simulation_core_v1(uuid)','jsonb','internal'),
+ ('public.ensure_safe_singles_start_v1(uuid,bigint)','jsonb','internal'),
+ ('public.ace_live_coach_v1(uuid,uuid,integer,jsonb)','jsonb','authenticated'),
+ ('ace_runtime_private.resolve_snapshot(uuid)','jsonb','internal'),
+ ('ace_runtime_private.admit(uuid)','jsonb','internal'),
+ ('ace_runtime_private.is_selected(uuid)','boolean','internal'),
+ ('ace_runtime_private.clock_running()','boolean','internal'),
+ ('public.calculate_match_fatigue_v2(integer,smallint,integer,smallint,smallint,smallint,text)','numeric','signature')
+), function_checks AS (
+ SELECT 'function' kind,signature object,coalesce(pg_get_function_result(to_regprocedure(signature))=result_type AND CASE access
+ WHEN 'internal' THEN NOT has_function_privilege('authenticated',to_regprocedure(signature),'EXECUTE') AND NOT has_function_privilege('anon',to_regprocedure(signature),'EXECUTE')
+ WHEN 'authenticated' THEN has_function_privilege('authenticated',to_regprocedure(signature),'EXECUTE') AND NOT has_function_privilege('anon',to_regprocedure(signature),'EXECUTE')
+ ELSE true END,false) passed FROM expected_functions
+), expected_triggers(table_name,trigger_name,national_exclusion) AS (VALUES
+ ('tournament_doubles_matches','trg_advance_doubles_bracket_v1',true),
+ ('tournament_doubles_matches','trg_finalize_completed_doubles_match_v1',true),
+ ('tournament_doubles_matches','trg_apply_doubles_match_effects_v1',false),
+ ('tournament_doubles_matches','trg_sync_national_fixture_from_doubles_v1',false),
+ ('tournament_matches','trg_sync_national_fixture_from_singles_v1',false),
+ ('tournament_matches','ace_guard_active_match',false)
+), trigger_checks AS (
+ SELECT 'trigger' kind,e.table_name||'.'||e.trigger_name object,EXISTS(SELECT 1 FROM pg_trigger t WHERE t.tgrelid=to_regclass('public.'||e.table_name) AND t.tgname=e.trigger_name AND t.tgenabled IN ('O','A') AND (NOT e.national_exclusion OR pg_get_triggerdef(t.oid) ILIKE '%NOT is_national_team_engine_competition_v1%')) passed FROM expected_triggers e
+), checks AS (SELECT * FROM column_checks UNION ALL SELECT * FROM function_checks UNION ALL SELECT * FROM trigger_checks)
+SELECT kind,count(*)::int checked,count(*) FILTER(WHERE passed)::int passed,coalesce(jsonb_agg(object ORDER BY object) FILTER(WHERE NOT passed),'[]'::jsonb) failures FROM checks GROUP BY kind ORDER BY kind;
