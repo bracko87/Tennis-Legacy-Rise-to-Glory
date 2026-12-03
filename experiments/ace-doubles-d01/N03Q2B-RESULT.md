@@ -1,0 +1,7 @@
+# N03-Q2B — national singles full-schema runtime evidence
+
+Operator terminal output supplied 2026-12-03 confirms the isolated PostgreSQL 17 national singles runtime pilot passed. All 13 reviewed SQL and ten reviewed Ace singles worker fingerprints matched. Schema restore, 133 preflight checks, attachment and independent rollback passed before installing the candidate in the disposable database.
+
+Six artificial players (two nominated), clock and associations seeded at a synthetic 0:0 national tie; player and match triggers restored. Actual national singles admission, lineup reveal and worker heartbeat gates passed. Both player owners could coach; spectator and nonparticipant denied. Both tactical changes applied to actual worker checkpoint. Actual singles worker completed one rubber with 168 points and 196 replay events. Exact sets and statistics, national slot and appearances, fatigue, $500 fees, no tour prizes and idempotent settlement verified. Runtime exit code 0; disposable database removed; no production connection.
+
+Limitations: one rubber, synthetic Auth, local ownership and accelerated local coaching windows. This does not verify production authentication, full multi-rubber concurrency, or operational deployment. National doubles replay fail-closed authorization and final operational/security review remain release blockers. No production activation is authorized by this result.
