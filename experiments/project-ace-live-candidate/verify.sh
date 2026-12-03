@@ -22,7 +22,7 @@ export PGPASSFILE="$ROOT/empty.pgpass" ACE_LOCAL_PSQL="$PG_BIN/psql"
 cleanup(){ "$PG_BIN/pg_ctl" -D "$ROOT/db" -m fast stop >/dev/null 2>&1 || true; echo "Evidence: $ROOT"; }
 trap cleanup EXIT
 "$PG_BIN/initdb" -D "$ROOT/db" -U postgres -A trust --no-locale --encoding=UTF8 > "$ROOT/initdb.log"
-"$PG_BIN/pg_ctl" -D "$ROOT/db" -l "$ROOT/server.log" -o "-c listen_addresses='' -c unix_socket_directories='$ROOT/socket' -p 55439" -w start >/dev/null
+"$PG_BIN/pg_ctl" -D "$ROOT/db" -l "$ROOT/server.log" -o "-c listen_addresses='' -c unix_socket_directories='$ROOT/socket' -p 55439 -c max_connections=160" -w start >/dev/null
 "$ACE_LOCAL_PSQL" -X -v ON_ERROR_STOP=1 -f tests/fixture.sql -f tests/archived-core.sql -f tests/production-replay-triggers.sql -f sql/stage-runtime-review.sql -f sql/attach-routing-review.sql > "$ROOT/setup.log"
 echo 'PASS: inert staging and separate disabled routing attachment accepted.'
 "$ACE_LOCAL_PSQL" -X -v ON_ERROR_STOP=1 -f tests/hosted-net-fixture.sql -f sql/hosted-ticket-review.sql >> "$ROOT/setup.log"
@@ -36,5 +36,16 @@ node tests/phase-a-concurrency.test.cjs | tee "$ROOT/phase-a-results.json"
 node tests/phase-a-concurrency.test.cjs 10 | tee "$ROOT/phase-a2-results.json"
 "$ACE_LOCAL_PSQL" -X -v ON_ERROR_STOP=1 -f sql/phase-a3-25-capacity-review.sql >> "$ROOT/setup.log"
 node tests/phase-a-concurrency.test.cjs 25 | tee "$ROOT/phase-a3-results.json"
+if [[ "${ACE_CAPACITY_STRESS_ONLY:-0}" == 1 ]]; then
+  "$ACE_LOCAL_PSQL" -X -v ON_ERROR_STOP=1 -f tests/stress-50-fixture.sql >> "$ROOT/setup.log"
+  node tests/phase-a-concurrency.test.cjs 50 | tee "$ROOT/stress-50-results.json"
+  "$ACE_LOCAL_PSQL" -X -v ON_ERROR_STOP=1 -f tests/stress-100-fixture.sql >> "$ROOT/setup.log"
+  node tests/phase-a-concurrency.test.cjs 100 | tee "$ROOT/stress-100-results.json"
+  exit 0
+fi
 "$ACE_LOCAL_PSQL" -X -v ON_ERROR_STOP=1 -f tests/auto-selection-fixture.sql -f sql/phase-b-auto-selection-review.sql >> "$ROOT/setup.log"
 node tests/auto-selection.test.cjs | tee "$ROOT/phase-b-results.json"
+
+# Preserve the original B1 fixture acceptance and run higher capacity in a second disposable database.
+"$PG_BIN/pg_ctl" -D "$ROOT/db" -m fast stop >/dev/null
+ACE_CAPACITY_STRESS_ONLY=1 bash "$0"
