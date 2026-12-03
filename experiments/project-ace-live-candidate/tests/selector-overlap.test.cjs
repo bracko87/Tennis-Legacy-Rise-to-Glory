@@ -19,6 +19,8 @@ function main(){
  assert.match(sql('SELECT ace_runtime_private.auto_select_tick()','authenticated',true),/permission denied/i);
  assert.match(sql('UPDATE ace_runtime_private.live_control SET max_active_matches=101','postgres',true),/check constraint/i);
  assert.match(sql('UPDATE ace_runtime_private.live_control SET auto_remaining=162','postgres',true),/check constraint/i);
+ // Exclude the earlier B1 fixture competitions without changing selector logic.
+ sql('UPDATE public.tournament_competition_entry_cycles SET field_locked_at=NULL');
  const matches=Array.from({length:161},(_,i)=>id(100+i));
  const competition=i=>id(1+Math.floor(i/24));
  for(const comp of new Set(matches.map((_,i)=>competition(i))))sql(`INSERT INTO public.tournament_world_competitions(id,tournament_edition_id,world,status) VALUES('${comp}','00000000-0000-4000-8000-000000000004','WTA','in_progress'); INSERT INTO public.tournament_draw_publications VALUES('${comp}'); INSERT INTO public.tournament_competition_entry_cycles VALUES('${comp}',now());`);
@@ -43,6 +45,6 @@ function main(){
  assert.equal(activeCount(),100);assert.equal(budget(),61);assert.equal(select().status,'capacity_reserved');
  // The database is disposable; this test deliberately ends with 100 active jobs.
  // Do not simulate completion or reset them; the runner destroys the fixture.
- console.log(JSON.stringify({status:'PASS',first_wave_reserved:96,first_wave_active:96,second_wave_demand:65,second_wave_reserved:4,peak_occupied:100,peak_active:100,overflow_legacy:61,budget_remaining:61,first_selector_ms:firstMs,second_selector_ms:secondMs,scope:'disposable fixture; unchanged B1 selector, synthetic clock and finite budget; no settlement claim'}));
+ console.log(JSON.stringify({status:'PASS',first_wave_reserved:96,first_wave_active:96,second_wave_demand:65,second_wave_reserved:4,peak_occupied:100,peak_active:100,unreserved_overflow:61,legacy_route_sample:true,budget_remaining:61,first_selector_ms:firstMs,second_selector_ms:secondMs,scope:'disposable fixture; unchanged B1 selector, synthetic clock and finite budget; no settlement claim'}));
 }
 try{main()}catch(e){console.error(e.stack);process.exitCode=1}
