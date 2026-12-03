@@ -24,6 +24,6 @@ function simulateBalancedDoubles(input){
 function simulateModeratedDoubles(input){
  // A separate fatigue alternative, with explicit original range checks.
  if(!input?.teams||!Array.isArray(input.teams)||input.teams.some(t=>!Array.isArray(t)||t.some(p=>!Number.isFinite(p?.skills?.fatigue)||p.skills.fatigue<0||p.skills.fatigue>100)))throw Error('Invalid fatigue');
- return simulateBalancedDoubles({...input,teams:input.teams.map(t=>t.map(p=>({...p,skills:{...p.skills,fatigue:p.skills.fatigue*fatigueScale}})) )});
+ return {...simulateBalancedDoubles({...input,teams:input.teams.map(t=>t.map(p=>({...p,skills:{...p.skills,fatigue:p.skills.fatigue*fatigueScale}})) )}),profileModel:'d02-balance-review-2-moderated'};
 }
 module.exports={MODEL,simulateBalancedDoubles,simulateModeratedDoubles};
