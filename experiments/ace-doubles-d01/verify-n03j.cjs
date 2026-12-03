@@ -1,0 +1,58 @@
+'use strict';
+const assert=require('node:assert/strict'),{spawnSync}=require('node:child_process'),{tick}=require('../project-ace-live-candidate/worker/live-worker.cjs'),core=require('../project-ace-live-candidate/worker/worker-core.cjs');
+const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0'),match=id(9);
+const lit=v=>v==null?'NULL':"'"+String(v).replaceAll("'","''")+"'";
+const json=v=>v==null?'NULL':lit(JSON.stringify(v))+'::jsonb';
+function sql(s,role='postgres',uid=null,bad=null){const p=spawnSync('psql',['-X','-qAt','-v','ON_ERROR_STOP=1'],{input:'SET ROLE '+role+'; SET statement_timeout=15000; SET request.jwt.claim.sub='+lit(uid||'')+';\n'+s,encoding:'utf8',maxBuffer:20*1024*1024});if(bad){assert.notEqual(p.status,0);assert.match(p.stderr,bad);return;}assert.equal(p.status,0,p.stderr);return p.stdout.trim();}
+const parse=s=>s?JSON.parse(s):null;
+const rpc=async(name,a)=>{const head=[lit(a.p_match_id),lit(a.p_token),a.p_expected_revision,lit(a.p_expected_digest)];const args=name==='ace_live_claim_v1'?'':name==='ace_live_commit_v1'?[...head,json(a.p_checkpoint),json(a.p_projection)].join(','):head.join(',');return parse(sql('SELECT public.'+name+'('+args+');','service_role'));};
+const get=u=>parse(sql('SELECT public.ace_live_get_v1('+lit(match)+');','authenticated',id(u)));
+const coach=(u,p,rev,patch,bad=null)=>parse(sql('SELECT public.ace_live_coach_v1('+[lit(match),lit(id(p)),rev,json(patch)].join(',')+');','authenticated',id(u),bad));
+const advance=()=>sql("UPDATE ace_runtime_private.live_jobs SET reveal_at=clock_timestamp()-interval '2 seconds',next_at=clock_timestamp()-interval '1 second' WHERE match_id="+lit(match)+";");
+const cp=()=>parse(sql('SELECT checkpoint FROM ace_runtime_private.live_jobs WHERE match_id='+lit(match)+';'));
+async function main(){
+ assert.equal(sql('SELECT admission_enabled FROM ace_runtime_private.live_control;'),'f');
+ sql('INSERT INTO ace_runtime_private.live_selection VALUES('+lit(match)+');');
+ assert.equal(sql('SELECT ace_runtime_private.is_selected('+lit(match)+');'),'f');
+ sql('UPDATE ace_runtime_private.live_control SET admission_enabled=true;');
+ sql('UPDATE public.national_team_lineups SET revealed_at_game_second=NULL;');
+ assert.equal(sql('SELECT ace_runtime_private.is_selected('+lit(match)+');'),'f');
+ sql('UPDATE public.national_team_lineups SET revealed_at_game_second=10;');
+ assert.equal(sql('SELECT ace_runtime_private.is_selected('+lit(match)+');'),'t');
+ const start=()=>parse(sql('SELECT public.prepare_tournament_match_simulation_core_v1('+lit(match)+');'));
+ assert.equal(start().status,'ace_worker_unavailable');
+ assert.equal(await rpc('ace_live_claim_v1',{}),null);
+ assert.equal(start().status,'ace_admitted');
+ assert.equal(sql('SELECT status FROM public.tournament_matches WHERE id='+lit(match)+';'),'in_progress');
+ assert.equal((await tick(rpc)).revision,0);
+ assert.equal(get(11).own_side,0);assert.equal(get(12).own_side,1);assert.equal(get(13).own_side,null);
+ coach(13,1,0,{risk:'Aggressive'},/not player owner/i);
+ coach(11,2,0,{risk:'Aggressive'},/not player owner/i);
+ assert.equal(coach(11,1,0,{risk:'Aggressive'}).status,'accepted');
+ assert.equal(coach(12,2,0,{serve:'Safe first serve'}).status,'accepted');
+ const initial=cp(),expected=core.advance(initial,initial,[{side:0,patch:{risk:'Aggressive'}},{side:1,patch:{serve:'Safe first serve'}}]);
+ advance();assert.equal((await tick(rpc)).revision,1);assert.deepEqual(cp(),expected);
+ sql('UPDATE public.game_clock SET is_paused=true WHERE id=1;');
+ assert.equal(get(11).clock_paused,true);assert.equal(await rpc('ace_live_claim_v1',{}),null);
+ coach(11,1,1,{risk:'Safe'},/coaching window closed/i);
+ sql('UPDATE public.game_clock SET is_paused=false WHERE id=1;');
+ assert.equal(get(11).clock_paused,false);
+ sql('UPDATE ace_runtime_private.live_control SET admission_enabled=false;');
+ let r;for(let i=0;i<100;i++){advance();r=await tick(rpc);if(r?.status==='awaiting_settlement')break;}
+ assert.equal(r?.status,'awaiting_settlement');
+ assert.equal(sql('SELECT count(*) FROM public.tournament_match_simulations;'),'0');
+ advance();const claim=await rpc('ace_live_claim_v1',{});assert(claim.ready_to_settle);
+ const args={p_match_id:match,p_token:claim.lease_token,p_expected_revision:claim.revision,p_expected_digest:claim.checkpoint.sha256};
+ assert.equal((await rpc('ace_live_settle_v1',args)).status,'completed');assert.equal((await rpc('ace_live_settle_v1',args)).status,'already_completed');
+ assert.equal(sql('SELECT count(*) FROM public.tournament_match_simulations WHERE simulation_status=\'completed\';'),'1');
+ assert.equal(sql('SELECT count(*) FROM public.tournament_match_player_stats;'),'2');
+ assert.equal(sql('SELECT count(*) FROM public.fixture_completions;'),'1');
+ assert.equal(sql('SELECT count(*) FROM public.n03j_appearances;'),'2');
+ assert.equal(sql('SELECT count(*) FROM public.n03j_appearances WHERE won;'),'1');
+ assert.equal(sql("SELECT status FROM public.national_team_fixture_match_slots WHERE engine_match_id="+lit(match)+";"),'completed');
+ assert.equal(sql('SELECT home_match_wins+away_match_wins FROM public.national_team_fixtures;'),'1');
+ assert.equal(get(11).status,'complete');assert.equal(await rpc('ace_live_claim_v1',{}),null);
+ assert.equal(sql('SELECT count(*) FROM ace_runtime_private.live_coaching;'),'0');
+ console.log('N03-J real Ace worker national admission, two-owner coaching, pause, complete replay and national trigger PASS');
+}
+main().catch(e=>{console.error(e.stack);process.exitCode=1;});
