@@ -103,19 +103,20 @@
 .tlg-real-road-side {
   min-width: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) 32px;
   align-items: center;
   gap: 8px;
   padding: 8px 12px;
 }
 
 .tlg-real-road-side.right {
-  direction: rtl;
+  grid-template-columns: 32px minmax(0, 1fr);
 }
 
-.tlg-real-road-side.right > * {
-  direction: ltr;
-}
+.tlg-real-road-side.right > :first-child { grid-column: 2; grid-row: 1; text-align: right; }
+.tlg-real-road-side.right > .tlg-real-road-result { grid-column: 1; grid-row: 1; }
+.tlg-real-road-side.right .tlg-real-road-opponent { flex-direction: row-reverse; }
+.tlg-real-road-opponent > :first-child { flex-shrink: 0; }
 
 .tlg-real-road-side.empty {
   display: block;
@@ -140,12 +141,16 @@
   white-space: nowrap;
 }
 
-.tlg-real-road-side > strong {
-  color: #102f49;
-  font-size: .64rem;
-  font-weight: 850;
+.tlg-real-road-result {
+  color: #536d7f;
+  font-size: .72rem;
+  font-weight: 400;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.tlg-real-road-result.win { color: #177c55; }
+.tlg-real-road-result.loss { color: #bf3535; }
 
 .tlg-real-road-bye {
   color: #7f92a0;
@@ -301,8 +306,8 @@
   }
 
   .tlg-real-road-opponent b,
-  .tlg-real-road-side > strong {
-    font-size: .57rem;
+  .tlg-real-road-result {
+    font-size: .64rem;
   }
 
   .tlg-real-h2h-list > div {

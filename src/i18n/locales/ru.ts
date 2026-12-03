@@ -1404,6 +1404,15 @@ const russianTranslations = {
     }
   },
   "overviewPage": {
+    "privateLifeProperties": "Квартиры и дома",
+    "privateLifeTransport": "Автомобили, яхты и частные самолёты",
+    "privateLifeNoInvestments": "Пока нет инвестиций",
+    "privateLifeExplore": "Открыть личную жизнь",
+    "equipmentStrings": "Струны",
+    "privateLifeAccess": "Доступ",
+    "privateLifePrevious": "Предыдущий актив",
+    "privateLifeNext": "Следующий актив",
+    "privateLifeHoldings": "{{count}} позиций",
     extra: {
       "atAGlance": "Информация о турнире",
       "prizePool": "Призовой фонд",

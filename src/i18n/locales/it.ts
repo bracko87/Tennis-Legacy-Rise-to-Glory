@@ -1397,6 +1397,15 @@ export default {
     "historyAria": "Cronologia dello sviluppo tecnico, fisico e della prontezza"
   },
   "overviewPage": {
+    "privateLifeProperties": "Appartamenti e case",
+    "privateLifeTransport": "Auto, yacht e aerei privati",
+    "privateLifeNoInvestments": "Nessun investimento",
+    "privateLifeExplore": "Esplora la vita privata",
+    "equipmentStrings": "Corde",
+    "privateLifeAccess": "Accedi",
+    "privateLifePrevious": "Bene precedente",
+    "privateLifeNext": "Bene successivo",
+    "privateLifeHoldings": "{{count}} posizioni",
     extra: {
       "atAGlance": "Il torneo in breve",
       "prizePool": "Montepremi",

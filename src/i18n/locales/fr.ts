@@ -1887,6 +1887,15 @@ const frenchTranslations = {
     "shareText": "Rejoignez-moi dans Tennis Legacy: Rise to Glory."
   },
   "overviewPage": {
+    "privateLifeProperties": "Appartements et maisons",
+    "privateLifeTransport": "Voitures, yachts et avions privés",
+    "privateLifeNoInvestments": "Aucun investissement pour le moment",
+    "privateLifeExplore": "Explorer la vie privée",
+    "equipmentStrings": "Cordage",
+    "privateLifeAccess": "Accéder",
+    "privateLifePrevious": "Bien précédent",
+    "privateLifeNext": "Bien suivant",
+    "privateLifeHoldings": "{{count}} positions",
     extra: {
       "atAGlance": "Le tournoi en bref",
       "prizePool": "Dotation",

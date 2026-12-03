@@ -8,12 +8,11 @@ import {
   Dumbbell,
   LockKeyhole,
   Medal,
-  ShieldCheck,
   ShoppingBag,
   Trophy,
   Users,
 } from 'lucide-react'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
@@ -28,7 +27,7 @@ import Season2Week1PreRegistration from '../../components/season/Season2Week1Pre
 import usePlayerAvatarUrl from '../../hooks/usePlayerAvatarUrl'
 import { useGameClock } from '../../hooks/useGameClock'
 import { useLocalization } from '../../i18n/LocalizationProvider'
-import { localizeNotification } from '../../i18n/notificationLocalization'
+import PrivateLifeOverviewCard from '../../components/dashboard/PrivateLifeOverviewCard'
 import { supabase } from '../../lib/supabase'
 import '../../styles/overview-dashboard.css'
 
@@ -149,6 +148,8 @@ type TodayTournament = {
 
 type GameNewsItem = {
   match_id: string
+  competition_id?: string | null
+  sets?: { set_number: number; winner_games: number; loser_games: number }[]
   tournament_name: string
   round_label: string
   winner_id: string
@@ -225,14 +226,21 @@ type EquipmentSlot = {
   }
 } | null
 
+type EquipmentAccessoryKind = 'bag' | 'bottle' | 'cap' | 'towel' | 'wristband'
+const EQUIPMENT_ACCESSORY_ORDER: EquipmentAccessoryKind[] = ['bag', 'bottle', 'cap', 'towel', 'wristband']
 type EquipmentSummary = {
   loadout: {
     racket?: EquipmentSlot
-    string?: EquipmentSlot
     shoes?: EquipmentSlot
-    string_tension_kg?: number
-    apparel_brand?: string
+    apparel?: EquipmentSlot
+    accessories?: (NonNullable<EquipmentSlot> & { accessory_kind: EquipmentAccessoryKind })[]
   }
+}
+function equipmentCondition(slot: EquipmentSlot | undefined) {
+  return slot && slot.condition != null && Number.isFinite(Number(slot.condition)) ? Math.max(0, Math.min(100, Number(slot.condition))) : null
+}
+function equipmentConditionText(value: number) {
+  return `${Number(value.toFixed(2))}%`
 }
 
 type ClubSummary = {
@@ -361,16 +369,10 @@ export default function OverviewPage() {
     return () => { mounted = false; window.clearInterval(timer); document.removeEventListener('visibilitychange', onVisible) }
   }, [])
 
-  const equipment = dashboard?.equipment?.loadout
   const latestFinance = dashboard?.finance?.recent_transactions?.slice(0, 3) ?? []
   const todayTournaments = dashboard?.today_tournaments?.slice(0, 6) ?? []
   const gameNews = dashboard?.game_news?.slice(0, 5) ?? []
   const money = (value: number | null | undefined) => formatCurrency(Math.round(Number(value) || 0), 'USD')
-
-  const equipmentAverage = useMemo(() => {
-    const values = [equipment?.racket?.condition, equipment?.string?.condition, equipment?.shoes?.condition].filter((value): value is number => typeof value === 'number')
-    return values.length ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length) : 0
-  }, [equipment])
 
   return (
     <GameLayout title={t('overviewPage.title')} subtitle={t('overviewPage.subtitle')}>
@@ -488,12 +490,12 @@ export default function OverviewPage() {
           <section className="tlg-overview-three-grid">
             <PlayerFormCard stats={dashboard.season_stats} />
             <ReadinessCard training={dashboard.training} />
-            <OperationsCard dashboard={dashboard} equipmentAverage={equipmentAverage} />
+            <OperationsCard dashboard={dashboard} />
           </section>
 
           <section className="tlg-overview-news-grid">
             <GameNewsCard items={gameNews} />
-            <CareerNewsCard items={dashboard.career_news} />
+            <PrivateLifeOverviewCard key={dashboard.player.id} playerId={dashboard.player.id} />
           </section>
 
           <section className="tlg-overview-quick-panel">
@@ -826,19 +828,33 @@ function ReadinessCard({ training }: { training: TrainingSummary }) {
   )
 }
 
-function OperationsCard({ dashboard, equipmentAverage }: { dashboard: OverviewDashboard; equipmentAverage: number }) {
+function OperationsCard({ dashboard }: { dashboard: OverviewDashboard }) {
   const { t } = useTranslation()
-  const { formatCurrency, formatNumber } = useLocalization()
+  const { formatCurrency } = useLocalization()
   const loadout = dashboard.equipment?.loadout
-  const club = dashboard.club?.club
   const money = (value: number | null | undefined) => formatCurrency(Math.round(Number(value) || 0), 'USD')
 
   return (
-    <article className="tlg-overview-panel tlg-overview-compact-panel">
-      <div className="tlg-overview-panel-head"><div><span>{t('overviewPage.careerOperationsEyebrow')}</span><h3>{t('overviewPage.gearTeamClub')}</h3></div></div>
-      <OperationRow icon={<ShoppingBag size={15} />} title={t('overviewPage.equipment')} value={t('overviewPage.condition', { value: equipmentAverage })} detail={loadout?.racket ? `${loadout.racket.item.brand} ${loadout.racket.item.model}` : t('overviewPage.noRacket')} to="/game/equipment" />
-      <OperationRow icon={<Users size={15} />} title={t('overviewPage.staff')} value={t('overviewPage.activeCount', { count: dashboard.staff.active_count })} detail={t('overviewPage.weeklyPayrollShort', { amount: money(dashboard.staff.weekly_payroll) })} to="/game/staff" />
-      <OperationRow icon={<ShieldCheck size={15} />} title={t('overviewPage.tennisClub')} value={club?.name ?? t('overviewPage.noClub')} detail={club ? t('overviewPage.clubDetail', { points: formatNumber(club.points), count: club.member_count }) : t('overviewPage.coinsAvailable', { count: formatNumber(dashboard.club.coins_balance) })} to="/game/tennis-club" />
+    <article className="tlg-overview-panel tlg-overview-compact-panel tlg-overview-operations-card">
+      <div className="tlg-overview-panel-head"><div><span>{t('overviewPage.careerOperationsEyebrow')}</span><h3>{t('overviewPage.equipment')} & {t('overviewPage.staff')}</h3></div></div>
+      <OperationRow icon={<ShoppingBag size={15} />} title={t('overviewPage.equipment')} detail={loadout?.racket ? `${loadout.racket.item.brand} ${loadout.racket.item.model}` : t('overviewPage.noRacket')} to="/game/equipment" />
+      <Link to="/game/equipment" className="tlg-overview-equipment-conditions">
+        {([
+          [t('equipmentPage.categories.racket'), loadout?.racket] as const,
+          [t('equipmentPage.categories.shoes'), loadout?.shoes] as const,
+          [t('equipmentPage.categories.apparel'), loadout?.apparel] as const,
+          ...EQUIPMENT_ACCESSORY_ORDER.map(kind => [t(`equipmentPage.accessories.${kind}`), loadout?.accessories?.find(entry => entry.accessory_kind === kind)] as const),
+        ]).map(([label, slot]) => {
+          const value = equipmentCondition(slot)
+          return <div key={label} title={slot ? `${slot.item.brand} ${slot.item.model}` : t('equipmentPage.ui.summary.notEquipped')}>
+            <span>{label}</span>
+            <div className="tlg-equipment-condition-track" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value ?? undefined} aria-valuetext={value === null ? t('equipmentPage.ui.summary.notEquipped') : equipmentConditionText(value)}>
+              <i className={value !== null && value < 20 ? 'critical' : value !== null && value < 50 ? 'warning' : ''} style={{ width: `${value ?? 0}%` }} />
+            </div>
+          </div>
+        })}
+      </Link>
+      <OperationRow icon={<Users size={15} />} title={t('overviewPage.staff')} value={t('overviewPage.weeklyPayrollShort', { amount: money(dashboard.staff.weekly_payroll) })} to="/game/staff" />
     </article>
   )
 }
@@ -849,39 +865,29 @@ function GameNewsCard({ items }: { items: GameNewsItem[] }) {
     <article className="tlg-overview-panel tlg-overview-game-news-card">
       <div className="tlg-overview-panel-head"><div><span>{t('overviewPage.gameNews')}</span><h3>{t('overviewPage.latestTourResults')}</h3><p>{t('overviewPage.gameNewsIntro')}</p></div></div>
       <div className="tlg-overview-news-list">
-        {items.length ? items.slice(0, 5).map((item) => (
-          <div key={item.match_id} className="tlg-overview-news-row">
-            <div className="winner"><CountryFlag countryCode={item.winner_country_code} width={22} height={15} /><Link to={`/game/players/${item.winner_id}`}>{item.winner_first_name} {item.winner_last_name}</Link></div>
-            <span>{t('overviewPage.defeated')}</span>
-            <div><CountryFlag countryCode={item.loser_country_code} width={22} height={15} /><Link to={`/game/players/${item.loser_id}`}>{item.loser_first_name} {item.loser_last_name}</Link></div>
-            <small>{item.tournament_name} · {item.round_label}</small>
-          </div>
-        )) : <EmptyCard text={t('overviewPage.noTourMatches')} />}
+        {items.length ? items.slice(0, 5).map((item) => {
+          const sets = [...(item.sets ?? [])].sort((a, b) => a.set_number - b.set_number)
+          const winnerSets = sets.filter(set => set.winner_games > set.loser_games).length
+          const loserSets = sets.filter(set => set.loser_games > set.winner_games).length
+          const content = (
+            <>
+              <div className="winner tlg-tour-player"><CountryFlag countryCode={item.winner_country_code} width={18} height={12} /><strong title={`${item.winner_first_name} ${item.winner_last_name}`}>{item.winner_first_name} {item.winner_last_name}</strong></div>
+              <span className="tlg-tour-divider" aria-hidden="true">–</span>
+              <div className="tlg-tour-player"><CountryFlag countryCode={item.loser_country_code} width={18} height={12} /><strong title={`${item.loser_first_name} ${item.loser_last_name}`}>{item.loser_first_name} {item.loser_last_name}</strong></div>
+              <div className="tlg-tour-score">
+                {sets.length ? <><strong>{winnerSets}-{loserSets}</strong><span>({sets.map(set => `${set.winner_games}-${set.loser_games}`).join(', ')})</span></> : <span>{t('overviewPage.resultRecorded')}</span>}
+              </div>
+              <small title={`${item.tournament_name} · ${item.round_label}`}>{item.tournament_name} · {item.round_label}</small>
+            </>
+          )
+          return item.competition_id ? (
+            <Link key={item.match_id} className="tlg-overview-news-row tlg-tour-result-link" to={`/game/tournaments/${item.competition_id}?match=${encodeURIComponent(item.match_id)}`}>
+              {content}
+            </Link>
+          ) : <div key={item.match_id} className="tlg-overview-news-row tlg-tour-result-link">{content}</div>
+        }) : <EmptyCard text={t('overviewPage.noTourMatches')} />}
       </div>
       <RealWorldTennisNews />
-    </article>
-  )
-}
-
-function CareerNewsCard({ items }: { items: CareerNewsItem[] }) {
-  const { t } = useTranslation()
-
-  return (
-    <article className="tlg-overview-panel">
-      <div className="tlg-overview-panel-head"><div><span>{t('overviewPage.careerNews')}</span><h3>{t('overviewPage.latestUpdates')}</h3></div><Link className="tlg-overview-link" to="/game/notifications">{t('overviewPage.notifications')} <ChevronRight size={14} /></Link></div>
-      <div className="tlg-overview-career-news">
-        {items.length ? items.map((item) => {
-          const localized = localizeNotification(item, t)
-          return (
-            <div key={item.id} className={item.read_at ? '' : 'unread'}>
-              <span>{item.read_at ? t('overviewPage.update') : t('overviewPage.new')}</span>
-              <strong>{localized.title}</strong>
-              <p>{localized.message}</p>
-              {item.route && <Link to={item.route}>{t('overviewPage.open')} <ChevronRight size={13} /></Link>}
-            </div>
-          )
-        }) : <div className="tlg-overview-no-news"><ShieldCheck size={22} /><strong>{t('overviewPage.allCaughtUp')}</strong><p>{t('overviewPage.noCareerNews')}</p></div>}
-      </div>
     </article>
   )
 }
@@ -895,8 +901,8 @@ function MetricBar({ label, value, inverse = false }: { label: string; value: nu
   return <div><div><span>{label}</span><strong>{Math.round(bounded)}</strong></div><div className={`bar${inverse ? ' inverse' : ''}`}><i style={{ width: `${bounded}%` }} /></div></div>
 }
 
-function OperationRow({ icon, title, value, detail, to }: { icon: ReactNode; title: string; value: string; detail: string; to: string }) {
-  return <Link className="tlg-overview-operation" to={to}><span className="icon">{icon}</span><div><strong>{title}</strong><small>{detail}</small></div><b>{value}</b><ChevronRight size={14} /></Link>
+function OperationRow({ icon, title, value, detail, to }: { icon: ReactNode; title: string; value?: string; detail?: string; to: string }) {
+  return <Link className="tlg-overview-operation" to={to}><span className="icon">{icon}</span><div><strong>{title}</strong>{detail && <small>{detail}</small>}</div>{value && <b>{value}</b>}<ChevronRight size={14} /></Link>
 }
 
 function EmptyCard({ text }: { text: string }) {
