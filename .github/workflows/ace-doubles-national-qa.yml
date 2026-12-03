@@ -33,6 +33,7 @@ jobs:
           node verify-d05.mjs
           node verify-d06.mjs
           node verify-n01.mjs
+          node verify-n03m.mjs
   permission-sql:
     runs-on: ubuntu-24.04
     services:
