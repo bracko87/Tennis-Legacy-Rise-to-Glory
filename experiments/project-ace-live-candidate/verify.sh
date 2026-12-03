@@ -12,6 +12,7 @@ PY
 for f in worker/*.cjs tests/*.cjs; do node --check "$f"; done
 node tests/adapter.test.cjs
 node tests/live-worker.test.cjs
+node tests/coaching-outcome.test.cjs
 PG_BIN=${PG_BIN:-/usr/lib/postgresql/17/bin}
 for f in initdb pg_ctl psql; do [[ -x "$PG_BIN/$f" ]] || { echo "BLOCKED: PostgreSQL 17 binary $PG_BIN/$f unavailable"; exit 1; }; done
 ROOT=$(mktemp -d "$HOME/ace49-live-candidate.XXXXXXXX")
