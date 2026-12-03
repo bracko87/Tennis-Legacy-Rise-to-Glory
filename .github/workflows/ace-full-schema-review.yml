@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'experiments/project-ace-live-candidate/sql/**'
+      - 'supabase/migrations/**'
       - '.github/workflows/ace-full-schema-review.yml'
   workflow_dispatch:
 
