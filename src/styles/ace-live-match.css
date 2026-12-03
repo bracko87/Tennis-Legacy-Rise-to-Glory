@@ -172,12 +172,12 @@
   .tlg-ace-live-modal .tlg-ace-coaching,
   .tlg-ace-live-modal .tlg-replay-lock-note { grid-column: 1; margin: 18px 0 24px 30px; }
   .tlg-ace-live-modal .tlg-replay-feed { grid-column: 2; margin: 18px 30px 24px 0; min-width: 0; }
-  .tlg-ace-live-modal .tlg-replay-feed > div:not(.empty) {
+  .tlg-ace-live-modal .tlg-ace-point-list > .point {
     grid-template-columns: 44px minmax(0, 1fr);
     column-gap: 8px;
     row-gap: 3px;
   }
-  .tlg-ace-live-modal .tlg-replay-feed > div > small { grid-column: 2; text-align: left; }
+  .tlg-ace-live-modal .tlg-ace-point-list > .point > small { grid-column: 2; text-align: left; }
   .tlg-ace-live-modal .tlg-replay-feed header { flex-wrap: wrap; }
   .tlg-ace-live-modal .tlg-replay-score-row { min-height: 92px; }
 }
@@ -238,3 +238,14 @@
 @media(prefers-reduced-motion:no-preference) {
  .tlg-ace-attribute-bar.exact .tlg-ace-attribute-fill { transition:width .25s ease; }
 }
+
+/* Bound the feed without limiting access to the eight latest revealed points. */
+.tlg-ace-live-modal .tlg-replay-feed > .tlg-ace-point-list { display:block; padding:0; border:0; max-height:310px; overflow:auto; overscroll-behavior:contain; }
+.tlg-ace-point-list > .point { display:grid; grid-template-columns:44px minmax(0,1fr) auto; align-items:center; gap:8px; padding:9px 14px; border-bottom:1px solid #e4edf3; font-size:.74rem; }
+.tlg-ace-point-list > .point:last-child { border-bottom:0; }
+.tlg-ace-point-list > .point > small { color:#718697; text-align:right; }
+.tlg-ace-point-list > .point > span { color:#718697; font-variant-numeric:tabular-nums; }
+.tlg-ace-point-list > .empty { padding:14px; color:#718697; }
+.tlg-ace-point-list:focus-visible { outline:2px solid #0b6fc8; outline-offset:-2px; }
+@media (min-width:1200px) { .tlg-ace-live-modal .tlg-replay-feed > .tlg-ace-point-list { max-height:300px; } .tlg-ace-live-modal .tlg-ace-point-list > .point { grid-template-columns:44px minmax(0,1fr); } }
+@media(max-width:760px){.tlg-ace-point-list > .point { grid-template-columns:36px minmax(0,1fr); }.tlg-ace-point-list > .point > small {grid-column:2;text-align:left;}}

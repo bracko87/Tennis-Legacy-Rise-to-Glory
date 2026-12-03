@@ -5,6 +5,8 @@ on:
     paths:
       - 'experiments/project-ace-live-candidate/**'
       - 'src/components/tournament/AceLivePanel.tsx'
+      - 'src/components/tournament/AceLiveInsights.tsx'
+      - 'src/components/tournament/ace-live-ui-state.mjs'
       - 'src/components/tournament/TournamentMatchReplayModal.tsx'
       - 'src/styles/ace-live-match.css'
       - '.github/workflows/ace-live-integration-qa.yml'
@@ -55,6 +57,7 @@ jobs:
           node-version: '22'
       - run: npm ci
       - run: npm run build
+      - run: node experiments/project-ace-live-candidate/phase-c-ui.test.mjs
       - name: Report runtime dependency vulnerabilities
         run: npm audit --omit=dev --audit-level=moderate
       - name: Gate critical build-time dependency vulnerabilities
