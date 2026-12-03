@@ -15,11 +15,13 @@ async function main(){
  sql('INSERT INTO ace_runtime_private.live_selection VALUES('+lit(match)+');');
  assert.equal(sql('SELECT ace_runtime_private.is_selected('+lit(match)+');'),'f');
  sql('UPDATE ace_runtime_private.live_control SET admission_enabled=true;');
+ const start=()=>parse(sql('SELECT public.prepare_tournament_match_simulation_core_v1('+lit(match)+');'));
  sql('UPDATE public.national_team_lineups SET revealed_at_game_second=NULL;');
  assert.equal(sql('SELECT ace_runtime_private.is_selected('+lit(match)+');'),'f');
+ assert.equal(start().status,'ace_national_lineup_wait');
+ assert.equal(sql('SELECT count(*) FROM public.tournament_match_simulations;'),'0');
  sql('UPDATE public.national_team_lineups SET revealed_at_game_second=10;');
  assert.equal(sql('SELECT ace_runtime_private.is_selected('+lit(match)+');'),'t');
- const start=()=>parse(sql('SELECT public.prepare_tournament_match_simulation_core_v1('+lit(match)+');'));
  assert.equal(start().status,'ace_worker_unavailable');
  assert.equal(await rpc('ace_live_claim_v1',{}),null);
  assert.equal(start().status,'ace_admitted');
