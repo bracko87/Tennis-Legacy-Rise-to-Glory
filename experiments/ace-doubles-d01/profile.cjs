@@ -56,4 +56,4 @@ function profileDoubles(input,simulateDoubles){
   const r=simulateDoubles({teams:effective,seed:input.seed,rules:input.rules});
   return {...r,profileModel:'d02-experimental-1',surface:input.surface};
 }
-module.exports={simulateProfileDoubles:input=>profileDoubles(input,simulateDoubles)};
+module.exports={profileDoubles,simulateProfileDoubles:input=>profileDoubles(input,simulateDoubles)};
