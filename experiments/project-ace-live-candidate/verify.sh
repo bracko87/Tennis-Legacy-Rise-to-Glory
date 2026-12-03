@@ -45,6 +45,8 @@ if [[ "${ACE_CAPACITY_STRESS_ONLY:-0}" == 1 ]]; then
 fi
 "$ACE_LOCAL_PSQL" -X -v ON_ERROR_STOP=1 -f tests/auto-selection-fixture.sql -f sql/phase-b-auto-selection-review.sql >> "$ROOT/setup.log"
 node tests/auto-selection.test.cjs | tee "$ROOT/phase-b-results.json"
+"$ACE_LOCAL_PSQL" -X -v ON_ERROR_STOP=1 -f tests/selector-overlap-fixture.sql >> "$ROOT/setup.log"
+node tests/selector-overlap.test.cjs | tee "$ROOT/selector-overlap-results.json"
 
 # Preserve the original B1 fixture acceptance and run higher capacity in a second disposable database.
 "$PG_BIN/pg_ctl" -D "$ROOT/db" -m fast stop >/dev/null
