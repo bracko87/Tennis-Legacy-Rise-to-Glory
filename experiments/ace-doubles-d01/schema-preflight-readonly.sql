@@ -40,7 +40,7 @@ WITH expected_columns(schema_name,table_name,columns) AS (VALUES
  ('ace_runtime_private.admit(uuid)','jsonb','internal'),
  ('ace_runtime_private.is_selected(uuid)','boolean','internal'),
  ('ace_runtime_private.clock_running()','boolean','internal'),
- ('public.calculate_match_fatigue_v2(integer,smallint,integer,smallint,smallint,smallint,text)','numeric','signature')
+ ('public.calculate_match_fatigue_v2(integer,smallint,integer,smallint,smallint,smallint,text)','integer','signature')
 ), function_checks AS (
  SELECT 'function' kind,signature object,coalesce(pg_get_function_result(to_regprocedure(signature))=result_type AND CASE access
  WHEN 'internal' THEN NOT has_function_privilege('authenticated',to_regprocedure(signature),'EXECUTE') AND NOT has_function_privilege('anon',to_regprocedure(signature),'EXECUTE')
