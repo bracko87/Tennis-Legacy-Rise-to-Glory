@@ -155,30 +155,13 @@
   right: 18px;
 }
 @media (min-width: 1200px) {
-  /* Keep the scoreboard full width, with tactics and live points visible together. */
-  .tlg-ace-live-modal .tlg-ace-live-match {
-    display: grid;
-    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
-    column-gap: 18px;
-    align-items: start;
-  }
-  .tlg-ace-live-modal .tlg-replay-head,
+  /* Full-width match management, followed by analysis and point history. */
+  .tlg-ace-live-modal .tlg-ace-live-match { display: block; }
   .tlg-ace-live-modal .tlg-replay-score-table-wrap,
-  .tlg-ace-live-modal .tlg-ace-live-summary {
-    grid-column: 1 / -1;
-  }
-  .tlg-ace-live-modal .tlg-replay-score-table-wrap { margin-left: 30px; margin-right: 30px; }
   .tlg-ace-live-modal .tlg-ace-live-summary { margin-left: 30px; margin-right: 30px; }
   .tlg-ace-live-modal .tlg-ace-coaching,
-  .tlg-ace-live-modal .tlg-replay-lock-note { grid-column: 1; margin: 18px 0 24px 30px; }
-  .tlg-ace-live-modal .tlg-replay-feed { grid-column: 2; margin: 18px 30px 24px 0; min-width: 0; }
-  .tlg-ace-live-modal .tlg-ace-point-list > .point {
-    grid-template-columns: 44px minmax(0, 1fr);
-    column-gap: 8px;
-    row-gap: 3px;
-  }
-  .tlg-ace-live-modal .tlg-ace-point-list > .point > small { grid-column: 2; text-align: left; }
-  .tlg-ace-live-modal .tlg-replay-feed header { flex-wrap: wrap; }
+  .tlg-ace-live-modal .tlg-replay-lock-note { margin: 18px 30px 0; }
+  .tlg-ace-live-modal .tlg-replay-feed { margin: 24px 30px; min-width: 0; }
   .tlg-ace-live-modal .tlg-replay-score-row { min-height: 92px; }
 }
 @media (max-width: 760px) {
@@ -203,8 +186,7 @@
 .tlg-ace-analysis-panel p { color:#657f91; font-size:.71rem; line-height:1.5; margin:10px 0; }
 .tlg-ace-insights-toggle { padding:7px 11px; border:1px solid #d2e0e9; border-radius:8px; background:#f8fbfe; color:#0b6fc8; font-size:.73rem; font-weight:700; cursor:pointer; margin:4px 0 10px; }
 @media(min-width:1200px) {
- .tlg-ace-live-modal .tlg-ace-insights { grid-column:1/-1; grid-row:5; margin:0 30px 24px; }
- .tlg-ace-live-modal .tlg-ace-coaching,.tlg-ace-live-modal .tlg-replay-lock-note,.tlg-ace-live-modal .tlg-replay-feed { grid-row:4; }
+ .tlg-ace-live-modal .tlg-ace-insights { margin:24px 30px 0; }
 }
 @media(max-width:760px) { .tlg-ace-insights { margin-left:12px; margin-right:12px; } .tlg-ace-analysis-grid { padding:12px; } }
 
@@ -247,5 +229,5 @@
 .tlg-ace-point-list > .point > span { color:#718697; font-variant-numeric:tabular-nums; }
 .tlg-ace-point-list > .empty { padding:14px; color:#718697; }
 .tlg-ace-point-list:focus-visible { outline:2px solid #0b6fc8; outline-offset:-2px; }
-@media (min-width:1200px) { .tlg-ace-live-modal .tlg-replay-feed > .tlg-ace-point-list { max-height:300px; } .tlg-ace-live-modal .tlg-ace-point-list > .point { grid-template-columns:44px minmax(0,1fr); } }
+@media (min-width:1200px) { .tlg-ace-live-modal .tlg-replay-feed > .tlg-ace-point-list { max-height:300px; } }
 @media(max-width:760px){.tlg-ace-point-list > .point { grid-template-columns:36px minmax(0,1fr); }.tlg-ace-point-list > .point > small {grid-column:2;text-align:left;}}
