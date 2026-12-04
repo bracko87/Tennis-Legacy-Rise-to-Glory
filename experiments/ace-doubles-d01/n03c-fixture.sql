@@ -1,0 +1,24 @@
+-- Extension of N03-B disposable fixture only.
+CREATE TABLE auth.users(id uuid PRIMARY KEY,is_anonymous boolean);
+INSERT INTO auth.users SELECT n03_id(i+10),false FROM generate_series(1,7) i;
+ALTER TABLE public.tournament_doubles_matches ADD COLUMN round_number int DEFAULT 1,ADD COLUMN schedule_reason text DEFAULT 'standard';
+ALTER TABLE public.tournament_doubles_teams ADD COLUMN status text DEFAULT 'active';
+CREATE TABLE public.tournament_series(id uuid PRIMARY KEY,surface text);
+CREATE TABLE public.tournament_editions(id uuid PRIMARY KEY,tournament_series_id uuid);
+CREATE TABLE public.tournament_world_competitions(id uuid PRIMARY KEY,tournament_edition_id uuid);
+CREATE TABLE public.tournament_doubles_settings(tournament_series_id uuid PRIMARY KEY,minimum_recovery_minutes int);
+INSERT INTO public.tournament_series VALUES(n03_id(71),'clay'),(n03_id(72),'hard');
+INSERT INTO public.tournament_editions VALUES(n03_id(81),n03_id(71)),(n03_id(82),n03_id(72));
+INSERT INTO public.tournament_world_competitions VALUES(n03_id(41),n03_id(81)),(n03_id(42),n03_id(82));
+INSERT INTO public.tournament_doubles_settings VALUES(n03_id(71),120),(n03_id(72),180);
+CREATE TABLE public.player_skills(player_id uuid PRIMARY KEY,serve int,return_skill int,volley int,forehand int,backhand int,movement int,stamina int,focus int,smash int,fatigue int);
+INSERT INTO public.player_skills SELECT n03_id(i),40+i,60,61,62,63,64,65,66,67,10+i FROM generate_series(1,7) i;
+CREATE TABLE public.n03c_health(player_id uuid PRIMARY KEY);
+CREATE FUNCTION public.player_tournament_blocked_by_health_v1(uuid,int) RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT EXISTS(SELECT 1 FROM public.n03c_health WHERE player_id=$1) $$;
+CREATE FUNCTION public.get_equipment_match_modifiers_readonly_v2(uuid,text) RETURNS jsonb LANGUAGE sql STABLE AS $$ SELECT jsonb_build_object('serve_pct',5,'net_pct',-2,'unrelated',999) $$;
+CREATE FUNCTION public.get_effective_doubles_match_tactic_internal_v1(uuid,uuid) RETURNS jsonb LANGUAGE sql STABLE AS $$ SELECT '{"source":"match_override","preset":"Attack","approach":"Aggressive","rally":"Shorten points","serve":"Power serving","returnGame":"Aggressive return","courtPosition":"Net attack","target":"Automatic","risk":"Aggressive"}'::jsonb $$;
+CREATE TABLE public.national_team_lineups(id uuid,fixture_id uuid,association_id uuid,status text,revealed_at_game_second bigint);
+INSERT INTO public.national_team_lineups VALUES(n03_id(91),n03_id(60),n03_id(50),'locked',10),(n03_id(92),n03_id(60),n03_id(51),'locked',10);
+UPDATE public.tournament_doubles_matches SET schedule_reason='national_team' WHERE id=n03_id(22);
+CREATE TABLE public.tournament_matches(id uuid PRIMARY KEY,competition_id uuid,court_number int,player1_id uuid,player2_id uuid,status text);
+INSERT INTO public.tournament_matches VALUES(n03_id(101),n03_id(99),2,n03_id(1),n03_id(7),'scheduled'),(n03_id(102),n03_id(41),1,n03_id(5),n03_id(7),'scheduled'),(n03_id(103),n03_id(99),2,n03_id(5),n03_id(7),'scheduled');

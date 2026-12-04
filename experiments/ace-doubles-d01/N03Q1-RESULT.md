@@ -1,0 +1,7 @@
+# N03-Q1 — full-schema regular doubles runtime evidence
+
+Operator terminal output supplied 2026-12-03 confirms the isolated PostgreSQL 17 runtime pilot passed using the 6c0bc13869e085030e5b29b1ca442f4041fe8262 review bundle. All 13 SQL and six worker/replay fingerprints verified. Schema restore, 133 preflight checks and independent rollback test passed.
+
+The candidate was then installed in the disposable local database only. Four artificial players and one tournament final were seeded. Player triggers were restored after synthetic identity insertion. The real scheduler reserved exactly one candidate match; the versioned worker stored a validated archive; results remained hidden until game finish. Settlement verified exact replay (100 frames), four fatigue effects, four prize payments, ledger reconciliation and idempotent finish. Delayed ranking publication produced four contributions and 830 test points without duplicate publication. Runtime exit code 0; disposable database removed; no production connection.
+
+Evidence is operator-reported, synthetic identities and minimal seed data, not production authentication or onboarding. National-team runtime, release security/operational review and deployment approval remain outstanding. No production activation is authorized by this result.

@@ -2772,6 +2772,53 @@ const frenchTranslations = {
     }
   },
   "tournamentDoublesPage": {
+    matchDetails: {
+      "metric": {
+        "aces": "Aces",
+        "doubleFaults": "Doubles fautes",
+        "firstServesIn": "Premières balles réussies",
+        "firstServePointsWon": "Points gagnés sur première balle",
+        "secondServePointsWon": "Points gagnés sur seconde balle",
+        "returnPointsWon": "Points gagnés en retour",
+        "winners": "Coups gagnants",
+        "forcedErrors": "Fautes provoquées",
+        "unforcedErrors": "Fautes directes",
+        "breakPointsConverted": "Balles de break converties",
+        "breakPointsSaved": "Balles de break sauvées",
+        "netPointsWon": "Points gagnés au filet",
+        "serviceGamesHeld": "Jeux de service conservés"
+      },
+      "outcome": {
+        "ace": "Ace",
+        "doubleFault": "Double faute",
+        "winner": "Coup gagnant",
+        "forcedError": "Faute provoquée",
+        "unforcedError": "Faute directe"
+      },
+      "title": "Résumé du match",
+      "team": "Équipe",
+      "result": "Résultat",
+      "noScore": "Aucun score par set vérifié n'est disponible pour ce match.",
+      "loadingReplay": "Chargement des archives du match…",
+      "noReplay": "Aucune rediffusion historique vérifiée n'est disponible.",
+      "close": "Fermer",
+      "teamStats": "Statistiques des équipes",
+      "totalPoints": "Total des points gagnés",
+      "statistic": "Statistique",
+      "playerStats": "Statistiques individuelles",
+      "hideReplay": "Masquer la rediffusion",
+      "replay": "Rediffusion du match",
+      "historical": "Rediffusion historique · match précalculé",
+      "games": "Jeux",
+      "points": "Points",
+      "ready": "Prêt à lire",
+      "position": "Position de lecture",
+      "restart": "Recommencer",
+      "pause": "Pause",
+      "play": "Lire",
+      "nextPoint": "Point suivant",
+      "speed": "Vitesse de lecture"
+    },
     "title": "Double",
     "loadingSubtitle": "Chargement du double du tournoi",
     "subtitle": "Double du tournoi",
@@ -6072,6 +6119,7 @@ const frenchTranslations = {
       "joinNamed": "Rejoignez {{name}} pour devenir éligible aux convocations, élections du capitaine et discussions privées de l’équipe."
     },
     "competition": {
+      openSinglesMatch: "Ouvrir le match de simple",
       "loading": "Chargement des données de compétition nationale…",
       "unavailable": "Les données de compétition nationale deviennent disponibles après votre adhésion à la fédération.",
       "seasonBuilding": "Saison 1 · Création des fédérations et matchs amicaux",

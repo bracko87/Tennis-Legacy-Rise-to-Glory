@@ -1,0 +1,9 @@
+# N03-T — supervised worker review
+
+Candidate only. No migration, deployment, cron or production credential change is authorized.
+
+The reviewed worker uses a bounded loop: service-only heartbeat, lease watchdog, due-settlement listing, one versioned simulation claim, then up to 25 due settlements. Each settlement is independently attempted. Repeated errors stop the process after five failed cycles for external supervisor intervention. Transport requires explicit opt-in, an HTTPS endpoint (or HTTP loopback), an RPC allowlist, no redirects and ten-second request timeouts. Never place service credentials in the client or Git. A dedicated restricted credential/hosting arrangement still needs approval; the service role itself is privileged, not restricted by the client allowlist.
+
+The SQL overlay adds disabled-by-default admission inherited from the earlier control row, a 30-second heartbeat gate for selected candidate matches, and operator pause for new worker claims. When admission is disabled, already-owned matches remain owned and drain; unreserved matches use existing routing. Pause is cooperative, not a transactional kill switch: an already-in-flight commit/settlement may finish. Quarantined jobs require the reviewed one-time operator recovery, never a new random outcome or silent legacy fallback. A stopped/paused worker must not be used to cancel already-running matches.
+
+Remaining before deployment: review actual worker host/supervisor and secret handling, prove combined hardened overlays on a disposable full schema, review selection/tactic/fixture mutation races, season/reset behavior, game-clock timing, settlement failure alerts and reconciliation scheduling. The SQL retry for national dead rubbers requires explicit fixture IDs and is not automatically scheduled. No production deployment until approval. The three successful operator pilots tested the earlier pinned bundle, not these new overlays.

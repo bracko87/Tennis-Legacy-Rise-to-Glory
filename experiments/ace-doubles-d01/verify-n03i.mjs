@@ -1,0 +1,86 @@
+import {spawnSync} from 'node:child_process';
+import assert from 'node:assert/strict';
+import {tickDoubles} from './doubles-worker.mjs';
+import {readDoublesReplay} from '../../src/lib/doublesReplay.mjs';
+import {nationalSinglesAccess} from '../../src/lib/nationalSinglesAccess.mjs';
+import {nationalDoublesOverview} from '../../src/lib/nationalDoublesOverview.mjs';
+const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
+const quote=v=>"'"+String(v).replaceAll("'","''")+"'";
+function sql(s,role='postgres',uid=null,bad=null){
+ const p=spawnSync('psql',['-X','-qAt','-v','ON_ERROR_STOP=1'],{input:'SET ROLE '+role+'; SET statement_timeout=15000; SET request.jwt.claim.sub='+quote(uid?id(uid):'')+';\n'+s,encoding:'utf8',maxBuffer:20*1024*1024});
+ if(bad){assert.notEqual(p.status,0);assert.match(p.stderr,bad);return;}
+ assert.equal(p.status,0,p.stderr);return p.stdout.trim();
+}
+function call(name,args=[],role='postgres',uid=null,bad=null){const x=sql('SELECT '+name+'('+args.join(',')+');',role,uid,bad);return x?JSON.parse(x):null;}
+const route=m=>call('ace_doubles_review_private.route_due_v1',[quote(id(m))]);
+const read=(m,u)=>call('public.get_completed_doubles_replay_v1',[quote(id(m))],'authenticated',u);
+const scores=(c,u)=>call('public.get_completed_doubles_scores_v1',[quote(id(c))],'authenticated',u);
+const finish=m=>call('public.ace_doubles_finish_candidate_v1',[quote(id(m))],'service_role');
+const rpc=async(name,a)=>name==='ace_doubles_claim_candidate_v1'?call('public.'+name,[],'service_role'):call('public.'+name,[quote(a.p_match_id),quote(a.p_token),quote(JSON.stringify(a.p_archive))+'::jsonb'],'service_role');
+const coach=(m,p,u,bad=null)=>call('public.ace_live_coach_v1',[quote(id(m)),quote(id(p)),0,quote('{"risk":"Safe"}')+'::jsonb'],'authenticated',u,bad);
+const matchRow=(m,t1,t2,archive)=>({match_id:id(m),match_status:'completed',team1_id:id(t1),team2_id:id(t2),winner_team_id:sql('SELECT winner_team_id FROM public.tournament_doubles_matches WHERE id='+quote(id(m))+';'),team1_player1_id:id(1),team1_player2_id:id(2),team2_player1_id:id(3),team2_player2_id:id(4),set_scores:archive.scores});
+assert.equal(call('ace_doubles_review_private.operator_status_v1').admission_enabled,false);
+sql("INSERT INTO ace_doubles_review_private.scoring_formats VALUES(n03_id(41),1,true,'matchTiebreak'),(n03_id(42),1,false,'fullSet'); INSERT INTO ace_doubles_review_private.selection VALUES(n03_id(21)),(n03_id(22)); UPDATE ace_doubles_review_private.control SET enabled=true;");
+assert.equal(route(21).status,'reserved');
+assert.equal((await tickDoubles(rpc)).status,'stored');
+assert.equal(read(21,11),null);assert.deepEqual(scores(41,11),{});
+assert.equal(route(22).status,'held_active_doubles');
+assert.equal(sql("SELECT ace_doubles_review_private.singles_conflict_v1(n03_id(2011),10000);"),'t');
+sql('UPDATE public.n03_clock SET sec=1000000;');
+assert.equal(finish(21).status,'completed');assert.equal(finish(21).status,'already_settled');
+const ar1=read(21,11);assert(ar1);
+const replay1=readDoublesReplay(matchRow(21,31,32,ar1),ar1);assert(replay1);
+assert.equal(replay1.stats.length,4);assert.deepEqual(scores(41,11),{[id(21)]:ar1.scores});
+assert.equal(read(21,16),null);
+assert.equal(sql("SELECT sum(amount) FROM public.career_finance_transactions WHERE category='prize_money';"),'15000');
+assert.equal(sql('SELECT count(*) FROM public.player_doubles_match_condition_events;'),'4');
+assert.equal(sql('SELECT count(*) FROM public.player_doubles_equipment_wear_events;'),'4');
+assert.equal(route(22).status,'held_recovery');
+sql('UPDATE public.n03_clock SET sec=1010800;');
+assert.equal(sql("SELECT ace_doubles_review_private.singles_conflict_v1(n03_id(2011),1010800);"),'f');
+// The fixture simulates the admission and live job boundary; does not execute the full Ace worker.
+for(const [m,p,opponent,u,oppUser,winner] of [[2011,1,3,11,13,1],[2012,2,4,12,14,4]]){
+ assert.equal(sql('SELECT ace_runtime_private.national_singles_admission_guard_v1('+quote(id(m))+');'),'t');
+ const slot={discipline:'singles',status:'scheduled',engine_match_id:id(m),engine_doubles_match_id:null,home_players:{player1_id:id(p)},away_players:{player1_id:id(opponent)}};
+ assert.equal(nationalSinglesAccess({engine_competition_id:id(42)},slot,id(p),true).preMatch,true);
+ assert.equal(nationalSinglesAccess({engine_competition_id:id(42)},slot,id(7),true).own,false);
+ sql("UPDATE public.tournament_matches SET status='in_progress' WHERE id="+quote(id(m))+"; INSERT INTO ace_runtime_private.live_jobs VALUES("+quote(id(m))+",'active',NULL,NULL,0,now()-interval '1 minute',now()+interval '1 hour',NULL);");
+ assert.equal(coach(m,p,u).side,0);assert.equal(coach(m,opponent,oppUser).side,1);
+ coach(m,p,17,/not player owner/i);coach(m,opponent,u,/not player owner/i);
+ if(m===2012)coach(m,p,11,/not player owner/i);
+ assert.equal(route(22).status,'held_active_singles');
+ sql("INSERT INTO public.tournament_match_simulations VALUES("+quote(id(m))+"); UPDATE public.tournament_matches SET status='completed',winner_id="+quote(id(winner))+" WHERE id="+quote(id(m))+"; UPDATE ace_runtime_private.live_jobs SET status='finished' WHERE match_id="+quote(id(m))+";");
+ coach(m,p,u,/not eligible/i);
+}
+assert.equal(sql('SELECT home_match_wins||\':\'||away_match_wins FROM public.national_team_fixtures;'),'2:2');
+assert.equal(sql("SELECT sum(amount) FROM public.career_finance_transactions WHERE category='national_team';"),'1000');
+sql("UPDATE public.national_team_fixture_match_slots SET status='cancelled_dead_rubber' WHERE id=n03_id(61);");
+assert.equal(route(22).status,'snapshot_unavailable');
+sql("UPDATE public.national_team_fixture_match_slots SET status='scheduled' WHERE id=n03_id(61);");
+assert.equal(route(22).status,'reserved');
+coach(22,1,11,/query returned no rows/i);
+assert.equal((await tickDoubles(rpc)).status,'stored');assert.equal(read(22,17),null);
+sql('UPDATE public.n03_clock SET sec=2000000;');
+assert.equal(finish(22).status,'completed');assert.equal(finish(22).status,'already_settled');
+const ar2=read(22,17);assert(ar2);assert.equal(read(22,15),null);assert.equal(read(22,16),null);
+const winner=sql('SELECT winner_association_id FROM public.national_team_fixture_match_slots WHERE id=n03_id(61);');
+const overview=nationalDoublesOverview({home_association_id:id(50),away_association_id:id(51)},{discipline:'doubles',status:'completed',engine_doubles_match_id:id(22),slot_order:3,winner_association_id:winner,home_players:{player1_id:id(1),player2_id:id(2)},away_players:{player1_id:id(3),player2_id:id(4)}});
+assert(overview);
+const replay2=readDoublesReplay(overview,ar2);assert(replay2);assert.equal(replay2.stats.length,4);
+assert.equal(sql('SELECT count(*) FROM public.player_doubles_tournament_results;'),'4');
+assert.equal(sql('SELECT count(*) FROM public.player_doubles_match_condition_events;'),'8');
+assert.equal(sql('SELECT count(*) FROM public.player_doubles_equipment_wear_events;'),'8');
+assert.equal(sql('SELECT count(*) FROM public.national_team_player_appearances WHERE singles_matches=1 AND doubles_matches=1;'),'4');
+assert.equal(sql("SELECT sum(amount) FROM public.career_finance_transactions WHERE category='national_team';"),'1000');
+assert.equal(sql('SELECT sum(amount) FROM public.n03d_association_ledger;'),'-1000');
+assert.equal(sql('SELECT count(*) FROM public.national_team_division_standings WHERE ties_played=1;'),'2');
+assert.equal(sql('SELECT sum(standings_points) FROM public.national_team_division_standings;'),'2');
+assert.equal(sql('SELECT sum(matches_won) FROM public.national_team_division_standings;'),'5');
+assert.equal(sql('SELECT count(*) FROM public.n03_effect_sink;'),'2');
+assert.equal(sql('SELECT count(*) FROM public.n03_legacy_calls;'),'0');
+assert.equal(call('public.process_doubles_rankings_for_day_v1',[23]).published_results,4);
+assert.equal(sql('SELECT sum(ranking_points) FROM public.player_doubles_rankings;'),'830');
+assert.equal(sql('SELECT count(*) FROM public.player_career_finance_accounts a WHERE balance<>(SELECT sum(amount) FROM public.career_finance_transactions t WHERE t.player_id=a.player_id);'),'0');
+sql('UPDATE ace_doubles_review_private.control SET enabled=false;');
+assert.deepEqual(call('ace_doubles_review_private.operator_status_v1').counts,{reserved:0,stored:0,settled:2,quarantined:0});
+console.log(JSON.stringify({status:'PASS',doubles:2,nationalSinglesCoaching:2,nationalAppearances:4,rankingPoints:830,prizes:15000,nationalFees:1000,frames:replay1.frames.length+replay2.frames.length}));

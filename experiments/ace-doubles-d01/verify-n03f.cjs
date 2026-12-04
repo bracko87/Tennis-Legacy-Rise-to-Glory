@@ -1,0 +1,32 @@
+'use strict';
+const {spawnSync}=require('node:child_process'),assert=require('node:assert/strict'),{simulateDoubles}=require('./engine.cjs');
+const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
+const quote=v=>"'"+String(v).replaceAll("'","''")+"'";
+function sql(s,role='postgres'){const p=spawnSync('psql',['-X','-qAt','-v','ON_ERROR_STOP=1'],{input:'SET ROLE '+role+';\n'+s,encoding:'utf8',maxBuffer:20*1024*1024});assert.equal(p.status,0,p.stderr);return p.stdout.trim();}
+const rules={noAd:true,decidingSet:'matchTiebreak',firstServer:0,decidingReceiver:[0,0]};
+const players=[1,2,3,4].map(n=>({id:id(n),serve:60,return:60,rally:60,net:60}));
+const r=simulateDoubles({teams:[players.slice(0,2),players.slice(2)],seed:8,rules});
+for(const m of [21,22]){const archive={match_id:id(m),version:r.version,rules,scores:r.scores,events:r.events};assert.equal(JSON.parse(sql('SELECT public.ace_doubles_store_candidate_v1('+quote(id(m))+','+quote(JSON.stringify(archive))+'::jsonb);','service_role')).status,'stored');}
+sql('UPDATE public.n03_clock SET sec=1000000;');
+const settle=m=>JSON.parse(sql('SELECT public.ace_doubles_settle_candidate_v1('+quote(id(m))+');','service_role'));
+assert.equal(settle(21).status,'completed');
+assert.equal(settle(21).status,'already_settled');
+assert.equal(sql("SELECT count(*) FROM public.n03f_notifications WHERE code='equipment.condition.low' AND payload->>'inventory_id'=n03_id(311)::text;"),'1');
+assert.equal(sql("SELECT count(*) FROM public.player_equipment_inventory WHERE id IN (n03_id(312),n03_id(314));"),'0');
+assert.equal(sql("SELECT count(*) FROM public.n03f_notifications WHERE code='equipment.condition.broken';"),'2');
+assert.equal(sql("SELECT shoes_inventory_id IS NULL FROM public.player_equipment_loadouts WHERE player_id=n03_id(1);"),'t');
+assert.equal(sql("SELECT shoes_inventory_id IS NULL FROM public.player_equipment_match_setups WHERE id=n03_id(601);"),'t');
+assert.equal(sql("SELECT count(*) FROM public.player_equipment_match_setup_accessories WHERE setup_id=n03_id(601);"),'0');
+assert.equal(sql("SELECT count(*) FROM public.player_equipment_broken_starters_v1 WHERE player_id=n03_id(1);"),'2');
+sql("UPDATE public.player_equipment_inventory SET condition=1 WHERE id=n03_id(311);");
+assert.equal(settle(22).status,'completed');assert.equal(settle(22).status,'already_settled');
+assert.equal(sql("SELECT count(*) FROM public.player_equipment_inventory WHERE id=n03_id(311);"),'0');
+assert.equal(sql("SELECT racket_inventory_id=n03_id(501) FROM public.player_equipment_loadouts WHERE player_id=n03_id(1);"),'t');
+assert.equal(sql("SELECT racket_inventory_id=n03_id(501) FROM public.player_equipment_match_setups WHERE id=n03_id(601);"),'t');
+assert.equal(sql("SELECT condition FROM public.player_equipment_inventory WHERE id=n03_id(501);"),'75');
+assert.equal(sql("SELECT count(*) FROM public.n03f_notifications WHERE code='equipment.condition.broken';"),'3');
+assert.equal(sql("SELECT count(*) FROM public.n03f_notifications WHERE code='equipment.condition.low';"),'1');
+sql("INSERT INTO public.player_equipment_inventory(id,player_id,catalog_item_id,condition,updated_at,acquired_source) VALUES(n03_id(502),n03_id(1),n03_id(201),100,now(),'starter');");
+assert.equal(sql("SELECT count(*) FROM public.player_equipment_inventory WHERE id=n03_id(502);"),'0');
+assert.equal(sql("SELECT count(*) FROM public.player_doubles_equipment_wear_events;"),'8');
+console.log('N03-F equipment threshold, breakage, named setup replacement, starter non-regeneration and settlement retry PASS');

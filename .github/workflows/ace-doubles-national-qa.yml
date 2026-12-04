@@ -1,0 +1,624 @@
+name: Ace doubles and national isolated QA
+on:
+  pull_request:
+    paths:
+      - 'experiments/ace-doubles-d01/**'
+      - 'src/lib/doubles*.mjs'
+      - 'src/i18n/locales/**'
+      - 'src/styles/tournament-doubles.css'
+      - 'src/lib/national*Access.mjs'
+      - 'src/lib/nationalDoublesOverview.mjs'
+      - 'src/pages/dashboard/TournamentDoubles.tsx'
+      - 'src/components/national-team/NationalTeamCompetition.tsx'
+      - '.github/workflows/ace-doubles-national-qa.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run all candidate tests
+        run: |
+          cd experiments/ace-doubles-d01
+          node verify.cjs
+          node verify-d02.cjs
+          node verify-d03.cjs
+          node verify-d04.mjs
+          node verify-d05.mjs
+          node verify-d06.mjs
+          node verify-n01.mjs
+          node verify-n03m.mjs
+  permission-sql:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: isolated_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Execute isolated permission harness
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: isolated_test_only
+        run: |
+          cd experiments/ace-doubles-d01
+          psql -X -v ON_ERROR_STOP=1 -f n02-fixture.sql -f national-coaching-review.sql -f n02-permissions.test.sql
+
+  archive-sql:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: isolated_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Execute isolated archive and settlement harness
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: isolated_test_only
+        run: |
+          cd experiments/ace-doubles-d01
+          psql -X -v ON_ERROR_STOP=1 -f n03-fixture.sql -f archive-settlement-review.sql
+          node verify-n03.cjs
+
+  routing-sql:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: isolated_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify isolated routing and leased worker
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: isolated_test_only
+        run: |
+          cd experiments/ace-doubles-d01
+          psql -X -v ON_ERROR_STOP=1 -f n03-fixture.sql -f archive-settlement-review.sql -f n03b-fixture.sql -f routing-worker-review.sql
+          node verify-n03b.mjs
+
+  snapshot-sql:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: isolated_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify source-shaped snapshots and cross-match guards
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: isolated_test_only
+        run: |
+          cd experiments/ace-doubles-d01
+          psql -X -v ON_ERROR_STOP=1 -f n03-fixture.sql -f archive-settlement-review.sql -f n03b-fixture.sql -f routing-worker-review.sql -f n03c-fixture.sql -f snapshot-conflict-review.sql
+          node verify-n03c.mjs
+
+  career-effects-sql:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: isolated_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify archived career and national settlement bodies
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: isolated_test_only
+        run: |
+          cd experiments/ace-doubles-d01
+          psql -X -v ON_ERROR_STOP=1 -f n03-fixture.sql -f archive-settlement-review.sql -f n03d-fixture.sql -f career-effects-review.sql
+          node verify-n03d.cjs
+
+  ranking-finance-equipment-sql:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: isolated_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify ranking, wear and career ledger SQL
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: isolated_test_only
+        run: |
+          cd experiments/ace-doubles-d01
+          psql -X -v ON_ERROR_STOP=1 -f n03-fixture.sql -f archive-settlement-review.sql -f n03d-fixture.sql -f career-effects-review.sql -f n03e-fixture.sql -f ranking-finance-equipment-review.sql
+          node verify-n03e.cjs
+
+  equipment-lifecycle-sql:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: isolated_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify retirement and replacement from doubles settlement
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: isolated_test_only
+        run: |
+          cd experiments/ace-doubles-d01
+          psql -X -v ON_ERROR_STOP=1 -f n03-fixture.sql -f archive-settlement-review.sql -f n03d-fixture.sql -f career-effects-review.sql -f n03e-fixture.sql -f ranking-finance-equipment-review.sql -f n03f-fixture.sql -f equipment-lifecycle-review.sql
+          node verify-n03f.cjs
+
+  operations-concurrency-sql:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: isolated_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify concurrent routing and operations
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: isolated_test_only
+        run: |
+          cd experiments/ace-doubles-d01
+          psql -X -v ON_ERROR_STOP=1 -f n03-fixture.sql -f archive-settlement-review.sql -f n03b-fixture.sql -f routing-worker-review.sql -f n03c-fixture.sql -f snapshot-conflict-review.sql -f operations-concurrency-review.sql
+          node verify-n03g.mjs
+
+  operator-recovery-sql:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: isolated_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify deterministic operator recovery
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: isolated_test_only
+        run: |
+          cd experiments/ace-doubles-d01
+          psql -X -v ON_ERROR_STOP=1 -f n03-fixture.sql -f archive-settlement-review.sql -f n03b-fixture.sql -f routing-worker-review.sql -f n03c-fixture.sql -f snapshot-conflict-review.sql -f operations-concurrency-review.sql -f operator-recovery-review.sql
+          node verify-n03h.mjs
+
+  integrated-pilot-sql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: isolated_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run integrated structural pilot
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: isolated_test_only
+        run: |
+          cd experiments/ace-doubles-d01
+          psql -X -v ON_ERROR_STOP=1 -f n03-fixture.sql -f archive-settlement-review.sql -f n03b-fixture.sql -f routing-worker-review.sql -f n03c-fixture.sql -f snapshot-conflict-review.sql -f operations-concurrency-review.sql -f operator-recovery-review.sql -f n03i-integrated-fixture.sql -f career-effects-review.sql -f n03e-fixture.sql -f ranking-finance-equipment-review.sql -f n03f-fixture.sql -f equipment-lifecycle-review.sql -f national-coaching-review.sql
+          node verify-n03i.mjs
+
+  national-ace-runtime-sql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: isolated_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run existing Ace runtime with national attachment
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: isolated_test_only
+        run: |
+          cd experiments/project-ace-live-candidate
+          psql -X -v ON_ERROR_STOP=1 -f tests/fixture.sql -f tests/archived-core.sql -f tests/production-replay-triggers.sql -f sql/stage-runtime-review.sql -f sql/attach-routing-review.sql -f tests/hosted-net-fixture.sql -f sql/hosted-ticket-review.sql -f sql/phase-a-capacity-review.sql
+          cd ../ace-doubles-d01
+          psql -X -v ON_ERROR_STOP=1 -f n03j-ace-fixture.sql -f national-ace-runtime-review.sql -f national-coaching-review.sql
+          psql -X -v ON_ERROR_STOP=1 -f n03v-auto-compatibility.test.sql
+          node verify-n03j.cjs
+
+  doubles-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - name: Install isolated pinned browser test runner
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ace-browser" --save-exact --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/ace-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Verify real React doubles components and locale coverage
+        run: |
+          ACE_BROWSER_PLAYWRIGHT="$RUNNER_TEMP/ace-browser/node_modules/playwright/index.mjs" node experiments/ace-doubles-d01/verify-n03l-browser.mjs
+
+  model-version-sql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: isolated_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify pinned model selection and replay after upgrade
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: isolated_test_only
+        run: |
+          cd experiments/ace-doubles-d01
+          psql -X -v ON_ERROR_STOP=1 -f n03-fixture.sql -f archive-settlement-review.sql -f n03b-fixture.sql -f routing-worker-review.sql -f n03c-fixture.sql -f snapshot-conflict-review.sql -f operations-concurrency-review.sql -f operator-recovery-review.sql -f model-version-review.sql
+          node verify-n03n.mjs
+
+  installation-guard-sql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: isolated_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify local installation guard and rollback smoke
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: isolated_test_only
+        run: |
+          cd experiments/ace-doubles-d01
+          node --check rehearse-installation.mjs
+          node verify-n03o-guard.mjs
+
+  replay-authorization-sql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: isolated_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify fail-closed archive access and identity
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: isolated_test_only
+        run: |
+          cd experiments/ace-doubles-d01
+          psql -X -v ON_ERROR_STOP=1 -f n03-fixture.sql -f archive-settlement-review.sql -f n03r-replay-fixture.sql -f replay-authorization-hardening-review.sql
+          node verify-n03r-replay.cjs
+
+  national-cancellation-sql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: isolated_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify active rubber protection and nonblocking cancellation
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: isolated_test_only
+        run: |
+          cd experiments/ace-doubles-d01
+          psql -X -v ON_ERROR_STOP=1 -f n03s-cancellation-fixture.sql -f national-dead-rubber-hardening-review.sql
+          node verify-n03s-cancellation.cjs
+
+  supervised-worker-sql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: isolated_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify supervised worker and heartbeat gate
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: isolated_test_only
+        run: |
+          cd experiments/ace-doubles-d01
+          psql -X -v ON_ERROR_STOP=1 -f n03-fixture.sql -f archive-settlement-review.sql -f n03b-fixture.sql -f routing-worker-review.sql -f n03c-fixture.sql -f snapshot-conflict-review.sql -f operations-concurrency-review.sql -f operator-recovery-review.sql -f model-version-review.sql -f worker-heartbeat-review.sql
+          node verify-n03t-worker.mjs
+
+  hosted-doubles-worker-sql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: isolated_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - name: Build pinned portable hosted bundle and verify ticketed runtime
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: isolated_test_only
+        run: |
+          cd experiments/ace-doubles-d01
+          node build-hosted-doubles-bundle.mjs "$RUNNER_TEMP/ace-doubles/engine-bundle.mjs"
+          psql -X -v ON_ERROR_STOP=1 -f n03-fixture.sql -f archive-settlement-review.sql -f n03b-fixture.sql -f routing-worker-review.sql -f n03c-fixture.sql -f snapshot-conflict-review.sql -f operations-concurrency-review.sql -f operator-recovery-review.sql -f model-version-review.sql -f worker-heartbeat-review.sql -f n03v-hosted-network-fixture.sql -f hosted-doubles-ticket-review.sql
+          node verify-n03v-hosted.mjs "$RUNNER_TEMP/ace-doubles/engine-bundle.mjs"
