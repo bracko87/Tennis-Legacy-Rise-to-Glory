@@ -1,10 +1,45 @@
 export default [
   [
+    "Dirección de partidos en directo",
+    "Cambia la táctica durante el partido.",
+    "Sigue los partidos individuales elegibles punto a punto y envía nuevas órdenes tácticas para el siguiente juego cuando se abra la ventana de intervención.",
+    "Adapta la agresividad, la colocación del saque, la duración de los intercambios y otros ajustes al rival, la fatiga y el marcador.",
+    "Las órdenes modifican las probabilidades de ganar puntos, los errores y el esfuerzo cuando corresponde. Ninguna garantiza la victoria."
+  ],
+  [
     "Crea tu leyenda del tenis",
     "Crea tu carrera profesional.",
     "Elige ATP o WTA, nacionalidad, ciudad de origen, mano dominante, superficie favorita y estilo de juego. La identidad es la base de tu carrera.",
     "Empieza con 25.000 dólares de presupuesto profesional y equipamiento básico. Decide si invertir primero en entrenamiento, personal, viajes o material.",
     "Cada decisión define un camino distinto: progresa en los torneos, construye tu reputación y desarrolla un jugador a tu medida."
+  ],
+  [
+    "Propiedades y cambio de residencia",
+    "Compra una casa y cambia tu base.",
+    "Los jugadores Premium elegibles pueden comprar propiedades adecuadas y establecer una nueva base, incluso en otro país.",
+    "Elige dónde vivir, considera los costes y plazos de la mudanza y planifica los viajes desde tu nueva residencia.",
+    "La residencia influye en la planificación real de tu carrera y no es solo un adorno del perfil."
+  ],
+  [
+    "Jets privados y viajes a torneos",
+    "Viaja a torneos en tu propio avión.",
+    "Los jugadores Premium elegibles pueden usar un jet propio apto para viajes si su alcance y plazas lo permiten.",
+    "Compara costes, alcance, capacidad y fatiga con los vuelos comerciales y reserva los trayectos compatibles.",
+    "El jet puede reducir la fatiga de viaje y transportar al personal seleccionado; tiene costes operativos y no mejora directamente la técnica."
+  ],
+  [
+    "597 torneos en la temporada 1",
+    "Explora el calendario mundial de torneos.",
+    "Consulta fechas, categorías y superficies. Las solicitudes se procesan según elegibilidad, clasificación y plazas disponibles.",
+    "Distingue entre solicitud, fase previa y plaza confirmada en el cuadro principal. Considera entrenamiento, recuperación y viajes antes de comprometerte.",
+    "Una temporada bien planificada ofrece oportunidades de sumar puntos y protege la condición física y la estabilidad económica."
+  ],
+  [
+    "Tácticas y preparación de partidos",
+    "Adapta tus tácticas.",
+    "Define una táctica predeterminada del torneo o una específica del partido. Incluye colocación del saque, posición de resto, duración del intercambio, posición en pista, objetivo y riesgo.",
+    "Revisa información pública del rival y análisis del personal cuando esté disponible. Adapta la táctica a tus habilidades, material, superficie y condición.",
+    "Sigue cuadros, resultados y progresión. La agresividad puede generar oportunidades, pero aumenta el riesgo de error; ninguna táctica garantiza vencer."
   ],
   [
     "Habilidades y desarrollo",
@@ -35,32 +70,11 @@ export default [
     "Contrata personas que complementen tus objetivos sin agotar el presupuesto demasiado pronto."
   ],
   [
-    "Calendario de torneos",
-    "Planifica tu temporada.",
-    "Consulta fechas, categorías y superficies. Las solicitudes se procesan según elegibilidad, clasificación y plazas disponibles.",
-    "Distingue entre solicitud, fase previa y plaza confirmada en el cuadro principal. Considera entrenamiento, recuperación y viajes antes de comprometerte.",
-    "Una temporada bien planificada ofrece oportunidades de sumar puntos y protege la condición física y la estabilidad económica."
-  ],
-  [
-    "Progresión en torneos",
-    "Asciende en la competición.",
-    "Empieza en eventos adecuados como Futures o Challengers y progresa hacia cuadros más exigentes. Las categorías difieren en acceso, cuadros y puntos.",
-    "Elige competiciones en las que tu clasificación y habilidades ofrezcan posibilidades realistas. Las categorías superiores ofrecen mayores recompensas y rivales más fuertes.",
-    "El progreso depende de resultados constantes y buena planificación, no de disputar el mayor torneo cada semana."
-  ],
-  [
     "Viajes y agenda",
     "Organiza viajes y hoteles.",
     "El sistema considera geografía, salida, llegada, costes y fatiga. Elige clase de viaje, hotel y personal acompañante al preparar los eventos.",
     "Compara comodidad y coste, deja margen entre compromisos y revisa el itinerario. No llegar a tiempo puede provocar la incomparecencia.",
     "Los viajes son parte de la estrategia: las rutas sensatas protegen preparación, presupuesto y oportunidades."
-  ],
-  [
-    "Tácticas y preparación de partidos",
-    "Adapta tus tácticas.",
-    "Define una táctica predeterminada del torneo o una específica del partido. Incluye colocación del saque, posición de resto, duración del intercambio, posición en pista, objetivo y riesgo.",
-    "Revisa información pública del rival y análisis del personal cuando esté disponible. Adapta la táctica a tus habilidades, material, superficie y condición.",
-    "Sigue cuadros, resultados y progresión. La agresividad puede generar oportunidades, pero aumenta el riesgo de error; ninguna táctica garantiza vencer."
   ],
   [
     "Individuales ATP y WTA",
@@ -98,13 +112,6 @@ export default [
     "Un buen patrocinio apoya el presupuesto y recompensa el progreso deportivo, sin garantizar victorias."
   ],
   [
-    "Finanzas de carrera",
-    "Gestiona ingresos y gastos.",
-    "Gestiona el dinero de carrera mediante un registro permanente. Los ingresos incluyen premios y patrocinios; los gastos abarcan personal, viajes, concentraciones y material.",
-    "Revisa pagos próximos e impuestos mensuales sobre ingresos antes de comprar. El dinero de carrera y las monedas opcionales son divisas separadas.",
-    "Planificar las finanzas mantiene la competitividad durante varias temporadas y protege el desarrollo a largo plazo."
-  ],
-  [
     "Salud, fatiga y recuperación",
     "Mantén tu forma física.",
     "Controla fatiga, ritmo competitivo, forma, lesiones y enfermedades. Las restricciones médicas condicionan la posibilidad de entrenar o competir.",
@@ -112,8 +119,8 @@ export default [
     "Un jugador sano y preparado aprovecha mejor sus habilidades; gestionar la carga es esencial para una carrera sostenible."
   ],
   [
-    "Vida privada y patrimonio",
-    "Construye tu vida personal.",
+    "Vida privada y carrera",
+    "Construye tu vida fuera de la pista.",
     "Los jugadores Premium elegibles pueden gestionar propiedades, otros activos, prestigio y costes de propiedad. El apartamento inicial único no se puede vender.",
     "Compara precios y costes recurrentes con el presupuesto profesional. Considera los requisitos de residencia antes de vender una vivienda válida.",
     "Este sistema opcional añade decisiones y objetivos fuera de la pista; la competición básica no requiere Premium."
@@ -131,12 +138,5 @@ export default [
     "La afiliación es voluntaria e incorpora a jugadores elegibles al grupo de posibles convocados. Los miembros elegibles pueden participar en la gestión y elección de capitán.",
     "Sigue financiación, renovaciones y compromisos nacionales. El capitán también juega y respeta las reglas de salud, fatiga y calendario.",
     "La participación nacional añade una dimensión colectiva sin sustituir la clasificación ATP o WTA."
-  ],
-  [
-    "Estadísticas y mundo multijugador vivo",
-    "Sigue tu progreso en vivo.",
-    "Explora estadísticas mundiales, de jugadores y torneos, títulos, resultados e historial. Compara tu evolución entre temporadas y con otros mánagers.",
-    "El calendario procesa automáticamente entrenamiento, viajes, salud, finanzas, clasificaciones y etapas de torneo.",
-    "Tu carrera continúa en un mundo persistente con competencia cambiante. Usa las estadísticas para evaluar el progreso y adaptar tus planes."
   ]
 ] as const

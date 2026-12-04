@@ -17,20 +17,69 @@ import '../../styles/home-why-tennis.css'
 const DISCORD_INVITE = 'https://discord.gg/RBBtXgZey2'
 export const TENNIS_FEATURES = [
   [
+    "live-match-coaching",
+    "Live match coaching",
+    "Change tactics as the match unfolds.",
+    "Watch eligible singles matches point by point and submit new tactical commands for the next game when the coaching window opens.",
+    [
+      "matches",
+      "tournament-preparation"
+    ]
+  ],
+  [
     "career",
     "Create your tennis legacy",
-    "Build a professional player and shape a career from the first day.",
-    "Choose your player's identity, home city, competitive world, preferred playing style and surface. Manage the career decisions that turn a new player into an established professional.",
+    "Build your own pro career.",
+    "Choose ATP or WTA, nationality, home city, handedness, preferred surface and playing style. Your identity is the foundation of a long-term career.",
     [
       "creating-a-career",
       "player-profile-account"
     ]
   ],
   [
+    "property-relocation",
+    "Property & relocation",
+    "Buy a home and change your career base.",
+    "Eligible Premium players can purchase qualifying properties and establish a new home base, including in another country.",
+    [
+      "private-life"
+    ]
+  ],
+  [
+    "private-jet-travel",
+    "Private jets & tournament travel",
+    "Fly to events in your own aircraft.",
+    "Eligible Premium players can use an owned, travel-capable private jet for tournament journeys when its range and seating permit.",
+    [
+      "private-life",
+      "schedule-travel"
+    ]
+  ],
+  [
+    "calendar",
+    "597 tournaments in Season 1",
+    "Explore a worldwide tournament calendar.",
+    "Review the tournament calendar for event dates, categories and surfaces. Applications are processed according to eligibility, ranking and available draw places.",
+    [
+      "calendar",
+      "tournament-selection"
+    ]
+  ],
+  [
+    "tactics",
+    "Match tactics & preparation",
+    "Adapt tactics to opponents.",
+    "Set tournament default tactics or an individual match override. Options include serve placement, return position, rally length, court position, targeting and risk.",
+    [
+      "tournament-preparation",
+      "matches"
+    ]
+  ],
+  [
     "skills",
     "Player skills & development",
-    "Develop a playing style through technical and physical skills.",
-    "Build on your player's strengths or improve weaknesses in serving, returning, movement and other skills. Long-term development and short-term match readiness are different parts of career management.",
+    "Develop your playing style.",
+    "Improve serving, returning, movement and other abilities through development. Handedness affects match geometry rather than providing automatic skill bonuses.",
     [
       "skills"
     ]
@@ -38,8 +87,8 @@ export const TENNIS_FEATURES = [
   [
     "training",
     "Weekly training",
-    "Plan training around competition and recovery.",
-    "Choose regular training priorities and balance improvement with tournament commitments. Training decisions shape how your player develops throughout the season.",
+    "Train, improve and recover.",
+    "Set regular training priorities and follow development gains and condition changes. Training runs on medically cleared home days.",
     [
       "regular-training"
     ]
@@ -47,8 +96,8 @@ export const TENNIS_FEATURES = [
   [
     "training-camps",
     "Training camps",
-    "Invest in dedicated periods of focused development.",
-    "Book a camp, choose the available arrangements and account for its cost and time away from competition. Camps are a strategic alternative to your normal training routine.",
+    "Focus on player development.",
+    "Book a paid camp at a location and select travel, accommodation and participating staff. Camps provide stronger development than ordinary training, with diminishing returns over longer periods.",
     [
       "training-camps"
     ]
@@ -56,55 +105,26 @@ export const TENNIS_FEATURES = [
   [
     "staff",
     "Staff & contracts",
-    "Build the support team behind your player.",
-    "Recruit staff through the market, negotiate contracts and manage ongoing salaries. Choose the people who support your development, preparation and career objectives.",
+    "Build your support team.",
+    "Explore the staff market, compare roles, quality and salary, and negotiate contract length and pay. Active contracts create ongoing financial commitments.",
     [
       "staff"
     ]
   ],
   [
-    "calendar",
-    "Tournament calendar",
-    "Plan a season across surfaces and competition levels.",
-    "Choose events that fit your ranking, preferred surfaces and condition. Applications and accepted entries are different, so plan around eligibility and confirmed commitments.",
-    [
-      "calendar",
-      "tournament-selection"
-    ]
-  ],
-  [
-    "tournament-path",
-    "Tournament progression",
-    "Work your way up the professional competition ladder.",
-    "Compete across tournament categories with different entry requirements, draws and ranking-point rewards. Choose the right level of competition as your career progresses.",
-    [
-      "tournament-categories"
-    ]
-  ],
-  [
     "travel",
     "Travel & scheduling",
-    "Manage journeys, hotels and competing commitments.",
-    "Travel time, location and accommodation matter. Balance travel spending against recovery, and allow enough time to reach a tournament before your match.",
+    "Plan trips and accommodation.",
+    "The travel system considers geography, departure and arrival dates, costs and fatigue. Choose travel class, hotel and accompanying staff when preparing for events.",
     [
       "schedule-travel"
     ]
   ],
   [
-    "tactics",
-    "Match tactics & preparation",
-    "Prepare your approach for each opponent and surface.",
-    "Plan tactics, equipment and preparation before a match. Follow draws, results and progression through a tournament; no single choice guarantees victory.",
-    [
-      "tournament-preparation",
-      "matches"
-    ]
-  ],
-  [
     "singles",
     "ATP & WTA singles",
-    "Compete in separate professional tennis worlds.",
-    "Develop your career in the men's ATP or women's WTA competitive environment. Follow opponents, tournament results and your position in the appropriate singles rankings.",
+    "Compete on the ATP or WTA tour.",
+    "Your player belongs to either ATP or WTA, with separate singles rankings and tournament results. Human and AI players compete within their respective world.",
     [
       "singles-rankings"
     ]
@@ -112,8 +132,8 @@ export const TENNIS_FEATURES = [
   [
     "doubles",
     "Doubles competition",
-    "Find a partner and pursue a separate ranking.",
-    "Enter partnership-based doubles competitions and track doubles results independently of your singles career. Balance both disciplines with your other commitments.",
+    "Find a partner and compete.",
+    "Doubles has its own tournament applications, partnership results and individual ranking contributions. Singles points do not transfer into doubles.",
     [
       "doubles"
     ]
@@ -121,8 +141,8 @@ export const TENNIS_FEATURES = [
   [
     "rankings",
     "Ranking points & progression",
-    "Earn points, climb the rankings and defend results.",
-    "Tournament results generate ranking contributions that eventually expire. Build a sustainable schedule and follow changes in your ranking as other players compete.",
+    "Earn and defend ranking points.",
+    "Official results generate active ranking contributions with expiration dates. The ranking total is calculated from active points rather than permanent accumulated points.",
     [
       "ranking-points"
     ]
@@ -130,8 +150,8 @@ export const TENNIS_FEATURES = [
   [
     "equipment",
     "Equipment & gear",
-    "Choose gear for your player, surface and match setup.",
-    "Manage rackets, shoes, clothing and available accessories through the equipment center. Consider condition, wear, surface suitability and your budget when preparing for competition.",
+    "Choose the right match gear.",
+    "Use the Gear Room, Inventory and Market to manage rackets, shoes, apparel and accessories. Item condition and surface matching affect equipment benefits.",
     [
       "equipment"
     ]
@@ -139,27 +159,18 @@ export const TENNIS_FEATURES = [
   [
     "sponsors",
     "Sponsorships",
-    "Manage commercial offers and sponsor objectives.",
-    "Explore main sponsorship offers and tournament objectives, alongside technical sponsorships for equipment. Commercial decisions affect your career budget and equipment expenses.",
+    "Negotiate commercial deals.",
+    "Main sponsor offers depend on ranking and market eligibility; contracts can include recurring payments and tournament objectives. Technical sponsorship is separate for equipment categories.",
     [
       "main-sponsors",
       "technical-sponsors"
     ]
   ],
   [
-    "finance",
-    "Career finance",
-    "Balance prize money, expenses, salaries and taxes.",
-    "Follow your career cash and transaction history, plan for staff, travel and equipment costs and monitor upcoming payments. Career Cash and Coins are separate currencies.",
-    [
-      "finance"
-    ]
-  ],
-  [
     "health",
     "Health, fatigue & recovery",
-    "Protect your player's availability over a long season.",
-    "Manage fatigue, form and sharpness alongside injuries and illness. Use the Health Center and recovery planning to avoid overloading your player and respect medical restrictions.",
+    "Stay fit and match-ready.",
+    "Track fatigue, sharpness, form, injuries and illness. Health restrictions influence whether a player can train or compete.",
     [
       "health",
       "readiness-recovery"
@@ -167,9 +178,9 @@ export const TENNIS_FEATURES = [
   ],
   [
     "private-life",
-    "Private life & assets",
-    "Build a life away from the court.",
-    "The optional Premium Private Life system lets you manage property and other off-court assets, prestige and ownership costs. Plan purchases with your wider career finances in mind.",
+    "Private life & career",
+    "Build a lifestyle beyond the court.",
+    "Private Life allows eligible Premium players to manage property and other assets, prestige and ownership costs. A one-time starter apartment cannot be resold.",
     [
       "private-life"
     ]
@@ -177,8 +188,8 @@ export const TENNIS_FEATURES = [
   [
     "clubs",
     "Tennis clubs & community",
-    "Connect with managers across the tennis worlds.",
-    "Join community clubs, follow club rankings and communicate in private club chat. Build relationships beyond your individual tournament results.",
+    "Connect with other managers.",
+    "Community clubs may include both ATP and WTA players. Apply to join a club, accept an invitation or create one using Coins.",
     [
       "tennis-club"
     ]
@@ -186,25 +197,15 @@ export const TENNIS_FEATURES = [
   [
     "national",
     "National associations",
-    "Take part in national tennis governance.",
-    "Join your national association, participate in its community and captain elections, and follow the national team. Association membership and leadership are distinct from your personal tour ranking.",
+    "Represent your nation.",
+    "Membership is voluntary and puts eligible players in the national association's call-up pool. Members can participate in governance and captain elections where eligible.",
     [
       "national-association"
-    ]
-  ],
-  [
-    "statistics",
-    "Statistics & living multiplayer world",
-    "Follow career records as the shared season advances.",
-    "Compare career and tournament records, follow season-by-season history and compete alongside other managers in a persistent game world. Game-time processing advances the season even when you are away.",
-    [
-      "statistics",
-      "season-progression"
     ]
   ]
 ] as const
 
-// The shared feature IDs are stable; each locale supplies the same 20 complete
+// The feature IDs identify the current cards; each locale supplies the same 20 complete
 // five-field entries: title, lead, mechanics, decisions and career value.
 const CONTENT = { en, de, sr, es, fr, it, pt, ru } as const
 const COPY = {
@@ -385,7 +386,10 @@ export function TennisFeatureDetail() {
   const { locale } = useLocalization()
   const copy = COPY[locale] ?? COPY.en
   const features = CONTENT[locale] ?? CONTENT.en
-  const index = TENNIS_FEATURES.findIndex(item => item[0] === featureId)
+  // Keep older marketing links useful after replacing three cards.
+  const legacyFeatureIds: Record<string, string> = { 'tournament-path': 'calendar', finance: 'private-life', statistics: 'rankings' }
+  const resolvedFeatureId = featureId ? (legacyFeatureIds[featureId] ?? featureId) : undefined
+  const index = TENNIS_FEATURES.findIndex(item => item[0] === resolvedFeatureId)
   const item = features[index]
   useEffect(() => { window.scrollTo({ top: 0, behavior: 'auto' }) }, [featureId])
   return (

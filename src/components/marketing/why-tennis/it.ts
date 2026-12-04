@@ -1,10 +1,45 @@
 export default [
   [
+    "Coaching in diretta",
+    "Cambia tattica durante la partita.",
+    "Segui i singolari idonei punto per punto e invia nuovi comandi tattici per il game successivo quando si apre la finestra di coaching.",
+    "Adatta aggressività, piazzamento del servizio, durata degli scambi e altre impostazioni all’avversario, alla fatica e all’andamento della partita.",
+    "I comandi modificano realmente probabilità di vincere punti, errori e sforzo quando applicabile. Nessuno garantisce la vittoria."
+  ],
+  [
     "Crea la tua leggenda del tennis",
     "Crea la tua carriera da pro.",
     "Scegli ATP o WTA, nazionalità, città di residenza, mano dominante, superficie preferita e stile di gioco. L’identità è la base della carriera.",
     "Inizia con 25.000 dollari di budget di carriera e attrezzatura di base. Decidi se investire prima in allenamento, staff, viaggi o materiale.",
     "Ogni decisione crea un percorso diverso: avanza nei tornei, costruisci la reputazione e sviluppa il giocatore secondo la tua strategia."
+  ],
+  [
+    "Immobili e trasferimento",
+    "Compra casa e cambia la tua base.",
+    "I giocatori Premium idonei possono acquistare immobili adatti e stabilire una nuova residenza, anche in un altro Paese.",
+    "Scegli dove vivere, considera costi e tempi del trasferimento e pianifica i viaggi dalla nuova residenza.",
+    "La residenza incide sulla pianificazione della carriera e non è una semplice decorazione."
+  ],
+  [
+    "Jet privati e viaggi ai tornei",
+    "Vola ai tornei con il tuo aereo.",
+    "I giocatori Premium idonei possono utilizzare un jet privato adatto ai viaggi se autonomia e posti lo consentono.",
+    "Confronta costi, autonomia, capienza e fatica con i voli commerciali e prenota i viaggi compatibili.",
+    "Il jet può ridurre la fatica da viaggio e trasportare lo staff selezionato; comporta costi operativi e non migliora direttamente le abilità."
+  ],
+  [
+    "597 tornei nella stagione 1",
+    "Esplora il calendario mondiale dei tornei.",
+    "Consulta date, categorie e superfici. Le richieste d’iscrizione vengono elaborate secondo idoneità, classifica e posti disponibili.",
+    "Distingui richiesta, qualificazioni e posto confermato nel tabellone principale. Considera allenamento, recupero e viaggi prima di impegnarti.",
+    "Una stagione ben pianificata offre occasioni di guadagnare punti e protegge condizione fisica e stabilità finanziaria."
+  ],
+  [
+    "Tattica e preparazione della partita",
+    "Adatta le tue tattiche.",
+    "Imposta una tattica predefinita del torneo o una specifica per la partita. Le opzioni includono direzione del servizio, posizione in risposta, durata degli scambi, posizione in campo, bersaglio e rischio.",
+    "Consulta informazioni pubbliche e analisi dello staff disponibili. Adatta la tattica ad abilità, attrezzatura, superficie e condizione.",
+    "Segui tabelloni, risultati e avanzamento. L’aggressività crea opportunità ma aumenta il rischio di errore; nessuna tattica garantisce la vittoria."
   ],
   [
     "Abilità e sviluppo",
@@ -35,32 +70,11 @@ export default [
     "Assumi persone adatte agli obiettivi di sviluppo e preparazione senza esaurire troppo presto il budget."
   ],
   [
-    "Calendario dei tornei",
-    "Pianifica la stagione.",
-    "Consulta date, categorie e superfici. Le richieste d’iscrizione vengono elaborate secondo idoneità, classifica e posti disponibili.",
-    "Distingui richiesta, qualificazioni e posto confermato nel tabellone principale. Considera allenamento, recupero e viaggi prima di impegnarti.",
-    "Una stagione ben pianificata offre occasioni di guadagnare punti e protegge condizione fisica e stabilità finanziaria."
-  ],
-  [
-    "Progressione nei tornei",
-    "Scala i livelli competitivi.",
-    "Inizia con eventi adatti come Futures o Challenger e avanza verso tabelloni più competitivi. Le categorie differiscono per accesso, tabelloni e punti.",
-    "Scegli tornei in cui classifica e abilità offrono possibilità realistiche. Le categorie superiori danno maggiori ricompense ma avversari più forti.",
-    "La crescita dipende da risultati costanti e buona pianificazione, non dal torneo più grande ogni settimana."
-  ],
-  [
     "Viaggi e programmazione",
     "Organizza viaggi e hotel.",
     "Il sistema considera geografia, partenza, arrivo, costi e fatica. Scegli classe di viaggio, hotel e staff accompagnatore.",
     "Confronta comodità e costi, lascia tempo tra gli impegni e verifica gli itinerari. Un arrivo impossibile in tempo può causare la mancata presentazione.",
     "I viaggi fanno parte della strategia: itinerari sensati proteggono preparazione, budget e opportunità."
-  ],
-  [
-    "Tattica e preparazione della partita",
-    "Adatta le tue tattiche.",
-    "Imposta una tattica predefinita del torneo o una specifica per la partita. Le opzioni includono direzione del servizio, posizione in risposta, durata degli scambi, posizione in campo, bersaglio e rischio.",
-    "Consulta informazioni pubbliche e analisi dello staff disponibili. Adatta la tattica ad abilità, attrezzatura, superficie e condizione.",
-    "Segui tabelloni, risultati e avanzamento. L’aggressività crea opportunità ma aumenta il rischio di errore; nessuna tattica garantisce la vittoria."
   ],
   [
     "Singolare ATP e WTA",
@@ -98,13 +112,6 @@ export default [
     "Buone sponsorizzazioni sostengono il budget e premiano il progresso sportivo senza garantire vittorie."
   ],
   [
-    "Finanze della carriera",
-    "Gestisci entrate e spese.",
-    "Gestisci il budget della carriera con un registro permanente delle transazioni. Le entrate includono premi e sponsor; le spese comprendono staff, viaggi, ritiri e materiale.",
-    "Controlla pagamenti futuri e imposte mensili sul reddito prima di acquistare. Il denaro della carriera e le monete opzionali sono valute separate.",
-    "La pianificazione finanziaria mantiene la competitività per più stagioni e tutela lo sviluppo a lungo termine."
-  ],
-  [
     "Salute, fatica e recupero",
     "Mantieni forma e salute.",
     "Monitora fatica, ritmo di gioco, forma, infortuni e malattie. Le limitazioni mediche influenzano la possibilità di allenarsi e competere.",
@@ -112,8 +119,8 @@ export default [
     "Un giocatore sano e preparato sfrutta meglio le abilità; gestire il carico è fondamentale per una carriera sostenibile."
   ],
   [
-    "Vita privata e patrimonio",
-    "Costruisci la tua vita privata.",
+    "Vita privata e carriera",
+    "Costruisci la tua vita fuori dal campo.",
     "I giocatori Premium idonei possono gestire immobili, altri beni, prestigio e costi di proprietà. L’appartamento iniziale unico non è rivendibile.",
     "Confronta prezzi e costi ricorrenti con il budget della carriera. Considera i requisiti di residenza prima di vendere un’abitazione idonea.",
     "Il sistema opzionale aggiunge obiettivi fuori dal campo; la competizione di base non richiede Premium."
@@ -131,12 +138,5 @@ export default [
     "L’adesione è volontaria e inserisce i giocatori idonei nel gruppo dei convocabili. I membri idonei possono partecipare alle decisioni e alle elezioni del capitano.",
     "Segui finanziamento, rinnovi e impegni nazionali. Il capitano è anche un giocatore e rispetta le regole di salute, fatica e calendario.",
     "La partecipazione nazionale aggiunge una dimensione collettiva senza sostituire la classifica ATP o WTA."
-  ],
-  [
-    "Statistiche e mondo multigiocatore vivo",
-    "Segui i tuoi progressi.",
-    "Esplora statistiche mondiali, dei giocatori e dei tornei, titoli, risultati e storico. Confronta la crescita tra stagioni e con altri manager.",
-    "Il calendario elabora automaticamente allenamenti, viaggi, salute, finanze, classifiche e fasi dei tornei.",
-    "La carriera continua in un mondo persistente con concorrenza in evoluzione. Usa le statistiche per valutare i progressi e adattare i piani."
   ]
 ] as const

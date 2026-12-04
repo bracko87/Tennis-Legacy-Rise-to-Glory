@@ -1,10 +1,45 @@
 export default [
   [
+    "Coaching en direct",
+    "Changez de tactique pendant le match.",
+    "Suivez les simples éligibles point par point et envoyez de nouvelles consignes pour le jeu suivant lorsque la fenêtre de coaching s’ouvre.",
+    "Adaptez l’agressivité, le placement du service, la longueur des échanges et d’autres réglages à l’adversaire, à la fatigue et au déroulement du match.",
+    "Les consignes modifient réellement les probabilités de gain des points, les erreurs et l’effort selon le cas. Aucune ne garantit la victoire."
+  ],
+  [
     "Créez votre légende du tennis",
     "Créez votre carrière pro.",
     "Choisissez ATP ou WTA, nationalité, ville de résidence, main dominante, surface préférée et style de jeu. Cette identité est le fondement de votre carrière.",
     "Commencez avec 25 000 dollars de budget de carrière et un équipement de base. Décidez d’investir dans l’entraînement, le personnel, les voyages ou le matériel.",
     "Chaque décision façonne votre parcours : progressez dans les tournois, développez votre réputation et votre propre stratégie."
+  ],
+  [
+    "Immobilier et déménagement",
+    "Achetez un logement et changez de base.",
+    "Les joueurs Premium éligibles peuvent acheter un bien adapté et établir une nouvelle résidence, même dans un autre pays.",
+    "Choisissez où vivre, tenez compte du coût et du délai du déménagement et planifiez vos trajets depuis votre nouveau domicile.",
+    "Votre résidence influence les déplacements de votre carrière et n’est pas un simple élément décoratif."
+  ],
+  [
+    "Jets privés et voyages en tournoi",
+    "Voyagez dans votre propre avion.",
+    "Les joueurs Premium éligibles peuvent utiliser leur jet privé adapté aux trajets si son autonomie et sa capacité le permettent.",
+    "Comparez coûts, autonomie, capacité et fatigue aux vols commerciaux, puis réservez les trajets compatibles.",
+    "Votre jet peut réduire la fatigue et transporter le personnel sélectionné ; il entraîne des frais et n’améliore pas directement vos compétences."
+  ],
+  [
+    "597 tournois en saison 1",
+    "Explorez le calendrier mondial des tournois.",
+    "Consultez les dates, catégories et surfaces. Les demandes sont traitées selon l’éligibilité, le classement et les places disponibles.",
+    "Distinguez candidature, qualifications et place confirmée dans le tableau principal. Tenez compte de l’entraînement, des voyages et de la récupération.",
+    "Une saison bien planifiée offre des occasions de gagner des points tout en préservant la condition physique et les finances."
+  ],
+  [
+    "Tactique et préparation des matchs",
+    "Adaptez vos tactiques.",
+    "Définissez une tactique par défaut pour le tournoi ou spécifique au match. Les options incluent placement du service, position de retour, longueur des échanges, position sur le court, cible et risque.",
+    "Consultez les informations publiques et les analyses du personnel disponibles. Adaptez votre tactique aux compétences, au matériel, à la surface et à la condition.",
+    "Suivez tableaux, résultats et progression. L’agressivité ouvre des possibilités mais augmente le risque d’erreur ; aucune tactique ne garantit la victoire."
   ],
   [
     "Compétences et développement",
@@ -35,32 +70,11 @@ export default [
     "Recrutez selon vos priorités de développement et de préparation sans épuiser votre budget trop tôt."
   ],
   [
-    "Calendrier des tournois",
-    "Planifiez votre saison.",
-    "Consultez les dates, catégories et surfaces. Les demandes sont traitées selon l’éligibilité, le classement et les places disponibles.",
-    "Distinguez candidature, qualifications et place confirmée dans le tableau principal. Tenez compte de l’entraînement, des voyages et de la récupération.",
-    "Une saison bien planifiée offre des occasions de gagner des points tout en préservant la condition physique et les finances."
-  ],
-  [
-    "Progression dans les tournois",
-    "Gravissez les échelons.",
-    "Débutez dans des épreuves adaptées comme les Futures ou Challengers, puis affrontez des tableaux plus relevés. Les catégories diffèrent par leurs conditions d’accès, tableaux et points.",
-    "Choisissez des compétitions où votre classement et vos compétences offrent des chances réalistes. Les catégories supérieures offrent davantage de récompenses mais des adversaires plus forts.",
-    "La progression repose sur des résultats réguliers et une bonne planification, pas sur le plus grand tournoi chaque semaine."
-  ],
-  [
     "Voyages et calendrier",
     "Organisez voyages et hôtels.",
     "Le système tient compte de la géographie, du départ, de l’arrivée, des coûts et de la fatigue. Choisissez classe de voyage, hôtel et personnel accompagnant.",
     "Comparez confort et prix, prévoyez assez de temps et vérifiez l’itinéraire. Une arrivée impossible à temps peut entraîner un forfait pour absence.",
     "Les voyages font partie de la stratégie : des itinéraires raisonnables préservent la préparation, le budget et les opportunités."
-  ],
-  [
-    "Tactique et préparation des matchs",
-    "Adaptez vos tactiques.",
-    "Définissez une tactique par défaut pour le tournoi ou spécifique au match. Les options incluent placement du service, position de retour, longueur des échanges, position sur le court, cible et risque.",
-    "Consultez les informations publiques et les analyses du personnel disponibles. Adaptez votre tactique aux compétences, au matériel, à la surface et à la condition.",
-    "Suivez tableaux, résultats et progression. L’agressivité ouvre des possibilités mais augmente le risque d’erreur ; aucune tactique ne garantit la victoire."
   ],
   [
     "Simples ATP et WTA",
@@ -98,13 +112,6 @@ export default [
     "De bons contrats soutiennent le budget et récompensent les progrès sportifs sans garantir de victoire."
   ],
   [
-    "Finances de carrière",
-    "Gérez revenus et dépenses.",
-    "Gérez le budget de carrière avec un registre permanent des transactions. Les recettes incluent gains et sponsoring ; les dépenses couvrent personnel, voyages, stages et matériel.",
-    "Vérifiez les paiements à venir et l’impôt mensuel sur le revenu avant d’acheter. Le budget de carrière et les pièces optionnelles sont deux monnaies distinctes.",
-    "Une bonne gestion financière préserve la compétitivité sur plusieurs saisons et protège le développement à long terme."
-  ],
-  [
     "Santé, fatigue et récupération",
     "Restez en forme.",
     "Surveillez fatigue, rythme compétitif, forme, blessures et maladies. Les restrictions médicales influencent la possibilité de s’entraîner et de jouer.",
@@ -112,8 +119,8 @@ export default [
     "Un joueur en bonne santé et bien préparé exploite mieux ses compétences ; la gestion de la charge est essentielle."
   ],
   [
-    "Vie privée et patrimoine",
-    "Construisez votre vie privée.",
+    "Vie privée et carrière",
+    "Construisez votre vie hors du court.",
     "Les joueurs Premium éligibles peuvent gérer biens immobiliers, autres actifs, prestige et frais de possession. L’appartement initial unique ne peut pas être revendu.",
     "Comparez prix et charges régulières au budget de carrière. Vérifiez les exigences de résidence avant de vendre un logement admissible.",
     "Ce système facultatif ajoute des objectifs hors du court ; la compétition de base ne nécessite pas Premium."
@@ -131,12 +138,5 @@ export default [
     "L’adhésion est volontaire et place les joueurs admissibles dans le vivier de sélection. Les membres éligibles peuvent participer aux décisions et aux élections du capitaine.",
     "Suivez le financement, les renouvellements et les engagements de l’équipe nationale. Le capitaine est joueur et respecte les règles de santé, fatigue et calendrier.",
     "La participation nationale ajoute une dimension collective sans remplacer le classement ATP ou WTA."
-  ],
-  [
-    "Statistiques et monde multijoueur vivant",
-    "Suivez votre progression.",
-    "Explorez statistiques mondiales, individuelles et de tournois, titres, résultats et historique. Comparez votre progression au fil des saisons et avec d’autres managers.",
-    "Le calendrier traite automatiquement entraînement, voyages, santé, finances, classements et déroulement des tournois.",
-    "Votre carrière continue dans un monde persistant où la concurrence évolue. Analysez les statistiques pour adapter vos plans."
   ]
 ] as const
