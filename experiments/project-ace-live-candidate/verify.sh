@@ -61,3 +61,6 @@ END $test$;
 ROLLBACK;
 SQL
 echo 'PASS: exact Phase D capacity candidate installed inert; 50/100 permitted, 101 rejected, configured capacity remains 25.'
+
+"$ACE_LOCAL_PSQL" -X -v ON_ERROR_STOP=1 -f sql/phase-b3-human-selection-review.sql -f sql/phase-d-continuous-selection-review.sql >> "$ROOT/setup.log"
+node tests/continuous-auto-selection.test.cjs | tee "$ROOT/phase-d-continuous-results.json"
