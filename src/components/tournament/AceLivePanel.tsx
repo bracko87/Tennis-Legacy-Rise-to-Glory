@@ -1,19 +1,22 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import '../../styles/ace-live-match.css'
 import { supabase } from '../../lib/supabase'
+import { useLocalization } from '../../i18n/LocalizationProvider'
+import { getLiveTacticsGuide } from '../../content/liveTacticsGuide'
+import { liveMatchText } from '../../content/liveMatchCopy'
+import AceTacticInfo from './AceTacticInfo'
 import AceLiveInsights from './AceLiveInsights'
 import { canSubmitCoaching, acceptedCoaching, scoreColumns } from './ace-live-ui-state.mjs'
 
 type Point = { number: number; winner: 0 | 1; server: 0 | 1; points: [number, number]; tiebreak: boolean; ace: boolean; df: boolean; ue: boolean; game: number; set: number }
 type Live = { status: 'active' | 'settling' | 'complete' | 'unavailable'; revision: number; sets: [number, number]; games: [number, number]; completed_sets?: { games: [number, number] }[]; total_points: number; visible_total_points: number; recent_points: Point[]; last_point: Point | null; own_side: number | null; own_player_id: string | null; coaching_open: boolean; clock_paused?: boolean; next_at?: string | null }
-const options: Record<string, readonly string[]> = {
-  approach: ['Defensive', 'Balanced', 'Aggressive'], rally: ['Shorten points', 'Balanced rallies', 'Extend rallies'], serve: ['Safe first serve', 'Balanced', 'Power serving', 'Serve + 1'], returnGame: ['Safe return', 'Balanced', 'Attack second serve', 'Aggressive return'], target: ['Automatic', 'Backhand', 'Forehand', 'Movement', 'Stamina', 'Second serve'], servePlacement: ['Automatic', 'Wide', 'Body', 'T'], returnPosition: ['Normal', 'Closer', 'Deeper'], courtPosition: ['Normal baseline', 'Deep baseline', 'Inside baseline', 'Net attack'], risk: ['Balanced', 'Safe', 'Aggressive'],
-}
-const labels: Record<string, string> = {approach:'Approach',rally:'Rally length',serve:'Serve',returnGame:'Return',target:'Target',servePlacement:'Serve placement',returnPosition:'Return position',courtPosition:'Court position',risk:'Risk'}
 function pointScore(p: Point, side: 0 | 1) { const a=p.points[side],b=p.points[1-side]; return p.tiebreak ? String(a) : a>=4 ? (a>b?'AD':'40') : (['0','15','30','40'][a] ?? '40') }
 export default function AceLivePanel({matchId, names, identities, matchLabel, onActive}: {
   matchId: string; names: [string, string]; identities: [ReactNode, ReactNode]; matchLabel?: string; onActive: (active:boolean)=>void
 }) {
+  const {locale}=useLocalization()
+  const tr=(key:string)=>liveMatchText(locale,key)
+  const guide=getLiveTacticsGuide(locale)
   const [live,setLive]=useState<Live|null>(null)
   const [draft,setDraft]=useState<Record<string,string>>({})
   const [message,setMessage]=useState('')
@@ -68,24 +71,24 @@ export default function AceLivePanel({matchId, names, identities, matchLabel, on
       if(generation.current===token){request.current=null;setBusy(false)}
     }
   }
-  const pointDescription = (e: Point) => `${names[e.df ? e.server : e.ue ? (1-e.winner) as 0|1 : e.winner]} ${e.ace?'ace':e.df?'double fault':e.ue?'unforced error':'winner'}`
-  return <section className="tlg-ace-live-match" aria-label="Live match">
+  const pointDescription = (e: Point) => `${names[e.df ? e.server : e.ue ? (1-e.winner) as 0|1 : e.winner]} ${e.ace?tr("ace"):e.df?tr("double fault"):e.ue?tr("unforced error"):tr("winner")}`
+  return <section className="tlg-ace-live-match" aria-label={tr("Live match")}>
     <header className="tlg-replay-head">
       <div>
-        <span>Live match</span>
+        <span>{tr("Live match")}</span>
         {matchLabel && <h2>{matchLabel}</h2>}
-        <p>Point-by-point live tennis · coaching applies to the next game</p>
+        <p>{tr("Point-by-point live tennis · coaching applies to the next game")}</p>
       </div>
-      <strong className="live">{!connected ? 'RECONNECTING' : isPaused ? 'PAUSED' : live.status === 'settling' ? 'FINALIZING' : 'LIVE · 1× LOCKED'}</strong>
+      <strong className="live">{!connected ? tr("RECONNECTING") : isPaused ? tr("PAUSED") : live.status === 'settling' ? tr("FINALIZING") : tr("LIVE · 1× LOCKED")}</strong>
     </header>
 
     <div className="tlg-replay-score-table-wrap">
-      <div className="tlg-replay-score-table" role="table" aria-label="Live score">
+      <div className="tlg-replay-score-table" role="table" aria-label={tr("Live score")}>
         <div className="tlg-replay-score-header" role="row" style={{gridTemplateColumns:scoreGrid}}>
-          <span className="player-heading" role="columnheader">Player</span>
-          <span title="Sets won" role="columnheader">R</span>
+          <span className="player-heading" role="columnheader">{tr("Player")}</span>
+          <span title={tr("Sets won")} role="columnheader">R</span>
           {setNumbers.map(n=><span key={n} role="columnheader">S{n}</span>)}
-          <span className="current-heading" role="columnheader">Current game</span>
+          <span className="current-heading" role="columnheader">{tr("Current game")}</span>
         </div>
         {([0,1] as const).map(side=><div key={side} role="row" className="tlg-replay-score-row" style={{gridTemplateColumns:scoreGrid}}>
           <div role="cell" className="tlg-ace-player-cell">{identities[side]}</div>
@@ -97,36 +100,38 @@ export default function AceLivePanel({matchId, names, identities, matchLabel, on
     </div>
 
     <div className="tlg-ace-live-summary">
-      <span><strong>{live.visible_total_points??0}</strong> points played</span>
-      <span>{!connected?'Connection interrupted · showing last received score':isPaused?'Game clock paused':'Real-time match · continues if you leave'}</span>
+      <span><strong>{live.visible_total_points??0}</strong> {tr('points played')}</span>
+      <span>{!connected?tr("Connection interrupted · showing last received score"):isPaused?tr("Game clock paused"):tr("Real-time match · continues if you leave")}</span>
     </div>
 
-    {live.own_side!=null?<section className="tlg-ace-coaching" aria-label="Live tactics">
+    {live.own_side!=null?<section className="tlg-ace-coaching" aria-label={tr("Live tactics")}>
       <header className="tlg-ace-coaching-header">
-        <div><span>Match management</span><h3>Live tactics</h3><p>Choose your adjustments at any time and apply them during the next coaching window.</p></div>
-        <strong className={`tlg-ace-window${canCoach?' open':''}`}>{!connected?'Reconnecting':isPaused?'Paused':live.status==='settling'?'Match finalizing':canCoach?'Coaching window open':'Waiting for next window'}</strong>
+        <div><span>{tr("Match management")}</span><h3>{tr("Live tactics")}</h3><p>{tr("Choose your adjustments at any time and apply them during the next coaching window.")}</p></div>
+        <strong className={`tlg-ace-window${canCoach?' open':''}`}>{!connected?tr("Reconnecting"):isPaused?tr("Paused"):live.status==='settling'?tr("Match finalizing"):canCoach?tr("Coaching window open"):tr("Waiting for next window")}</strong>
       </header>
       <div className="tlg-ace-tactic-grid">
-        {Object.entries(options).map(([k,values])=><label key={k} className={`tlg-ace-tactic${draft[k]?' changed':''}`}>
-          <span>{labels[k]}</span>
-          <select disabled={busy||live.status==='settling'} value={draft[k]??''} onChange={e=>setDraft(old=>{const next={...old};if(e.target.value)next[k]=e.target.value;else delete next[k];return next})}>
-            <option value="">Keep current</option>{values.map(v=><option key={v}>{v}</option>)}
+        {guide.groups.map(group=><div key={group.key} className={`tlg-ace-tactic${draft[group.key]?' changed':''}`}>
+          <AceTacticInfo locale={locale} groupKey={group.key} selectId={`ace-${matchId}-${group.key}`}>
+          <select id={`ace-${matchId}-${group.key}`} disabled={busy||live.status==='settling'} value={draft[group.key]??''} onChange={e=>setDraft(old=>{const next={...old};if(e.target.value)next[group.key]=e.target.value;else delete next[group.key];return next})}>
+            <option value="">{tr('Keep current')}</option>{group.entries.map(v=><option key={v.value} value={v.value}>{v.label}</option>)}
           </select>
-        </label>)}
+          </AceTacticInfo>
+        </div>)}
+        <p className="tlg-ace-tactic-hint">{tr('Hold for 3 seconds to see tactical effects')}</p>
       </div>
       <footer className="tlg-ace-coaching-footer">
-        <div className="tlg-ace-coaching-message" role="status">{message||(changed?`${changed} adjustment${changed===1?'':'s'} selected`:'No tactical changes selected')}</div>
-        <button type="button" className="tlg-ace-apply" disabled={!canCoach||busy||!changed} onClick={()=>void submit()}>{busy?'Applying…':!connected?'Reconnecting…':live.status==='settling'?'Match finalizing':canCoach?'Apply next-game tactics':'Waiting for coaching window'}</button>
+        <div className="tlg-ace-coaching-message" role="status">{(message?tr(message):'')||(changed?`${changed} ${tr('adjustment(s) selected')}`:tr("No tactical changes selected"))}</div>
+        <button type="button" className="tlg-ace-apply" disabled={!canCoach||busy||!changed} onClick={()=>void submit()}>{busy?tr("Applying…"):!connected?tr("Reconnecting…"):live.status==='settling'?tr("Match finalizing"):canCoach?tr("Apply next-game tactics"):tr("Waiting for coaching window")}</button>
       </footer>
-    </section>:<div className="tlg-replay-lock-note"><strong>Spectator view</strong><span>Only the participating player can change tactics. The match continues automatically.</span></div>}
+    </section>:<div className="tlg-replay-lock-note"><strong>{tr("Spectator view")}</strong><span>{tr("Only the participating player can change tactics. The match continues automatically.")}</span></div>}
 
     <AceLiveInsights matchId={matchId} names={names} visiblePoints={live.visible_total_points} ownSide={connected?live.own_side:null} />
 
     <div className="tlg-replay-feed">
-      <header><span>Point-by-point</span><strong>{lp?pointDescription(lp):'Live play'}</strong></header>
-      <div className="tlg-ace-point-list" tabIndex={0} aria-label="Recent revealed points">
-      {!(live.recent_points??[]).length?<div className="empty">Waiting for the first point…</div>:[...(live.recent_points??[])].reverse().map(e=><div key={e.number} className="point">
-        <span>#{e.number}</span><strong>{pointDescription(e)}</strong><small>Set {e.set} · Game {e.game} · Points {pointScore(e,0)}–{pointScore(e,1)}</small>
+      <header><span>{tr("Point-by-point")}</span><strong>{lp?pointDescription(lp):tr("Live play")}</strong></header>
+      <div className="tlg-ace-point-list" tabIndex={0} aria-label={tr("Recent revealed points")}>
+      {!(live.recent_points??[]).length?<div className="empty">{tr("Waiting for the first point…")}</div>:[...(live.recent_points??[])].reverse().map(e=><div key={e.number} className="point">
+        <span>#{e.number}</span><strong>{pointDescription(e)}</strong><small>{tr('Set')} {e.set} · {tr('Game')} {e.game} · {tr('Points')} {pointScore(e,0)}–{pointScore(e,1)}</small>
       </div>)}
       </div>
     </div>
