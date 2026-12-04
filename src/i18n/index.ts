@@ -1,5 +1,6 @@
 import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
+import { withRecentInterface } from './recent-interface'
 
 import en from './locales/en'
 import sr from './locales/sr'
@@ -37,14 +38,14 @@ void i18n
   .use(initReactI18next)
   .init({
     resources: {
-      en: { translation: en },
-      sr: { translation: sr },
-      de: { translation: de },
-      es: { translation: es },
-      it: { translation: it },
-      fr: { translation: fr },
-      ru: { translation: ru },
-      pt: { translation: pt },
+      en: { translation: withRecentInterface('en', en) },
+      sr: { translation: withRecentInterface('sr', sr) },
+      de: { translation: withRecentInterface('de', de) },
+      es: { translation: withRecentInterface('es', es) },
+      it: { translation: withRecentInterface('it', it) },
+      fr: { translation: withRecentInterface('fr', fr) },
+      ru: { translation: withRecentInterface('ru', ru) },
+      pt: { translation: withRecentInterface('pt', pt) },
     },
     lng: normalizeAppLocale(
       typeof window !== 'undefined'

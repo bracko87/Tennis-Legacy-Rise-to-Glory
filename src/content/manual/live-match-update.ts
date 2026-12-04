@@ -1,6 +1,5 @@
 import type { ManualChapter, ManualSection } from './types'
 import { getLiveTacticsGuide } from '../liveTacticsGuide'
-import { liveMatchText } from '../liveMatchCopy'
 type Copy = {title:string;summary:string;workflow:string[];modelTitle:string;model:string[];tipsTitle:string;tips:string[];overviewTitle:string;overview:string[];equipTitle:string;equip:string;prefsTitle:string;prefs:string;fallback:string;language:string}
 export const liveManualCopy:Record<string,Copy> = {
   "en": {
@@ -311,7 +310,7 @@ export function extendLiveManual(chapters:ManualChapter[],locale:string,translat
  ]
  return chapters.map(ch=>{
   if(ch.id==='matches')return {...ch,title:c.title,summary:c.summary,sections:[...(translateMatchChapter?[]:ch.sections),...tacticalSections]}
-  if(ch.id==='overview')return {...ch,sections:[...ch.sections,{title:c.overviewTitle,paragraphs:c.overview}]}
+  if(ch.id==='overview'){const first=ch.sections[0];return {...ch,sections:[...(first?.bullets&&first.bullets.length===9?[{...first,bullets:first.bullets.slice(0,7)},...ch.sections.slice(1)]:ch.sections),{title:c.overviewTitle,paragraphs:c.overview}]}}
   if(ch.id==='equipment')return {...ch,sections:[...ch.sections,{title:c.equipTitle,paragraphs:[c.equip]}]}
   if(ch.id==='preferences-support')return {...ch,sections:[...ch.sections,{title:c.prefsTitle,paragraphs:[c.prefs]}]}
   return ch
