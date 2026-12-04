@@ -1,0 +1,14 @@
+# Production installation — 2026-12-03
+
+User authorized proceeding with release. To preserve the already-armed overnight singles pilot, installed the additive disabled release only, without modifying existing singles functions, national finalizers, or the doubles scheduler.
+
+- Supabase migration version 20261203164609, name ace_doubles_additive_disabled_installation, successfully applied from release-additive-disabled.sql (blob db8b301f9c59d4ab724a3fcf0bfa3a3dafb9bcbe; commit 5bdc3f6033d4a4835d4698cdfa580f066d175662).
+- New private schema, archive/score/replay RPCs, worker and lease operations, fixture identity protection, hosted ticket RPCs installed. Authenticated replay grant true; anonymous replay and authenticated worker redemption false.
+- Portable bundle generated from eight pinned sources; 50 model/replay/worker cases and 6,036 replay frames validated. Source hosted-engine-portable-release.mjs, commit 8fb7581449a811bc80268a4fe21156bad7960b79.
+- Separate Supabase Edge Function ace-doubles-worker-tick v1 deployed, artifact ezbr_sha256 0dea5fa445bdf41340414c6e940ae4e61d29dee797d54560d87691ad99b3a7fa. Ticket-authenticated handler uses server-held credential and exact project origin, no client credential.
+- Actual production idle probe request 389068: HTTP 200, no timeout, status ok, stored 0, settled 0, quarantined 0; heartbeat observed 2026-12-03T16:48:13.939024Z, ticket consumed, lease released. This was an idle probe, not a real match simulation.
+- Registered separate cron ace-doubles-worker-tick, 10 seconds, inactive. Host control and match admission both disabled; jobs, selections and archives all zero.
+- Existing singles controls unchanged: admission enabled, 25 automatic selections remaining, capacity 25, 47 completed jobs. Actual singles selection MD5 8952cdaabb3bc97dfa33e096145d70a3 and existing doubles scheduler MD5 70832d5983126351bba94723f51bdf98 unchanged.
+- All available scheduled four-AI doubles candidates had possible singles participant/court conflicts; earliest future match was hours away. No live match selected to avoid interfering with the overnight singles pilot.
+
+Remaining cutover only: after overnight singles review, recheck current baseline and drain, install the remaining tested scheduler, cross-conflict and national runtime attachments while preserving existing singles auto-selection logic and completed jobs; release the frontend changes from PR #99; enable separate host cron and approve one eligible regular doubles match with verified scoring format and conflict checks. Verify real settlement/replay before widening admission. No real doubles match has used the new engine yet. Do not apply the all-in-one installation package over already-installed additive objects. Do not claim completion or run legacy fallback on any future owned candidate job.

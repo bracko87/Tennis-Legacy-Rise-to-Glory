@@ -19,6 +19,8 @@ import CountryFlag from '../common/CountryFlag'
 import NationalCompetitionDivisions from './NationalCompetitionDivisions'
 import { nationalCountryName } from '../../lib/nationalCountryName'
 import { supabase } from '../../lib/supabase'
+import { DoublesMatchDetails, type DoublesDrawMatch } from '../../pages/dashboard/TournamentDoubles'
+import { nationalDoublesOverview } from '../../lib/nationalDoublesOverview.mjs'
 
 interface NationalWindow {
   id: string
@@ -373,6 +375,9 @@ export default function NationalTeamCompetition() {
   const [friendlyHub, setFriendlyHub] = useState<FriendlyHub | null>(null)
   const [selectedFixtureId, setSelectedFixtureId] = useState<string | null>(null)
   const [detail, setDetail] = useState<FixtureDetail | null>(null)
+  const [selectedDoublesSlot, setSelectedDoublesSlot] = useState<string | null>(null)
+  useEffect(() => { setSelectedDoublesSlot(null) }, [selectedFixtureId])
+  const selectedDoublesMatch: DoublesDrawMatch | undefined = detail && detail.lineups_revealed && detail.fixture.id === selectedFixtureId ? nationalDoublesOverview(detail.fixture, detail.matches.find(m => m.slot_id === selectedDoublesSlot)) ?? undefined : undefined
   const [squadSelection, setSquadSelection] = useState<string[]>([])
   const [lineupDraft, setLineupDraft] = useState<Record<SlotCode, string>>({
     S1: '', S2: '', D1A: '', D1B: '', S3: '', S4: '',
@@ -1094,6 +1099,7 @@ export default function NationalTeamCompetition() {
                             <strong>{playerNames(match.home_players)} vs {playerNames(match.away_players)}</strong>
                           </div>
                           {match.winner_association_id && <b>{t('nationalTeamPage.competition.completed')}</b>}
+                          {detail.lineups_revealed && nationalDoublesOverview(detail.fixture, match) && <button type="button" className="tlg-detail-secondary-button" onClick={() => setSelectedDoublesSlot(match.slot_id)}>{t('tournamentDoublesPage.matchDetails.title', { defaultValue: 'Match overview' })}</button>}
                           {isMine && route && match.status === 'scheduled' && (
                             <Link to={route}>{t('nationalTeamPage.competition.openControls')}</Link>
                           )}
@@ -1101,6 +1107,7 @@ export default function NationalTeamCompetition() {
                       )
                     })}
                   </div>
+                  <DoublesMatchDetails match={selectedDoublesMatch} onClose={() => setSelectedDoublesSlot(null)} contextLabel={t('nationalTeamPage.competition.doubles')} />
                   <p className="nt-rule-note">
                     {t('nationalTeamPage.competition.matchOrderNote')}
                   </p>

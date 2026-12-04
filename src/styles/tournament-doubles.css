@@ -1254,3 +1254,37 @@
     line-height: 1.45;
   }
 }
+
+/* D04 review: completed scores and accessible match overview */
+.tlg-doubles-tree-match.scored .tlg-doubles-tree-team {
+  grid-template-columns: 34px minmax(0,1fr) 28px 78px !important;
+}
+.tlg-doubles-tree-scores { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 2px; text-align: center; font-size: .73rem; font-variant-numeric: tabular-nums; color: #29455a; }
+.tlg-doubles-tree-team.winner .tlg-doubles-tree-scores { color: #0b765d; font-weight: 650; }
+.tlg-doubles-tree-open { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; cursor: pointer; border-radius: inherit; }
+.tlg-doubles-tree-open:hover { box-shadow: inset 0 0 0 2px #79b2dc; }
+.tlg-doubles-tree-open:focus-visible { outline: 2px solid #0b6fc8; outline-offset: -3px; }
+.tlg-doubles-details-overlay { position: fixed; inset: 0; background: rgba(15,35,55,.55); z-index: 1000; }
+.tlg-doubles-details-dialog { position: fixed; z-index: 1001; top: 50%; left: 50%; transform: translate(-50%,-50%); width: min(94vw,620px); max-height: 85vh; overflow: auto; padding: 22px; background: #fff; color: #29455a; border-radius: 12px; box-shadow: 0 15px 50px #17314c55; }
+.tlg-doubles-details-dialog h2 { font-size: 1.15rem; font-weight: 650; margin-bottom: 8px; }
+.tlg-doubles-details-dialog p { margin: 10px 0; font-size: .86rem; }
+.tlg-doubles-details-score { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: .84rem; }
+.tlg-doubles-details-score th,.tlg-doubles-details-score td { padding: 9px 5px; border-bottom: 1px solid #d6e3ec; text-align: center; }
+.tlg-doubles-details-score th:first-child { text-align: left; overflow-wrap: anywhere; }
+.tlg-doubles-details-score sup { font-size: .65em; margin-left: 1px; }
+
+/* D05 historical replay, no tactical controls */
+.tlg-doubles-replay-section h3 { font-weight: 650; margin: 18px 0 6px; }
+.tlg-doubles-stat-scroll { overflow-x: auto; }
+.tlg-doubles-stat-scroll th { min-width: 90px; }
+.tlg-doubles-playback { margin: 14px 0; border: 1px solid #d6e3ec; border-radius: 8px; padding: 12px; }
+.tlg-doubles-playback input[type=range] { width: 100%; }
+.tlg-doubles-playback-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.tlg-doubles-playback-controls button,.tlg-doubles-playback-controls select { padding: 6px 10px; border: 1px solid #d6e3ec; border-radius: 6px; }
+.tlg-doubles-playback-controls button:disabled { opacity: .5; }
+
+/* N03-L: preserve dialog bounds and locally scroll long translated tables. */
+.tlg-doubles-details-dialog { box-sizing: border-box; max-width: calc(100vw - 24px); max-height: 85dvh; overflow-wrap: anywhere; }
+.tlg-doubles-stat-scroll { max-width: 100%; }
+.tlg-doubles-playback { min-width: 0; overflow-x: auto; }
+@media (max-width: 480px) { .tlg-doubles-details-dialog { padding: 14px; } .tlg-doubles-details-score { font-size: .75rem; } }
