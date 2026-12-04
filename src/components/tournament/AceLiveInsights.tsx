@@ -3,7 +3,7 @@ import { supabase } from '../../lib/supabase'
 import { visibleAnalysis, authorizedPeople } from './ace-live-ui-state.mjs'
 
 type Band = { min: number; max: number }
-type Person = { visibility: 'own'|'observed'|'scouted'; skills: Record<string,number|Band>; fatigue?: number; fatigue_label?: string; fatigue_range?: Band|null; focus?: number; confidence?: number; scouting_confidence?: number|null; preparation_hours?: number|null }
+type Person = { visibility: 'own'|'observed'|'scouted'; skills: Record<string,number|Band>; fatigue?: number; fatigue_label?: string; fatigue_range?: Band|null; focus?: number; confidence?: number; focus_range?: Band|null; confidence_range?: Band|null; scouting_confidence?: number|null; preparation_hours?: number|null }
 type Stats = { points:number; aces:number; double_faults:number; winners:number; unforced_errors:number; first_serves_in:number; service_points:number; first_serve_points_won:number; second_serve_points_won:number; break_points_won:number; break_points_total:number }
 type Insights = { status:string; visible_points:number; stats?:[Stats,Stats]; players?:Person[] }
 const skills = [['serve','Serve'],['forehand','Forehand'],['backhand','Backhand'],['return_skill','Return'],['volley','Volley'],['slice','Slice'],['drop_shot','Drop shot'],['lob','Lob'],['smash','Smash'],['fitness','Fitness'],['stamina','Stamina'],['recovery','Recovery'],['movement','Movement']]
@@ -17,24 +17,24 @@ const observedFatigue: Record<string, Band> = {
 function AttributeBar({ value, person, side, label, fatigue = false }: {
   value: number | Band | null | undefined; person: Person; side: 0 | 1; label: string; fatigue?: boolean
 }) {
-  // Never render a numeric opponent attribute, even if a future RPC accidentally supplies one.
+  // Exact opponent attributes require the server-authorized analyst view.
   const own = person.visibility === 'own'
-  const exact = own && typeof value === 'number' && Number.isFinite(value)
+  const exact = (own || person.visibility === 'scouted') && typeof value === 'number' && Number.isFinite(value)
   const estimate = !own && value != null && typeof value === 'object'
     && Number.isFinite(value.min) && Number.isFinite(value.max) && value.max > value.min
   const allowed = exact || estimate
   const low = exact ? 0 : estimate ? clamp(value.min) : 0
   const high = exact ? clamp(value) : estimate ? clamp(value.max) : 0
-  const description = !allowed ? 'Not available' : exact ? 'Own player condition or skill' : person.visibility === 'observed' ? 'Broad observation' : 'Scouting estimate'
+  const description = !allowed ? 'Not available' : exact ? `${own ? 'Own value' : 'Analyst report'}: ${value}` : `Estimated range: ${low}–${high}`
   return <div className={`tlg-ace-attribute-bar ${side === 0 ? 'left' : 'right'} ${fatigue ? 'fatigue' : 'skill'} ${allowed ? exact ? 'exact' : 'estimated' : 'hidden'}`}
-    role="img" aria-label={`${label}: ${description}`}>
+    role="img" aria-label={`${label}: ${description}`} title={`${label}: ${description}`}>
     {allowed ? <span className="tlg-ace-attribute-fill" style={{ insetInlineStart: `${low}%`, width: `${Math.max(0, high-low)}%` }} /> : <span className="tlg-ace-attribute-hidden">—</span>}
   </div>
 }
 
 function ConditionBar({ person, field, side }: { person: Person; field: 'fatigue'|'focus'|'confidence'; side: 0|1 }) {
-  const value = person.visibility === 'own' ? person[field]
-    : field === 'fatigue' ? person.fatigue_range ?? observedFatigue[person.fatigue_label ?? ''] : null
+  const value = person.visibility === 'own' || person.visibility === 'scouted' ? person[field] ?? person[`${field}_range`]
+    : field === 'fatigue' ? person.fatigue_range ?? observedFatigue[person.fatigue_label ?? ''] : person[`${field}_range`]
   return <AttributeBar value={value} person={person} side={side} label={field} fatigue={field==='fatigue'} />
 }
 const pct = (n:number,d:number) => d ? `${Math.round(n/d*100)}% (${n}/${d})` : '—'
@@ -78,11 +78,11 @@ export default function AceLiveInsights({matchId,names,visiblePoints,ownSide}:{m
        <table><thead><tr><th>{names[0]}</th><th>Condition</th><th>{names[1]}</th></tr></thead><tbody>
        {(['fatigue','focus','confidence'] as const).map(field=><tr key={field}><td><ConditionBar person={people[0]} field={field} side={0}/></td><th scope="row">{field==='fatigue'?'Fatigue':field==='focus'?'Focus':'Confidence'}</th><td><ConditionBar person={people[1]} field={field} side={1}/></td></tr>)}
        </tbody></table>
-       <p>Longer fatigue bars mean more tiredness. Solid bars show your own values; striped bands show the estimated range for your opponent. Hidden information is marked with a dash.</p>
+       <p>Longer fatigue bars mean more tiredness. Solid bars show exact values (your player or an analyst report); striped bands show approximate ranges. Hover over a bar to see its value. Unavailable information is marked with a dash.</p>
        <button className="tlg-ace-insights-toggle" type="button" aria-expanded={showSkills} onClick={()=>setShowSkills(v=>!v)}>{showSkills?'Hide':'Show'} skill comparison</button>
        {showSkills&&<><table><thead><tr><th>{names[0]}</th><th>Match-start skills</th><th>{names[1]}</th></tr></thead><tbody>
-       {skills.map(([key,label])=><tr key={key}><td><AttributeBar value={people[0].visibility==='observed'?null:people[0].skills[key]} person={people[0]} side={0} label={label}/></td><th scope="row">{label}</th><td><AttributeBar value={people[1].visibility==='observed'?null:people[1].skills[key]} person={people[1]} side={1} label={label}/></td></tr>)}
-       </tbody></table><p>{people.some(p=>p.visibility==='scouted')?'Opponent skill bands become narrower with better scouting. No exact ratings are displayed.':'Hire a Performance Analyst to unlock estimated opponent skills. Exact opponent attributes are hidden.'}</p></>}
+       {skills.map(([key,label])=><tr key={key}><td><AttributeBar value={people[0].skills[key]} person={people[0]} side={0} label={label}/></td><th scope="row">{label}</th><td><AttributeBar value={people[1].skills[key]} person={people[1]} side={1} label={label}/></td></tr>)}
+       </tbody></table><p>{people.some(p=>p.visibility==='scouted')?'Performance Analyst report: exact opponent ratings.':'Opponent skill estimates are approximate. Hire a Performance Analyst to unlock exact ratings.'}</p></>}
      </div>}
    </div></>}
  </section>
