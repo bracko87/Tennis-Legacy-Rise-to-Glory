@@ -9,6 +9,7 @@ import TournamentMatchReplayModal from '../../components/tournament/TournamentMa
 import PremiumDeepMatchAnalysis from '../../components/tournament/PremiumDeepMatchAnalysis'
 import TournamentReplayWeatherEnhancement from '../../components/tournament/TournamentReplayWeatherEnhancement'
 import usePlayerAvatarUrl from '../../hooks/usePlayerAvatarUrl'
+import { useGameClock } from '../../hooks/useGameClock'
 import { supabase } from '../../lib/supabase'
 import {
   BALANCED_TACTIC,
@@ -128,6 +129,7 @@ interface MatchDetail {
 interface MatchTacticResponse {
   match_status: MatchDetail['status']
   editable: boolean
+  tactic_lock_game_second?: number | null
   source: 'automatic_default' | 'tournament_default' | 'match_override'
   tournament_default: TournamentTactic
   override: TournamentTactic | null
@@ -745,7 +747,7 @@ function MatchDetailContent({ detail, drawMatches, currentPlayerId, returnPath, 
           <PremiumDeepMatchAnalysis matchId={detail.match_id} />
         )}
 
-      {detail.status === 'scheduled' && <MatchTacticPanel detail={detail} currentPlayerId={currentPlayerId} />}
+      {detail.status === 'scheduled' && <MatchTacticPanel key={`${detail.match_id}:${currentPlayerId ?? ''}`} detail={detail} currentPlayerId={currentPlayerId} />}
     </>
   )
 }
@@ -809,6 +811,7 @@ function MockHeadToHead({ player1, player2 }: { player1: MatchPlayerDetail | nul
 
 function MatchTacticPanel({ detail, currentPlayerId }: { detail: MatchDetail; currentPlayerId: string | null }) {
   const { t } = useTranslation()
+  const gameClock = useGameClock()
   const isOwnMatch = Boolean(currentPlayerId && (detail.player1?.id === currentPlayerId || detail.player2?.id === currentPlayerId))
   const opponent = currentPlayerId === detail.player1?.id ? detail.player2 : currentPlayerId === detail.player2?.id ? detail.player1 : null
   const [data, setData] = useState<MatchTacticResponse | null>(null)
@@ -830,6 +833,7 @@ function MatchTacticPanel({ detail, currentPlayerId }: { detail: MatchDetail; cu
         : Promise.resolve({ data: null, error: null }),
     ])
     setLoading(false)
+    setScouting(!scoutingResponse.error && scoutingResponse.data ? scoutingResponse.data as MatchScoutingReport : null)
     if (tacticResponse.error || !tacticResponse.data) {
       setMessage(tacticResponse.error?.message ?? 'Unable to load match tactic.')
       return
@@ -837,7 +841,6 @@ function MatchTacticPanel({ detail, currentPlayerId }: { detail: MatchDetail; cu
     const next = tacticResponse.data as MatchTacticResponse
     setData(next)
     setDraft(next.override ?? next.effective ?? { ...BALANCED_TACTIC })
-    setScouting(!scoutingResponse.error && scoutingResponse.data ? scoutingResponse.data as MatchScoutingReport : null)
   }, [currentPlayerId, detail.match_id, isOwnMatch, opponent?.id])
 
   useEffect(() => { void load() }, [load])
@@ -845,7 +848,7 @@ function MatchTacticPanel({ detail, currentPlayerId }: { detail: MatchDetail; cu
   if (!isOwnMatch) return null
 
   async function saveOverride() {
-    if (!currentPlayerId) return
+    if (!currentPlayerId || !editable || saving) return
     setSaving(true)
     setMessage(null)
     const { data: tacticData, error } = await supabase.rpc('save_tournament_match_tactic_v1', {
@@ -874,7 +877,7 @@ function MatchTacticPanel({ detail, currentPlayerId }: { detail: MatchDetail; cu
   }
 
   async function useTournamentDefault() {
-    if (!currentPlayerId) return
+    if (!currentPlayerId || !editable || saving) return
     setSaving(true)
     setMessage(null)
     const { data: tacticData, error } = await supabase.rpc('clear_tournament_match_tactic_v1', { p_player_id: currentPlayerId, p_match_id: detail.match_id })
@@ -891,11 +894,11 @@ function MatchTacticPanel({ detail, currentPlayerId }: { detail: MatchDetail; cu
 
   const sourceLabel = data?.source ? t(`tournamentPage.tactic.source.${data.source}`) : t('tournamentPage.tactic.source.automatic_default')
   const effective = data?.effective ?? draft
-  const editable = Boolean(data?.editable)
-
-  // Once the pre-match tactic deadline has passed, the entire preparation
-  // area (including equipment, health and countdown add-ons) is no longer relevant.
-  if (data && !editable) return null
+  const lockSecond = data?.tactic_lock_game_second
+  const deadlineReached = lockSecond != null && !gameClock.loading && !gameClock.error && gameClock.totalGameSeconds >= lockSecond
+  // The deadline locks editing, not access to the saved tactic or scouting report.
+  // The save and clear RPCs continue to enforce the authoritative server deadline.
+  const editable = Boolean(data?.editable && !deadlineReached)
 
   return (
     <section className="tlg-match-tactic-section">
@@ -963,6 +966,16 @@ function OpponentAnalysis({ opponent, scouting }: { opponent: MatchPlayerDetail;
             <div><span>{t('tournamentPage.tactic.likelyWeakness')}</span><strong>{weakness ?? '—'}</strong></div>
             <div><span>{t('tournamentPage.tactic.preparation')}</span><strong>{t('tournamentPage.tactic.gameHours', { value: Number(scouting.preparation_hours ?? 0).toFixed(1) })}</strong></div>
           </div>
+          {Object.keys(scouting.attributes ?? {}).length > 0 && (
+            <div className="tlg-opponent-analysis-key" aria-label={t('playerProfilePage.scouting.title')}>
+              {Object.entries(scouting.attributes ?? {}).map(([key, range]) => (
+                <div key={key}>
+                  <span>{t(`playerProfilePage.scouting.attributes.${key}`, { defaultValue: key.replaceAll('_', ' ') })}</span>
+                  <strong>{range.min}–{range.max} <small>{t('playerProfilePage.scouting.estimated')}</small></strong>
+                </div>
+              ))}
+            </div>
+          )}
           <div className="tlg-opponent-analysis-notes">
             <div><span>{t('tournamentPage.tactic.observed')}</span>{scouting.tactical_observations?.map((item) => <p key={item}>{item}</p>)}</div>
             <div><span>{t('tournamentPage.tactic.considerations')}</span>{scouting.recommendations?.map((item) => <p key={item}>{item}</p>)}</div>
