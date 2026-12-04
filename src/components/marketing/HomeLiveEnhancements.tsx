@@ -35,6 +35,28 @@ export default function HomeLiveEnhancements() {
   const clock = useGameClock()
   const [careerPanel, setCareerPanel] = useState<HTMLElement | null>(null)
   const [careerStackUrls, setCareerStackUrls] = useState<string[]>([])
+  const [careerStackFront, setCareerStackFront] = useState(0)
+  const [loadedCareerSlides, setLoadedCareerSlides] = useState<Record<number, boolean>>({})
+  const careerSlides = [CAREER_OVERVIEW_IMAGE_URL, ...CAREER_STACK_PATHS.map((_, index) => careerStackUrls[index] || '')]
+  const careerStackReady = careerSlides.every((url, index) => Boolean(url) && loadedCareerSlides[index])
+
+  // Rotate only once all four images are ready; keep the original preview on failure.
+  useEffect(() => {
+    if (!careerStackReady) {
+      setCareerStackFront(0)
+      return
+    }
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const timer = window.setInterval(() => {
+      if (document.hidden || reducedMotion.matches || careerPanel?.matches(':hover')) return
+      setCareerStackFront((current) => (current + 1) % (CAREER_STACK_PATHS.length + 1))
+    }, 4000)
+    return () => window.clearInterval(timer)
+  }, [careerStackReady, careerPanel])
+
+  function markCareerSlide(index: number, loaded: boolean) {
+    setLoadedCareerSlides((current) => current[index] === loaded ? current : { ...current, [index]: loaded })
+  }
 
   useEffect(() => {
     let active = true
@@ -146,21 +168,31 @@ export default function HomeLiveEnhancements() {
   return careerPanel
     ? createPortal(
         <div className="tlg-career-control-live-stack">
-          {CAREER_STACK_PATHS.map((path, index) => careerStackUrls[index] ? (
-            <img
-              key={path}
-              className={`tlg-career-control-stack-back tlg-career-control-stack-back-${index + 1}`}
-              src={careerStackUrls[index]}
-              alt=""
-              aria-hidden="true"
-              loading="lazy"
-            />
-          ) : null)}
+          {/* Keep the original aspect ratio throughout the rotation to prevent layout shifts. */}
           <img
-            className="tlg-career-control-live-image"
+            className="tlg-career-control-live-image tlg-career-control-stack-sizer"
             src={CAREER_OVERVIEW_IMAGE_URL}
-            alt="Tennis Legacy player profile overview"
+            alt=""
+            aria-hidden="true"
           />
+          {careerSlides.map((url, index) => {
+            if (!url) return null
+            const front = careerStackReady ? careerStackFront : 0
+            const depth = (index - front + careerSlides.length) % careerSlides.length
+            // Preserve the original ordering of the three rear layers.
+            const position = depth === 0 ? 0 : depth
+            return (
+              <img
+                key={index}
+                className={`tlg-career-control-stack-slide ${position === 0 ? 'tlg-career-control-live-image' : `tlg-career-control-stack-back tlg-career-control-stack-back-${position}`}`}
+                src={url}
+                alt={position === 0 ? (index === 0 ? 'Tennis Legacy player profile overview' : `Tennis Legacy game screenshot ${index}`) : ''}
+                aria-hidden={position !== 0}
+                onLoad={() => markCareerSlide(index, true)}
+                onError={() => markCareerSlide(index, false)}
+              />
+            )
+          })}
         </div>,
         careerPanel,
       )
