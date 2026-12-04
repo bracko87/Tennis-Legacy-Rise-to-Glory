@@ -65,3 +65,20 @@
 @media(min-width:1151px){.tlg-why-card-copy strong,.tlg-why-card-copy>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 /* The expanding action overlays the copy without resizing it or changing card height. */
 .tlg-why-card-action{z-index:1}
+
+/* Keep the long feature list opt-in on mobile; desktop always shows it. */
+.tlg-why-tennis .tlg-why-heading{margin-bottom:0}
+.tlg-why-tennis .tlg-why-intro{max-width:850px;margin:0 0 22px;color:#d7e5f4}
+.tlg-why-mobile-toggle{display:none}
+@media(max-width:820px){
+  .tlg-why-tennis{padding:16px 0}
+  .tlg-why-tennis .tlg-why-heading{max-width:none}
+  .tlg-why-tennis .tlg-why-heading .tlg-section-eyebrow,.tlg-why-desktop-title{display:none}
+  .tlg-why-tennis .tlg-why-heading .tlg-section-title{margin:0}
+  .tlg-why-mobile-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;padding:8px 0;border:0;background:transparent;color:inherit;font:inherit;font-size:1.15rem;line-height:1.35;text-align:start;cursor:pointer}
+  .tlg-why-mobile-toggle svg{flex-shrink:0;color:#8ecbff}
+  .tlg-why-mobile-toggle:focus-visible{outline:2px solid #8ecbff;outline-offset:3px;border-radius:4px}
+  .tlg-why-tennis[data-mobile-expanded="false"] .tlg-why-content{display:none}
+  .tlg-why-tennis[data-mobile-expanded="true"] .tlg-why-content{padding-top:12px}
+  .tlg-why-mobile-toggle[aria-expanded="true"] svg{transform:rotate(180deg)}
+}

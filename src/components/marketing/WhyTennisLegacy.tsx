@@ -1,6 +1,6 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { ArrowLeft, ArrowRight, MessageCircle } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronDown, MessageCircle } from 'lucide-react'
 import { useLocalization } from '../../i18n/LocalizationProvider'
 import MarketingHeader from '../layout/MarketingHeader'
 import MarketingFooter from '../layout/MarketingFooter'
@@ -333,17 +333,25 @@ const COPY = {
 
 export function WhyTennisLegacy() {
   const { locale } = useLocalization()
+  const [mobileExpanded, setMobileExpanded] = useState(false)
   const copy = COPY[locale] ?? COPY.en
   const features = CONTENT[locale] ?? CONTENT.en
   return (
-    <section id="features" className="tlg-why-tennis" aria-labelledby="tlg-why-title" lang={locale}>
+    <section id="features" className="tlg-why-tennis" data-mobile-expanded={mobileExpanded} aria-labelledby="tlg-why-title" lang={locale}>
       <div className="tlg-section">
         <div id="how-it-works" className="tlg-why-heading">
           <span className="tlg-section-eyebrow">{copy[0]} Tennis Legacy</span>
-          <h2 id="tlg-why-title" className="tlg-section-title">{copy[0]} Tennis Legacy: Rise to Glory</h2>
-          <p className="tlg-section-description">{copy[1]}</p>
+          <h2 id="tlg-why-title" className="tlg-section-title">
+            <span className="tlg-why-desktop-title">{copy[0]} Tennis Legacy: Rise to Glory</span>
+            <button type="button" className="tlg-why-mobile-toggle" aria-expanded={mobileExpanded} aria-controls="tlg-why-content" onClick={() => setMobileExpanded(value => !value)}>
+              <span>{copy[0]} Tennis Legacy: Rise to Glory</span>
+              <ChevronDown size={22} aria-hidden="true" />
+            </button>
+          </h2>
         </div>
-        <div className="tlg-why-grid">
+        <div id="tlg-why-content" className="tlg-why-content">
+          <p className="tlg-section-description tlg-why-intro">{copy[1]}</p>
+          <div className="tlg-why-grid">
           {TENNIS_FEATURES.map((feature, index) => {
             const item = features[index]
             return (
@@ -353,6 +361,7 @@ export function WhyTennisLegacy() {
               </Link>
             )
           })}
+          </div>
         </div>
       </div>
     </section>
