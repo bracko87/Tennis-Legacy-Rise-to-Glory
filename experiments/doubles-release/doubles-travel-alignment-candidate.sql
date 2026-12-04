@@ -65,8 +65,8 @@ with camps as (
     and not public.is_national_team_engine_competition_v1(e.competition_id)
 ), tournaments as (
   select
-    'tournament'::text,
-    tb.competition_id::text,
+    'tournament'::text commitment_type,
+    tb.competition_id::text reference_id,
     coalesce(first_player.first_day,case when tb.draw_type='main_draw' then ec.main_start end,window_dates.start_absolute_day)::integer start_absolute_day,
     case
       when tb.entry_status='eliminated'
