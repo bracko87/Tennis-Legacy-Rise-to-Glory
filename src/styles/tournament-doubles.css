@@ -1344,3 +1344,38 @@
   .tlg-doubles-overview-score .tlg-doubles-details-score { min-width: 440px; }
   .tlg-doubles-replay-dialog .tlg-replay-head { padding: 16px 54px 16px 16px; }
 }
+
+
+/* Match the completed singles replay introduction, including the central result. */
+.tlg-doubles-replay-dialog .tlg-doubles-replay-result-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(210px,.88fr) minmax(0,1fr); gap:22px; align-items:stretch; }
+.tlg-doubles-replay-result-card.side-1 { grid-column:1; grid-row:1; }
+.tlg-doubles-replay-result-card.side-2 { grid-column:3; grid-row:1; }
+.tlg-doubles-replay-result-layout .tlg-replay-result-center { grid-column:2; grid-row:1; align-self:center; min-width:0; }
+.tlg-doubles-replay-result-card { min-width:0; padding:36px 14px 18px; position:relative; }
+.tlg-doubles-replay-final-portraits { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; width:100%; align-items:start; }
+.tlg-doubles-replay-final-portraits .tlg-doubles-person-portrait { width:clamp(64px,9vw,118px); height:clamp(64px,9vw,118px); border:1px solid #c9dce8; border-radius:50%; background:#fff; box-shadow:0 6px 16px #17314912; }
+.tlg-doubles-replay-result-card.winner .tlg-doubles-person-portrait { border-color:#a8d7c6; }
+.tlg-doubles-replay-final-portraits .tlg-doubles-person-name { font-size:.86rem; flex-wrap:wrap; padding-top:5px; }
+.tlg-doubles-replay-meta.tlg-replay-match-meta { grid-template-columns:repeat(5,minmax(0,1fr)); }
+.tlg-doubles-replay-meta .tlg-replay-meta-item > strong { white-space:normal; overflow-wrap:anywhere; }
+.tlg-doubles-history { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; padding:0 32px 28px; }
+.tlg-doubles-history .tlg-prematch-panel { min-width:0; min-height:150px; border:1px solid #dce7ee; border-radius:12px; overflow:hidden; background:#fff; }
+.tlg-doubles-history .tlg-prematch-panel > header { padding:18px; border-bottom:1px solid #e4edf3; background:#fbfdff; }
+.tlg-doubles-history .tlg-prematch-panel > header span { color:#0b6fc8; font-size:.61rem; font-weight:850; letter-spacing:.09em; text-transform:uppercase; }
+.tlg-doubles-history .tlg-prematch-panel > header h3 { margin:6px 0 0; color:#173149; font-size:1rem; font-weight:500; }
+.tlg-doubles-road-table > div { display:grid; grid-template-columns:minmax(0,1fr) 35px minmax(60px,.6fr) 35px minmax(0,1fr); gap:8px; align-items:center; min-height:44px; padding:10px 12px; border-bottom:1px solid #e4edf3; font-size:.71rem; }
+.tlg-doubles-road-table > div:last-child { border-bottom:0; }
+.tlg-doubles-road-table > div > span:last-child { text-align:right; }
+.tlg-doubles-road-table b { color:#218465; font-weight:550; text-align:center; }
+.tlg-doubles-road-table small { color:#0b6fc8; font-size:.65rem; text-align:center; overflow-wrap:anywhere; }
+.tlg-doubles-h2h { display:grid; grid-template-columns:1fr auto 1fr; gap:12px; align-items:center; padding:22px; text-align:center; font-size:.76rem; }
+.tlg-doubles-h2h b { color:#173149; font-size:1.2rem; }
+.tlg-doubles-h2h small { grid-column:1/-1; color:#718697; }
+@media(max-width:900px) {
+  .tlg-doubles-history { grid-template-columns:1fr; padding:0 16px 18px; }
+  .tlg-doubles-replay-dialog .tlg-doubles-replay-result-layout { grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; padding:18px; }
+  .tlg-doubles-replay-result-card.side-1 { grid-column:1; grid-row:1; }
+  .tlg-doubles-replay-result-card.side-2 { grid-column:2; grid-row:1; }
+  .tlg-doubles-replay-result-layout .tlg-replay-result-center { grid-column:1/-1; grid-row:2; }
+  .tlg-doubles-replay-meta.tlg-replay-match-meta { grid-template-columns:repeat(2,minmax(0,1fr)); margin:0 18px; }
+}
