@@ -1,0 +1,29 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {getLiveTacticsGuide,tacticalOptions} from '../src/content/liveTacticsGuide.ts'
+import {liveMatchText} from '../src/content/liveMatchCopy.ts'
+const locales=['en','de','sr','fr','es','it','pt','ru']
+const keys=Object.keys(tacticalOptions)
+test('all eight languages expose the identical nine groups and 34 canonical values with complete descriptions',()=>{
+ for(const locale of locales){
+  const g=getLiveTacticsGuide(locale)
+  assert.deepEqual(g.groups.map(x=>x.key),keys)
+  assert.equal(g.groups.flatMap(x=>x.entries).length,34)
+  for(const group of g.groups){
+   assert.deepEqual(group.entries.map(x=>x.value),tacticalOptions[group.key])
+   for(const e of group.entries)for(const k of ['label','positive','negative','fact'])assert.ok(e[k]?.trim(),locale+' '+group.key+' '+e.value+' '+k)
+  }
+  for(const key of ['Hold for 3 seconds to see tactical effects','Apply next-game tactics','Hide skill comparison','Live statistics & player condition'])assert.ok(liveMatchText(locale,key))
+  if(locale!=='en')assert.notEqual(liveMatchText(locale,'Hold for 3 seconds to see tactical effects'),liveMatchText('en','Hold for 3 seconds to see tactical effects'))
+ }
+})
+test('disclosure has three second timeout and cancellation and cannot call coaching RPC',()=>{
+ const info=readFileSync(new URL('../src/components/tournament/AceTacticInfo.tsx',import.meta.url),'utf8')
+ assert.match(info,/TACTICS_INFO_HOLD_MS = 3000/)
+ for(const event of ['onPointerUp','onPointerCancel','onLostPointerCapture','onBlur','visibilitychange'])assert.ok(info.includes(event))
+ assert.doesNotMatch(info,/supabase|ace_live_coach_v1/)
+ const panel=readFileSync(new URL('../src/components/tournament/AceLivePanel.tsx',import.meta.url),'utf8')
+ assert.match(panel,/value=\{v.value\}/)
+ assert.match(panel,/p_patch:patch/)
+})

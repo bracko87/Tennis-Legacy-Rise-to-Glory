@@ -1,4 +1,7 @@
 import type { GameManualDocument, ManualChapter } from './types'
+import { extendLiveManual, liveManualCopy } from './live-match-update'
+import { manualCoreChaptersIt } from './manual.it.core'
+import { manualCompetitionChaptersIt } from './manual.it.competition'
 import { manualCoreChapters } from './manual.en.core'
 import { manualCompetitionChapters } from './manual.en.competition'
 import { manualCareerChapters } from './manual.en.career'
@@ -16,8 +19,8 @@ const englishManual: GameManualDocument = {
     language: 'English',
     locale: 'en',
     version: '1.1',
-    updated: '2026-11-22',
-    sourceNotice: 'English is the source edition. Future locale files can reuse the same chapter and section identifiers.',
+    updated: '2026-12-04',
+    sourceNotice: 'English is the source edition. The live match guide and recent interface updates are available in all eight game languages.',
   },
   chapters: [
     ...manualCoreChapters,
@@ -33,7 +36,7 @@ const serbianManual: GameManualDocument = {
     language: 'Srpski (latinica)',
     locale: 'sr',
     version: '1.1',
-    updated: '2026-11-22',
+    updated: '2026-12-04',
     sourceNotice: 'Srpsko izdanje prati iste identifikatore poglavlja i odeljaka kao engleski izvor i koristi srpsku latinicu.',
   },
   chapters: [
@@ -50,7 +53,7 @@ const germanManual: GameManualDocument = {
     language: 'Deutsch',
     locale: 'de',
     version: '1.1',
-    updated: '2026-11-22',
+    updated: '2026-12-04',
     sourceNotice: 'Die deutsche Ausgabe verwendet dieselben Kapitel- und Abschnittskennungen wie die englische Ausgangsausgabe.',
   },
   chapters: [
@@ -64,8 +67,22 @@ const MANUALS: Record<string, GameManualDocument> = {
   en: englishManual,
   sr: serbianManual,
   de: germanManual,
+  it: {
+    meta:{...englishManual.meta,title:'Tennis Legacy: Rise to Glory - Manuale completo',shortTitle:'Manuale completo',language:'Italiano',locale:'it',sourceNotice:liveManualCopy.it.fallback},
+    chapters:[...manualCoreChaptersIt,...manualCompetitionChaptersIt,...manualCareerChapters],
+  },
+  fr: {...englishManual,meta:{...englishManual.meta,title:'Tennis Legacy: Rise to Glory - Manuel complet',shortTitle:'Manuel complet',locale:'fr',language:'Français',sourceNotice:liveManualCopy.fr.fallback}},
+  es: {...englishManual,meta:{...englishManual.meta,title:'Tennis Legacy: Rise to Glory - Manual completo',shortTitle:'Manual completo',locale:'es',language:'Español',sourceNotice:liveManualCopy.es.fallback}},
+  pt: {...englishManual,meta:{...englishManual.meta,title:'Tennis Legacy: Rise to Glory - Manual completo',shortTitle:'Manual completo',locale:'pt',language:'Português',sourceNotice:liveManualCopy.pt.fallback}},
+  ru: {...englishManual,meta:{...englishManual.meta,title:'Tennis Legacy: Rise to Glory - Полное руководство',shortTitle:'Полное руководство',locale:'ru',language:'Русский',sourceNotice:liveManualCopy.ru.fallback}},
 }
 
+// Keep chapter IDs and order identical, even for editions with older English fallback chapters.
+for(const [locale,manual] of Object.entries(MANUALS)){
+  const localized=new Map(manual.chapters.map(ch=>[ch.id,ch]))
+  const chapters=englishManual.chapters.map(ch=>localized.get(ch.id)??ch)
+  MANUALS[locale]={...manual,chapters:extendLiveManual(chapters,locale,false)}
+}
 export function getGameManual(locale = 'en'): GameManualDocument {
   return MANUALS[locale] ?? MANUALS.en
 }
