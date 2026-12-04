@@ -138,6 +138,7 @@ interface MatchTacticResponse {
 
 interface MatchScoutingReport {
   available: boolean
+  exact?: boolean
   reason?: string
   analyst_rating?: number
   analyst_name?: string
@@ -950,7 +951,7 @@ function OpponentAnalysis({ opponent, scouting }: { opponent: MatchPlayerDetail;
           <p>{handLabel} · {t(`playerProfilePage.style.${opponent.playing_style}`, { defaultValue: opponent.playing_style })} · {opponent.preferred_surface ? t(`calendarPage.surface.${opponent.preferred_surface}`, { defaultValue: opponent.preferred_surface }) : t('tournamentPage.tactic.noSurface')}</p>
         </div>
         {scouting?.available
-          ? <div className="confidence"><strong>{scouting.confidence_percent ?? 0}%</strong><span>{t('tournamentPage.tactic.report', { stage: scouting.report_stage ?? 'general' })}</span><small>{t('tournamentPage.tactic.estimate', { value: scouting.estimate_margin })}</small></div>
+          ? <div className="confidence"><strong>{scouting.exact ? "100%" : "≈"}</strong><span>{scouting.exact ? t("playerProfilePage.scouting.exact", { defaultValue: "Exact analyst report" }) : t("playerProfilePage.scouting.approximate", { defaultValue: "Approximate observation" })}</span></div>
           : <div className="confidence public"><strong>{t('tournamentPage.tactic.public')}</strong><span>{t('tournamentPage.tactic.identityOnly')}</span></div>}
       </header>
 
@@ -961,25 +962,26 @@ function OpponentAnalysis({ opponent, scouting }: { opponent: MatchPlayerDetail;
         </div>
       ) : (
         <>
-          <div className="tlg-opponent-analysis-key">
+          {scouting.exact && <div className="tlg-opponent-analysis-key">
             <div><span>{t('tournamentPage.tactic.likelyStrength')}</span><strong>{strength ?? '—'}</strong></div>
             <div><span>{t('tournamentPage.tactic.likelyWeakness')}</span><strong>{weakness ?? '—'}</strong></div>
             <div><span>{t('tournamentPage.tactic.preparation')}</span><strong>{t('tournamentPage.tactic.gameHours', { value: Number(scouting.preparation_hours ?? 0).toFixed(1) })}</strong></div>
-          </div>
+          </div>}
           {Object.keys(scouting.attributes ?? {}).length > 0 && (
             <div className="tlg-opponent-analysis-key" aria-label={t('playerProfilePage.scouting.title')}>
               {Object.entries(scouting.attributes ?? {}).map(([key, range]) => (
                 <div key={key}>
                   <span>{t(`playerProfilePage.scouting.attributes.${key}`, { defaultValue: key.replaceAll('_', ' ') })}</span>
-                  <strong>{range.min}–{range.max} <small>{t('playerProfilePage.scouting.estimated')}</small></strong>
+                  <strong>{scouting.exact ? range.min : `${range.min}–${range.max}`} <small>{scouting.exact ? t("playerProfilePage.scouting.exactValue", { defaultValue: "Exact" }) : t("playerProfilePage.scouting.estimated")}</small></strong>
                 </div>
               ))}
             </div>
           )}
-          <div className="tlg-opponent-analysis-notes">
+          {!scouting.exact && <div className="tlg-opponent-analysis-locked"><p>{t("playerProfilePage.scouting.unlockExact", { defaultValue: "Hire a Performance Analyst for exact ratings." })}</p><Link to="/game/staff">{t("tournamentPage.tactic.openStaff")}</Link></div>}
+          {scouting.exact && <div className="tlg-opponent-analysis-notes">
             <div><span>{t('tournamentPage.tactic.observed')}</span>{scouting.tactical_observations?.map((item) => <p key={item}>{item}</p>)}</div>
             <div><span>{t('tournamentPage.tactic.considerations')}</span>{scouting.recommendations?.map((item) => <p key={item}>{item}</p>)}</div>
-          </div>
+          </div>}
         </>
       )}
     </div>
