@@ -1,10 +1,45 @@
 export default [
   [
+    "Live match coaching",
+    "Change tactics as the match unfolds.",
+    "Watch eligible singles matches point by point and submit new tactical commands for the next game when the coaching window opens.",
+    "Adjust aggression, serve placement, rally length and other tactical settings as the opponent, fatigue and match situation change.",
+    "Commands affect actual point probabilities, errors and exertion where applicable. Every decision has consequences; no command guarantees victory."
+  ],
+  [
     "Create your tennis legacy",
     "Build your own pro career.",
     "Choose ATP or WTA, nationality, home city, handedness, preferred surface and playing style. Your identity is the foundation of a long-term career.",
     "Start with $25,000 in Career Cash and basic equipment. Decide whether to invest first in training, staff, travel or gear.",
     "Every choice creates a different path: progress through tournaments, build a reputation and develop a player suited to your own strategy."
+  ],
+  [
+    "Property & relocation",
+    "Buy a home and change your career base.",
+    "Eligible Premium players can purchase qualifying properties and establish a new home base, including in another country.",
+    "Choose where to live, consider relocation costs and timing, and plan future journeys from your new residence.",
+    "Your home base affects the practical planning of your tennis career, rather than merely decorating your profile."
+  ],
+  [
+    "Private jets & tournament travel",
+    "Fly to events in your own aircraft.",
+    "Eligible Premium players can use an owned, travel-capable private jet for tournament journeys when its range and seating permit.",
+    "Compare flight costs, range, capacity and travel fatigue against commercial flights. Select an aircraft and book eligible journeys.",
+    "Your aircraft can reduce travel fatigue and carry selected staff; it has real operating costs and does not directly improve tennis skills."
+  ],
+  [
+    "597 tournaments in Season 1",
+    "Explore a worldwide tournament calendar.",
+    "Review the tournament calendar for event dates, categories and surfaces. Applications are processed according to eligibility, ranking and available draw places.",
+    "Track the difference between an application, qualification and a confirmed main-draw entry. Consider training, recovery and travel before committing.",
+    "A well-planned season creates opportunities to earn points while protecting your player's fitness and financial stability."
+  ],
+  [
+    "Match tactics & preparation",
+    "Adapt tactics to opponents.",
+    "Set tournament default tactics or an individual match override. Options include serve placement, return position, rally length, court position, targeting and risk.",
+    "Review public opponent information and, when available, staff analysis. Select tactics that suit your own skills, equipment, surface and condition.",
+    "Follow draws, results and progression. Aggressive choices may create opportunities but also increase error risk; no tactic guarantees victory."
   ],
   [
     "Player skills & development",
@@ -35,32 +70,11 @@ export default [
     "Recruit people who complement your development and preparation priorities instead of spending the entire budget on staff too early."
   ],
   [
-    "Tournament calendar",
-    "Plan your tournament season.",
-    "Review the tournament calendar for event dates, categories and surfaces. Applications are processed according to eligibility, ranking and available draw places.",
-    "Track the difference between an application, qualification and a confirmed main-draw entry. Consider training, recovery and travel before committing.",
-    "A well-planned season creates opportunities to earn points while protecting your player's fitness and financial stability."
-  ],
-  [
-    "Tournament progression",
-    "Climb the competition ladder.",
-    "Start with suitable events such as Futures or Challengers and progress toward stronger fields. Tournament categories differ in entry requirements, draws and ranking rewards.",
-    "Choose competitions where your ranking and skills give you a realistic chance. Higher categories offer greater rewards but more demanding opposition.",
-    "Progress is built through consistent results and sound scheduling rather than entering the biggest available event every week."
-  ],
-  [
     "Travel & scheduling",
     "Plan trips and accommodation.",
     "The travel system considers geography, departure and arrival dates, costs and fatigue. Choose travel class, hotel and accompanying staff when preparing for events.",
     "Compare comfort and cost, allow enough time between commitments and review planned itineraries. An impossible arrival can lead to a travel no-show.",
     "Travel is part of strategy, not decoration: sensible routes protect readiness, budgets and tournament opportunities."
-  ],
-  [
-    "Match tactics & preparation",
-    "Adapt tactics to opponents.",
-    "Set tournament default tactics or an individual match override. Options include serve placement, return position, rally length, court position, targeting and risk.",
-    "Review public opponent information and, when available, staff analysis. Select tactics that suit your own skills, equipment, surface and condition.",
-    "Follow draws, results and progression. Aggressive choices may create opportunities but also increase error risk; no tactic guarantees victory."
   ],
   [
     "ATP & WTA singles",
@@ -98,13 +112,6 @@ export default [
     "Good sponsorship decisions can support your budget and reward sporting progress without guaranteeing match success."
   ],
   [
-    "Career finance",
-    "Manage income and expenses.",
-    "Manage Career Cash through a permanent transaction ledger. Income can include prize money and sponsorships; expenses include staff, travel, camps and equipment.",
-    "Review upcoming payments and monthly income tax before committing to purchases. Career Cash and optional Coins are separate and cannot substitute for each other.",
-    "Financial planning keeps your player competitive over several seasons and prevents short-term spending from undermining long-term development."
-  ],
-  [
     "Health, fatigue & recovery",
     "Stay fit and match-ready.",
     "Track fatigue, sharpness, form, injuries and illness. Health restrictions influence whether a player can train or compete.",
@@ -112,8 +119,8 @@ export default [
     "A healthy, prepared player can make better use of developed skills; managing workload is a core part of a sustainable career."
   ],
   [
-    "Private life & assets",
-    "Build your off-court life.",
+    "Private life & career",
+    "Build a lifestyle beyond the court.",
     "Private Life allows eligible Premium players to manage property and other assets, prestige and ownership costs. A one-time starter apartment cannot be resold.",
     "Compare purchase prices and recurring costs against Career Cash. Consider residence requirements before selling a qualifying home.",
     "This optional system adds off-court decisions and long-term goals; core competitive gameplay does not require Premium."
@@ -131,12 +138,5 @@ export default [
     "Membership is voluntary and puts eligible players in the national association's call-up pool. Members can participate in governance and captain elections where eligible.",
     "Follow association funding, renewal and national-team commitments. Captaincy is a playing role and does not bypass health, fatigue or calendar rules.",
     "National participation adds a collective dimension to your individual professional career without replacing the ATP or WTA ranking system."
-  ],
-  [
-    "Statistics & living multiplayer world",
-    "Track progress in a live world.",
-    "Explore world, player and tournament statistics, titles, results and historical records. Compare your development across seasons and against other managers.",
-    "The game calendar automatically processes training, travel, health, finances, rankings and tournament lifecycle actions as time advances.",
-    "Your career continues in a persistent world with evolving competition. Use the statistics to assess progress and adapt your plans."
   ]
 ] as const

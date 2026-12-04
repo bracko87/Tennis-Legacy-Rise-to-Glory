@@ -1,10 +1,45 @@
 export default [
   [
+    "Vođenje meča uživo",
+    "Menjaj taktiku tokom meča.",
+    "Prati dostupne singl mečeve poen po poen i pošalji nove taktičke komande za sledeći gem u predviđenom terminu.",
+    "Prilagodi agresivnost, plasman servisa, dužinu razmene i druge opcije protivniku, umoru i toku meča.",
+    "Komande zaista utiču na verovatnoću osvajanja poena, greške i napor kada je primenljivo. Nijedna ne garantuje pobedu."
+  ],
+  [
     "Stvori svoju tenisku legendu",
     "Izgradi profesionalnu karijeru.",
     "Izaberi ATP ili WTA, nacionalnost, rodni grad, dominantnu ruku, omiljenu podlogu i stil igre. Identitet je osnova dugoročne karijere.",
     "Počni sa 25.000 dolara u budžetu karijere i osnovnom opremom. Odluči da li prvo ulažeš u trening, osoblje, putovanja ili opremu.",
     "Svaka odluka oblikuje tvoj put kroz turnire, razvoj sposobnosti i izgradnju reputacije."
+  ],
+  [
+    "Nekretnine i preseljenje",
+    "Kupi dom i promeni bazu karijere.",
+    "Premium igrači koji ispunjavaju uslove mogu kupiti odgovarajuće nekretnine i odrediti novu bazu, čak i u drugoj državi.",
+    "Izaberi mesto stanovanja, uzmi u obzir troškove i vreme selidbe i planiraj putovanja iz novog doma.",
+    "Mesto stanovanja utiče na planiranje teniske karijere i nije samo ukras profila."
+  ],
+  [
+    "Privatni avioni i putovanja",
+    "Leti na turnire svojim avionom.",
+    "Premium igrači koji ispunjavaju uslove mogu koristiti sopstveni odgovarajući privatni avion ako domet i kapacitet to dozvoljavaju.",
+    "Uporedi troškove, domet, kapacitet i umor sa redovnim letovima, pa rezerviši odgovarajuće putovanje.",
+    "Avion može smanjiti umor od putovanja i prevesti odabrano osoblje; ima troškove korišćenja i ne poboljšava direktno teniske veštine."
+  ],
+  [
+    "597 turnira u 1. sezoni",
+    "Istraži svetski kalendar turnira.",
+    "Pregledaj datume, kategorije i podloge. Prijave se obrađuju prema uslovima učešća, rangiranju i slobodnim mestima u žrebu.",
+    "Razlikuj prijavu, kvalifikacije i potvrđeno mesto u glavnom žrebu. Uskladi trening, putovanje i oporavak.",
+    "Dobar plan sezone donosi prilike za bodove uz očuvanje kondicije i finansijske stabilnosti."
+  ],
+  [
+    "Taktika i priprema meča",
+    "Prilagodi taktiku protivniku.",
+    "Postavi osnovnu taktiku turnira ili posebnu taktiku meča. Odredi plasman servisa, poziciju riterna, dužinu razmene, poziciju na terenu, cilj i rizik.",
+    "Pregledaj javne podatke protivnika i dostupne analize osoblja. Prilagodi taktiku svojim veštinama, opremi, podlozi i kondiciji.",
+    "Prati žreb, rezultate i prolazak dalje. Agresivnija igra može doneti prilike, ali povećava rizik greške; nema garantovane pobede."
   ],
   [
     "Veštine i razvoj igrača",
@@ -35,32 +70,11 @@ export default [
     "Angažuj ljude koji odgovaraju ciljevima razvoja i pripreme, bez preranog trošenja celog budžeta."
   ],
   [
-    "Kalendar turnira",
-    "Planiraj sezonu turnira.",
-    "Pregledaj datume, kategorije i podloge. Prijave se obrađuju prema uslovima učešća, rangiranju i slobodnim mestima u žrebu.",
-    "Razlikuj prijavu, kvalifikacije i potvrđeno mesto u glavnom žrebu. Uskladi trening, putovanje i oporavak.",
-    "Dobar plan sezone donosi prilike za bodove uz očuvanje kondicije i finansijske stabilnosti."
-  ],
-  [
-    "Napredovanje kroz turnire",
-    "Napreduj kroz rangove turnira.",
-    "Počni na odgovarajućim Futures ili Challenger turnirima i postepeno pređi na jača takmičenja. Kategorije imaju različite uslove, žrebove i bodove.",
-    "Biraj turnire na kojima rang i veštine pružaju realnu šansu. Više kategorije nude veće nagrade, ali i jače protivnike.",
-    "Napredak se gradi doslednim rezultatima i pametnim rasporedom, a ne izborom najvećeg turnira svake nedelje."
-  ],
-  [
     "Putovanja i raspored",
     "Planiraj putovanja i hotele.",
     "Sistem putovanja uzima u obzir udaljenost, polazak, dolazak, troškove i umor. Izaberi klasu prevoza, hotel i osoblje koje putuje.",
     "Uporedi udobnost i cenu, ostavi dovoljno vremena i proveri plan puta. Nemoguć dolazak na vreme može dovesti do propuštanja meča.",
     "Pametno putovanje čuva spremnost, budžet i prilike za takmičenje."
-  ],
-  [
-    "Taktika i priprema meča",
-    "Prilagodi taktiku protivniku.",
-    "Postavi osnovnu taktiku turnira ili posebnu taktiku meča. Odredi plasman servisa, poziciju riterna, dužinu razmene, poziciju na terenu, cilj i rizik.",
-    "Pregledaj javne podatke protivnika i dostupne analize osoblja. Prilagodi taktiku svojim veštinama, opremi, podlozi i kondiciji.",
-    "Prati žreb, rezultate i prolazak dalje. Agresivnija igra može doneti prilike, ali povećava rizik greške; nema garantovane pobede."
   ],
   [
     "ATP i WTA singl",
@@ -98,13 +112,6 @@ export default [
     "Dobri ugovori podržavaju budžet i nagrađuju sportski napredak, ali ne garantuju pobede."
   ],
   [
-    "Finansije karijere",
-    "Upravljaj prihodima i troškovima.",
-    "Upravljaj budžetom karijere kroz trajnu evidenciju transakcija. Prihodi uključuju nagrade i sponzorstva, a rashodi osoblje, putovanja, kampove i opremu.",
-    "Proveri buduće obaveze i mesečni porez na prihod pre kupovine. Novac karijere i opcioni novčići su odvojene valute.",
-    "Finansijski plan održava konkurentnost tokom više sezona i štiti dugoročni razvoj."
-  ],
-  [
     "Zdravlje, umor i oporavak",
     "Očuvaj formu i zdravlje.",
     "Prati umor, takmičarsku spremnost, formu, povrede i bolesti. Zdravstvena ograničenja utiču na mogućnost treninga i takmičenja.",
@@ -112,7 +119,7 @@ export default [
     "Zdrav i spreman igrač bolje koristi svoje sposobnosti; upravljanje opterećenjem je deo održive karijere."
   ],
   [
-    "Privatni život i imovina",
+    "Privatni život i karijera",
     "Izgradi život van terena.",
     "Premium igrači mogu upravljati nekretninama, drugom imovinom, prestižom i troškovima vlasništva. Početni stan se dobija jednom i ne može se prodati.",
     "Uporedi cene i redovne troškove sa budžetom karijere. Proveri uslove prebivališta pre prodaje odgovarajuće nekretnine.",
@@ -131,12 +138,5 @@ export default [
     "Članstvo je dobrovoljno i uključuje podobne igrače u izbor za reprezentaciju. Članovi mogu učestvovati u upravljanju i izboru kapitena prema uslovima.",
     "Prati finansiranje, obnovu članstva i obaveze reprezentacije. Kapiten je igrač i podleže pravilima zdravlja, umora i kalendara.",
     "Nacionalno učešće dodaje timsku dimenziju individualnoj karijeri, bez zamene ATP ili WTA rangiranja."
-  ],
-  [
-    "Statistika i živi svet za više igrača",
-    "Prati napredak u živom svetu.",
-    "Istraži svetske, igračke i turnirske statistike, titule, rezultate i istoriju. Uporedi napredak kroz sezone i sa drugim menadžerima.",
-    "Kalendar igre automatski obrađuje trening, putovanje, zdravlje, finansije, rangiranje i tok turnira.",
-    "Karijera se nastavlja u trajnom svetu sa promenljivom konkurencijom. Koristi statistiku za procenu razvoja i prilagođavanje planova."
   ]
 ] as const
