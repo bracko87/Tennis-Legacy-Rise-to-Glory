@@ -38,3 +38,26 @@ node tests/phase-a-concurrency.test.cjs 10 | tee "$ROOT/phase-a2-results.json"
 node tests/phase-a-concurrency.test.cjs 25 | tee "$ROOT/phase-a3-results.json"
 "$ACE_LOCAL_PSQL" -X -v ON_ERROR_STOP=1 -f tests/auto-selection-fixture.sql -f sql/phase-b-auto-selection-review.sql >> "$ROOT/setup.log"
 node tests/auto-selection.test.cjs | tee "$ROOT/phase-b-results.json"
+
+# The capacity candidate is separate from the stress fixtures. Exercise its exact
+# production gate after the completed finite B1 fixture, with no external worker.
+"$ACE_LOCAL_PSQL" -X -v ON_ERROR_STOP=1 -c "UPDATE ace_runtime_private.live_control SET admission_enabled=false,max_active_matches=25 WHERE id" >> "$ROOT/setup.log"
+"$ACE_LOCAL_PSQL" -X -v ON_ERROR_STOP=1 -f sql/phase-d-capacity-ceiling-review.sql >> "$ROOT/setup.log"
+"$ACE_LOCAL_PSQL" -X -v ON_ERROR_STOP=1 <<'SQL' >> "$ROOT/setup.log"
+BEGIN;
+DO $test$ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM ace_runtime_private.live_control WHERE id AND NOT admission_enabled AND auto_remaining=0 AND max_active_matches=25) THEN RAISE EXCEPTION 'Installation activated capacity'; END IF;
+ UPDATE ace_runtime_private.live_control SET max_active_matches=50,auto_remaining=50 WHERE id;
+ UPDATE ace_runtime_private.live_control SET max_active_matches=100,auto_remaining=100 WHERE id;
+ BEGIN
+  UPDATE ace_runtime_private.live_control SET max_active_matches=101 WHERE id;
+  RAISE EXCEPTION 'Cap 101 accepted';
+ EXCEPTION WHEN check_violation THEN NULL; END;
+ BEGIN
+  UPDATE ace_runtime_private.live_control SET auto_remaining=101 WHERE id;
+  RAISE EXCEPTION 'Budget 101 accepted';
+ EXCEPTION WHEN check_violation THEN NULL; END;
+END $test$;
+ROLLBACK;
+SQL
+echo 'PASS: exact Phase D capacity candidate installed inert; 50/100 permitted, 101 rejected, configured capacity remains 25.'
