@@ -99,6 +99,8 @@ interface DoublesCore {
   world: 'ATP' | 'WTA'
   enabled: boolean
   draw_size: number
+  qualification_capacity?: number
+  qualifier_slots?: number
   minimum_teams: number
   confirmed_teams: number
   draw_published: boolean
@@ -232,6 +234,8 @@ export interface DoublesDrawMatch {
   scheduled_start_minute: number | null
   court_number: number | null
   match_status: string
+  discipline?: string
+  schedule_reason?: string | null
   team1_id: string | null
   team1_player1_id: string | null
   team1_player1_first_name: string | null
@@ -414,7 +418,7 @@ function doublesBracketMatchCenter(roundIndex: number, matchIndex: number) {
 function doublesTeamLabel(match: DoublesDrawMatch | undefined, side: 1 | 2, t: TFunction) {
   if (!match) return t('tournamentDoublesPage.bracket.tbd')
   const teamId = side === 1 ? match.team1_id : match.team2_id
-  if (!teamId) return match.match_status === 'bye' ? t('tournamentDoublesPage.bracket.bye') : t('tournamentDoublesPage.bracket.tbd')
+  if (!teamId) return match.schedule_reason === 'qualification_pending' && side === 2 ? t('tournamentDoublesPage.bracket.qualifier', {defaultValue:'Q · Qualifier'}) : match.match_status === 'bye' ? t('tournamentDoublesPage.bracket.bye') : t('tournamentDoublesPage.bracket.tbd')
   return side === 1
     ? teamName(match.team1_player1_first_name,match.team1_player1_last_name,match.team1_player2_first_name,match.team1_player2_last_name)
     : teamName(match.team2_player1_first_name,match.team2_player1_last_name,match.team2_player2_first_name,match.team2_player2_last_name)
@@ -430,12 +434,12 @@ function doublesBracketStatus(match: DoublesDrawMatch | undefined, side: 1 | 2, 
   return match.match_status === 'bye' ? t('tournamentDoublesPage.bracket.bye') : '—'
 }
 
-export function DoublesPublishedDrawTree({ matches, teams, currentPlayerId, onOpenMatch }: { matches: DoublesDrawMatch[]; teams: TeamRow[]; currentPlayerId: string | null; onOpenMatch: (id: string) => void }) {
+export function DoublesPublishedDrawTree({ matches, teams, currentPlayerId, onOpenMatch, qualification = false }: { matches: DoublesDrawMatch[]; teams: TeamRow[]; currentPlayerId: string | null; onOpenMatch: (id: string) => void; qualification?: boolean }) {
   const { t } = useTranslation()
-  const firstRound = matches.filter((match) => match.round_number === 1)
+  const firstRound = matches.filter((match) => match.round_number === (qualification ? 101 : 1))
   const first = firstRound[0]
   const bracketSize = first?.bracket_size ?? 0
-  const rounds = doublesBracketRounds(bracketSize, t)
+  const rounds: DoublesBracketRound[] = qualification ? (bracketSize ? [{label:t('tournamentDoublesPage.bracket.qualificationRound1',{defaultValue:'Qualification round 1'}),matches:bracketSize/2,roundNumber:101},{label:t('tournamentDoublesPage.bracket.finalQualification',{defaultValue:'Final qualification'}),matches:bracketSize/4,roundNumber:102}] : []) : doublesBracketRounds(bracketSize, t)
   const matchByRound = new Map(matches.map((match) => [`${match.round_number}:${match.match_number}`, match]))
   const teamById = new Map(teams.map((team) => [team.id, team]))
 
@@ -452,8 +456,8 @@ export function DoublesPublishedDrawTree({ matches, teams, currentPlayerId, onOp
       <header className="tlg-detail-panel-head tlg-doubles-bracket-head">
         <div>
           <span>{t('tournamentDoublesPage.bracket.official')}</span>
-          <h2>{t('tournamentDoublesPage.bracket.tree')}</h2>
-          <p>{t('tournamentDoublesPage.bracket.summary', { matches: firstRound.length, teams: bracketSize, week: first?.scheduled_season_week })}</p>
+          <h2>{qualification ? t('tournamentDoublesPage.bracket.qualificationDraw',{defaultValue:'Qualification draw'}) : t('tournamentDoublesPage.bracket.tree')}</h2>
+          <p>{qualification ? t('tournamentDoublesPage.bracket.qualificationSummary',{count:bracketSize/4,defaultValue:'{{count}} qualifying teams advance to the main draw'}) : t('tournamentDoublesPage.bracket.summary', { matches: firstRound.length, teams: bracketSize, week: first?.scheduled_season_week })}</p>
         </div>
         <span className="tlg-doubles-draw-published">{t('tournamentDoublesPage.bracket.drawPublished')}</span>
       </header>
@@ -702,7 +706,8 @@ function DoublesTournamentHistory({match,draw}:{match:DoublesDrawMatch;draw:Doub
     })()
     return()=>{active=false}
   },[ids,match.match_id])
-  const rounds=Array.from(new Set(draw.filter(m=>m.round_number<match.round_number&&m.match_status==='completed'&&[match.team1_id,match.team2_id].some(id=>id&&(m.team1_id===id||m.team2_id===id))).map(m=>m.round_number))).sort((a,b)=>a-b)
+  const roundOrder=(n:number)=>n>=101?n-103:n
+  const rounds=Array.from(new Set(draw.filter(m=>roundOrder(m.round_number)<roundOrder(match.round_number)&&m.match_status==='completed'&&[match.team1_id,match.team2_id].some(id=>id&&(m.team1_id===id||m.team2_id===id))).map(m=>m.round_number))).sort((a,b)=>roundOrder(a)-roundOrder(b))
   const rowFor=(teamId:string|null,round:number)=>draw.find(m=>teamId&&m.round_number===round&&m.match_status==='completed'&&(m.team1_id===teamId||m.team2_id===teamId))
   const resultFor=(m:DoublesDrawMatch|undefined,teamId:string|null)=>{
     if(!m)return '—'
@@ -1029,7 +1034,7 @@ export default function TournamentDoublesPage() {
         </section>
 
         <section className="tlg-detail-stats-grid">
-          <article><span>{t('tournamentDoublesPage.drawCapacity')}</span><strong>{t('tournamentDoublesPage.teamsCount', { count: core.draw_size })}</strong></article>
+          <article><span>{t('tournamentDoublesPage.drawCapacity')}</span><strong>{t('tournamentDoublesPage.teamsCount', { count: core.draw_size })}</strong>{Boolean(core.qualification_capacity)&&<small>{t('tournamentDoublesPage.qualificationCapacity',{count:core.qualification_capacity,defaultValue:'Up to {{count}} qualifying teams'})} · {t('tournamentDoublesPage.qualifierSlots',{count:core.qualifier_slots,defaultValue:'{{count}} qualifier places'})}</small>}</article>
           <article><span>{t('tournamentDoublesPage.teamPrizePool')}</span><strong>{formatCurrency(core.announced_team_prize_pool_usd, 'USD')}</strong></article>
           <article><span>{t('tournamentDoublesPage.winnerPoints')}</span><strong>{t('tournamentDoublesPage.pointsEach', { count: formatNumber(core.winner_points) })}</strong></article>
           <article><span>{t('tournamentDoublesPage.yourStatus')}</span><strong>{statusLabel(hub.player_status, t)}</strong></article>
@@ -1082,7 +1087,7 @@ export default function TournamentDoublesPage() {
               </div>
               <div className="tlg-entry-vacancy-mini">
                 <span>{t('tournamentDoublesPage.confirmedTeams', { count: core.confirmed_teams })}</span>
-                <span>{t('tournamentDoublesPage.maximumDraw', { count: core.draw_size })}</span>
+                <span>{t('tournamentDoublesPage.maximumDraw', { count: core.draw_size })}{Boolean(core.qualifier_slots)&&` · ${t('tournamentDoublesPage.qualifierSlots',{count:core.qualifier_slots,defaultValue:'{{count}} qualifier places'})}`}</span>
                 <span>{t('tournamentDoublesPage.looking', { count: hub.marketplace.length })}</span>
               </div>
             </div>
@@ -1337,9 +1342,10 @@ export default function TournamentDoublesPage() {
           </section>
         )}
 
-        {core.draw_published && draw.length > 0 && (
-          <DoublesPublishedDrawTree matches={draw} teams={hub.teams} currentPlayerId={player?.id ?? null} onOpenMatch={setSelectedMatchId} />
-        )}
+        {core.draw_published && draw.length > 0 && (<>
+          {draw.some(m=>m.round_number===101)&&<DoublesPublishedDrawTree qualification matches={draw.filter(m=>m.round_number>=101)} teams={hub.teams} currentPlayerId={player?.id ?? null} onOpenMatch={setSelectedMatchId} />}
+          <DoublesPublishedDrawTree matches={draw.filter(m=>m.round_number<101)} teams={hub.teams} currentPlayerId={player?.id ?? null} onOpenMatch={setSelectedMatchId} />
+        </>)}
 
         <DoublesMatchDetails match={selectedMatch} draw={draw} contextLabel={tournament.name} onClose={() => setSelectedMatchId(null)} />
 
