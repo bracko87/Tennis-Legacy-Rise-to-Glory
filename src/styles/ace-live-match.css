@@ -246,4 +246,13 @@
 .tlg-ace-tactic-details p{margin:4px 0}
 .tlg-ace-tactic-details .positive{color:#23725b}.tlg-ace-tactic-details .negative{color:#a63d38}
 .tlg-ace-tactic-details a{color:#0b6fc8;text-decoration:underline}
-.tlg-ace-tactic-hint{grid-column:1/-1;color:#657f91;font-size:.73rem;margin:0}
+
+
+/* One reference in the coaching header; the nine dropdowns never expand individually. */
+.tlg-ace-coaching-header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center}
+.tlg-ace-coaching-header>.tlg-ace-tactic-details{grid-column:1/-1;max-height:min(420px,45vh);overscroll-behavior:contain}
+.tlg-ace-tactic-details-head{position:sticky;top:-10px;background:#f8fbfe;padding:8px 0;z-index:1}
+.tlg-ace-tactic-reference-group{margin:12px 0}
+.tlg-ace-tactic-reference-group h4{margin:0;padding:7px 0;color:#173149;font-size:.85rem}
+.tlg-ace-tactic-heading{min-height:0}
+@media(max-width:760px){.tlg-ace-coaching-header{grid-template-columns:minmax(0,1fr) auto}.tlg-ace-coaching-header>div:first-child{grid-column:1/-1}.tlg-ace-coaching-header>.tlg-ace-window{justify-self:start}}

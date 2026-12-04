@@ -57,3 +57,16 @@ test('actual manual registers every locale, preserves chapter IDs and includes a
   for(const [id,title] of [['overview','overview'],['equipment','equipment'],['preferences-support','preferences']])assert.ok(manual.chapters.find(c=>c.id===id).sections.length>=getGameManual('en').chapters.find(c=>c.id===id).sections.length-3,title)
  }
 })
+
+test('one central information disclosure, never inside individual tactics dropdowns',()=>{
+ const panel=readFileSync(new URL('../src/components/tournament/AceLivePanel.tsx',import.meta.url),'utf8')
+ const info=readFileSync(new URL('../src/components/tournament/AceTacticInfo.tsx',import.meta.url),'utf8')
+ assert.equal((panel.match(/<AceTacticInfo\b/g)??[]).length,1)
+ const header=panel.slice(panel.indexOf('className="tlg-ace-coaching-header"'),panel.indexOf('className="tlg-ace-tactic-grid"'))
+ assert.match(header,/<AceTacticInfo\b/)
+ const grid=panel.slice(panel.indexOf('className="tlg-ace-tactic-grid"'),panel.indexOf('className="tlg-ace-coaching-footer"'))
+ assert.doesNotMatch(grid,/AceTacticInfo|tlg-ace-tactic-details|tlg-ace-tactic-hint/)
+ assert.match(info,/guide\.groups\.map\(group=>/)
+ assert.match(info,/group\.entries\.map\(entry=>/)
+ assert.match(info,/open&&<div/)
+})

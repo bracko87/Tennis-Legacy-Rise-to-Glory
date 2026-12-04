@@ -1,15 +1,14 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Info } from 'lucide-react'
 import { Link } from 'react-router'
-import { getLiveTacticsGuide, type TacticalKey } from '../../content/liveTacticsGuide'
+import { getLiveTacticsGuide } from '../../content/liveTacticsGuide'
 import { liveMatchText } from '../../content/liveMatchCopy'
 
 export const TACTICS_INFO_HOLD_MS = 3000
 
 // Read-only disclosure; opening it never changes a draft or sends a command.
-export default function AceTacticInfo({ locale, groupKey, selectId, children }: { locale:string; groupKey:TacticalKey; selectId:string; children:ReactNode }) {
+export default function AceTacticInfo({ locale }: { locale:string }) {
   const guide=getLiveTacticsGuide(locale)
-  const group=guide.groups.find(g=>g.key===groupKey)!
   const tr=(key:string)=>liveMatchText(locale,key)
   const [open,setOpen]=useState(false)
   const [holding,setHolding]=useState(false)
@@ -27,8 +26,7 @@ export default function AceTacticInfo({ locale, groupKey, selectId, children }: 
     return()=>{if(timer.current!==null)window.clearTimeout(timer.current);window.removeEventListener('blur',cancel);document.removeEventListener('visibilitychange',onVisibility)}
   },[])
   return <>
-    <div className="tlg-ace-tactic-heading"><label htmlFor={selectId}>{group.label}</label>
-    <button className="tlg-ace-tactic-info" type="button" aria-expanded={open} aria-controls={open?id:undefined} title={tr(open?'Hide tactical information':'Hold for 3 seconds to see tactical effects')} aria-label={group.label+': '+tr(open?'Hide tactical information':'Hold for 3 seconds to see tactical effects')}
+    <button className="tlg-ace-tactic-info" type="button" aria-expanded={open} aria-controls={open?id:undefined} title={tr(open?'Hide tactical information':'Hold for 3 seconds to see tactical effects')} aria-label={tr(open?'Hide tactical information':'Hold for 3 seconds to see tactical effects')}
       data-holding={holding}
       onPointerDown={e=>{
         if(e.button!==0||!e.isPrimary)return
@@ -45,16 +43,18 @@ export default function AceTacticInfo({ locale, groupKey, selectId, children }: 
       onClick={e=>{if(openedByHold.current&&e.detail!==0){openedByHold.current=false;return} if(open||e.detail===0){cancel();setOpen(v=>!v)}}}
       onKeyDown={e=>{if(e.key==='Escape'){cancel();setOpen(false)}}}>
       <Info size={16} aria-hidden="true"/><span className="tlg-ace-hold-progress" aria-hidden="true"/>
-    </button></div>
-    {children}
-    {open&&<div id={id} className="tlg-ace-tactic-details">
-      <div className="tlg-ace-tactic-details-head"><strong>{group.label} · {tr('Tactical effects')}</strong><button type="button" onClick={()=>{cancel();setOpen(false)}} aria-label={tr('Hide tactical information')}>×</button></div>
-      {group.entries.map(entry=><article key={entry.value}>
-        <strong>{entry.label}</strong>
-        <p><b className="positive">+ {guide.positive}:</b> {entry.positive}</p>
-        <p><b className="negative">− {guide.negative}:</b> {entry.negative}</p>
-        <p><b>{guide.fact}:</b> {entry.fact}</p>
-      </article>)}
+    </button>
+    {open&&<div id={id} className="tlg-ace-tactic-details" role="region" aria-label={tr('Tactical effects')}>
+      <div className="tlg-ace-tactic-details-head"><strong>{tr('Tactical effects')}</strong><button type="button" onClick={()=>{cancel();setOpen(false)}} aria-label={tr('Hide tactical information')}>×</button></div>
+      {guide.groups.map(group=><section className="tlg-ace-tactic-reference-group" key={group.key}>
+        <h4>{group.label}</h4>
+        {group.entries.map(entry=><article key={entry.value}>
+          <strong>{entry.label}</strong>
+          <p><b className="positive">+ {guide.positive}:</b> {entry.positive}</p>
+          <p><b className="negative">− {guide.negative}:</b> {entry.negative}</p>
+          <p><b>{guide.fact}:</b> {entry.fact}</p>
+        </article>)}
+      </section>)}
       <Link to="/game/manual/matches" target="_blank" rel="noopener noreferrer">{tr('Read full manual')}</Link>
     </div>}
   </>

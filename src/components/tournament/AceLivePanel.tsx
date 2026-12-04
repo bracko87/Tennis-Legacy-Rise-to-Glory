@@ -108,16 +108,15 @@ export default function AceLivePanel({matchId, names, identities, matchLabel, on
       <header className="tlg-ace-coaching-header">
         <div><span>{tr("Match management")}</span><h3>{tr("Live tactics")}</h3><p>{tr("Choose your adjustments at any time and apply them during the next coaching window.")}</p></div>
         <strong className={`tlg-ace-window${canCoach?' open':''}`}>{!connected?tr("Reconnecting"):isPaused?tr("Paused"):live.status==='settling'?tr("Match finalizing"):canCoach?tr("Coaching window open"):tr("Waiting for next window")}</strong>
+        <AceTacticInfo key={matchId} locale={locale}/>
       </header>
       <div className="tlg-ace-tactic-grid">
         {guide.groups.map(group=><div key={group.key} className={`tlg-ace-tactic${draft[group.key]?' changed':''}`}>
-          <AceTacticInfo locale={locale} groupKey={group.key} selectId={`ace-${matchId}-${group.key}`}>
+          <label htmlFor={`ace-${matchId}-${group.key}`} className="tlg-ace-tactic-heading">{group.label}</label>
           <select id={`ace-${matchId}-${group.key}`} disabled={busy||live.status==='settling'} value={draft[group.key]??''} onChange={e=>setDraft(old=>{const next={...old};if(e.target.value)next[group.key]=e.target.value;else delete next[group.key];return next})}>
             <option value="">{tr('Keep current')}</option>{group.entries.map(v=><option key={v.value} value={v.value}>{v.label}</option>)}
           </select>
-          </AceTacticInfo>
         </div>)}
-        <p className="tlg-ace-tactic-hint">{tr('Hold for 3 seconds to see tactical effects')}</p>
       </div>
       <footer className="tlg-ace-coaching-footer">
         <div className="tlg-ace-coaching-message" role="status">{(message?tr(message):'')||(changed?`${changed} ${tr('adjustment(s) selected')}`:tr("No tactical changes selected"))}</div>

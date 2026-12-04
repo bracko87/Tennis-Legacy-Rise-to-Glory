@@ -50,7 +50,7 @@ static PDF drifting behind the game.
 
 ## Localization
 
-The new live tactics reference uses `src/content/liveTacticsGuide.ts` as the shared source for the live information buttons and the nine tactical tables. `src/content/manual/live-match-update.ts` adds the detailed manual workflow and verified interface changes. `src/content/liveMatchCopy.ts` localizes live controls and statistics. All eight game languages are registered; Italian uses its existing translated core/competition chapters, while older chapters without local editions retain explicit English fallback. The localized PDF exporter renders Unicode pages (visual text, not selectable) so accents and Cyrillic are preserved. Do not describe a proposed engine coefficient as active.
+The new live tactics reference uses `src/content/liveTacticsGuide.ts` as the shared source for the single live information button (in the tactics header) and the nine tactical tables. `src/content/manual/live-match-update.ts` adds the detailed manual workflow and verified interface changes. `src/content/liveMatchCopy.ts` localizes live controls and statistics. All eight game languages are registered; Italian uses its existing translated core/competition chapters, while older chapters without local editions retain explicit English fallback. The localized PDF exporter renders Unicode pages (visual text, not selectable) so accents and Cyrillic are preserved. Do not describe a proposed engine coefficient as active.
 
 
 English is the source edition.
