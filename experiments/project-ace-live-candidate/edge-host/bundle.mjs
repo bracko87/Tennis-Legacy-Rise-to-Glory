@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
+import { applyServeCalibration } from './serve-calibration-v1.mjs'
 const here = new URL('./', import.meta.url)
 const root = new URL('../', here)
 const manifest = JSON.parse(readFileSync(new URL('release-manifest.json', root), 'utf8'))
@@ -21,5 +22,6 @@ for (const name of names) {
 }
 const prefix = "import * as crypto from 'node:crypto';\nimport assert from 'node:assert/strict';\n"
 const loader = "\nconst cache = new Map();\nfunction load(id) {\n if (id === 'node:crypto') return crypto;\n if (id === 'node:assert/strict') return assert;\n if (!Object.hasOwn(factories,id)) throw Error('Unknown bundled module');\n if (cache.has(id)) return cache.get(id).exports;\n const module = {exports:{}}; cache.set(id,module); factories[id](load,module,module.exports); return module.exports;\n}\nexport const tick = load('./live-worker.cjs').tick;\n"
-writeFileSync(new URL('engine-bundle.mjs', here), prefix + 'const factories = {\n' + modules.join(',\n') + '\n};' + loader)
+const bundle = prefix + 'const factories = {\n' + modules.join(',\n') + '\n};' + loader
+writeFileSync(new URL('engine-bundle.mjs', here), process.argv.includes('--serve-realism-v1') ? applyServeCalibration(bundle) : bundle)
 console.log('PASS: bundled exact eight accepted worker source files plus reviewed live adapter and worker.')
