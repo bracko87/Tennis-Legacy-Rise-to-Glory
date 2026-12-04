@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
+import { visibleAnalysis, authorizedPeople } from './ace-live-ui-state.mjs'
 
 type Band = { min: number; max: number }
 type Person = { visibility: 'own'|'observed'|'scouted'; skills: Record<string,number|Band>; fatigue?: number; fatigue_label?: string; fatigue_range?: Band|null; focus?: number; confidence?: number; scouting_confidence?: number|null; preparation_hours?: number|null }
@@ -60,10 +61,10 @@ export default function AceLiveInsights({matchId,names,visiblePoints,ownSide}:{m
    return()=>{cancelled=true;window.clearTimeout(timer)}
  },[matchId])
  // An independently fetched response can be ahead of the scoreboard; do not show it until the scoreboard catches up.
- const info=data&&data.visible_points<=visiblePoints&&data.stats?.length===2?data:null
- const people=ownSide!=null&&info?.players?.length===2?info.players:null
+ const info=visibleAnalysis(data,visiblePoints) as Insights|null
+ const people=authorizedPeople(info,ownSide) as Person[]|null
  return <section className="tlg-ace-insights" aria-label="Live match statistics and player condition">
-   <div className="tlg-ace-insights-head"><div><span>MATCH ANALYSIS</span><h3>Live statistics &amp; player condition</h3></div>{info&&<small>After {info.visible_points} revealed points</small>}</div>
+   <div className="tlg-ace-insights-head"><div><span>MATCH ANALYSIS</span><h3>Live statistics &amp; player condition</h3></div>{info&&<small>{failed?'Last available analysis · ':''}After {info.visible_points} revealed points</small>}</div>
    {!info?<p className="tlg-ace-insights-empty">{failed?'Live analysis unavailable. Retrying…':'Loading live analysis…'}</p>:<>
    <div className="tlg-ace-analysis-grid">
      <div className="tlg-ace-analysis-panel">
@@ -80,7 +81,7 @@ export default function AceLiveInsights({matchId,names,visiblePoints,ownSide}:{m
        <p>Longer fatigue bars mean more tiredness. Solid bars show your own values; striped bands show the estimated range for your opponent. Hidden information is marked with a dash.</p>
        <button className="tlg-ace-insights-toggle" type="button" aria-expanded={showSkills} onClick={()=>setShowSkills(v=>!v)}>{showSkills?'Hide':'Show'} skill comparison</button>
        {showSkills&&<><table><thead><tr><th>{names[0]}</th><th>Match-start skills</th><th>{names[1]}</th></tr></thead><tbody>
-       {skills.map(([key,label])=><tr key={key}><td><AttributeBar value={people[0].skills[key]} person={people[0]} side={0} label={label}/></td><th scope="row">{label}</th><td><AttributeBar value={people[1].skills[key]} person={people[1]} side={1} label={label}/></td></tr>)}
+       {skills.map(([key,label])=><tr key={key}><td><AttributeBar value={people[0].visibility==='observed'?null:people[0].skills[key]} person={people[0]} side={0} label={label}/></td><th scope="row">{label}</th><td><AttributeBar value={people[1].visibility==='observed'?null:people[1].skills[key]} person={people[1]} side={1} label={label}/></td></tr>)}
        </tbody></table><p>{people.some(p=>p.visibility==='scouted')?'Opponent skill bands become narrower with better scouting. No exact ratings are displayed.':'Hire a Performance Analyst to unlock estimated opponent skills. Exact opponent attributes are hidden.'}</p></>}
      </div>}
    </div></>}
