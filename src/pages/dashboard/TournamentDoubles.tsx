@@ -607,6 +607,7 @@ function DoublesStatistics({ match, replay }: { match: DoublesDrawMatch; replay:
 
 function DoublesHistoricalReplay({ match, replay, identities, onClose, contextLabel }: { match: DoublesDrawMatch; replay: DoublesArchive; identities: DoublesIdentity[]; onClose: () => void; contextLabel?: string }) {
   const { t } = useTranslation()
+  const [watching,setWatching]=useState(false)
   const [position,setPosition]=useState(0)
   const [playing,setPlaying]=useState(false)
   const [speed,setSpeed]=useState(1)
@@ -637,6 +638,26 @@ function DoublesHistoricalReplay({ match, replay, identities, onClose, contextLa
       <Dialog.Content className="tlg-replay-modal tlg-doubles-replay-dialog">
         <Dialog.Close asChild><button type="button" className="tlg-replay-close" aria-label={t('tournamentDoublesPage.matchDetails.close',{defaultValue:'Close'})}>×</button></Dialog.Close>
         <header className="tlg-replay-head"><div><span>{t('tournamentDoublesPage.matchDetails.historical',{defaultValue:'Historical replay · pre-calculated match'})}</span><Dialog.Title>{t('tournamentDoublesPage.matchDetails.replay',{defaultValue:'Match replay'})}</Dialog.Title><Dialog.Description>{contextLabel??match.round_label} · {doublesScheduleLabel(match,t)}</Dialog.Description></div><strong>{position===length?t('tournamentPage.match.finalResult',{defaultValue:'Final result'}):t('tournamentDoublesPage.matchDetails.replay',{defaultValue:'Replay'})}</strong></header>
+        {!watching ? <div className="tlg-replay-completed-wrap">
+          <div className="tlg-replay-finished tlg-replay-result-layout tlg-doubles-replay-result-layout">
+            {([1,2] as const).map(side=><article key={side} className={`tlg-replay-player-card tlg-doubles-replay-result-card side-${side}${match.winner_team_id&&match.winner_team_id===(side===1?match.team1_id:match.team2_id)?' winner':''}`}>
+              {match.winner_team_id&&match.winner_team_id===(side===1?match.team1_id:match.team2_id)&&<span className="tlg-replay-winner-badge">{t('tournamentDoublesPage.matchDetails.winner',{defaultValue:'Winner'})}</span>}
+              <div className="tlg-doubles-replay-final-portraits">{identities.slice((side-1)*2,side*2).map((identity,i)=><DoublesPortrait key={identity.id??i} identity={identity}/>)}</div>
+            </article>)}
+            <div className="tlg-replay-result-center"><span>{t('tournamentPage.match.finalResult',{defaultValue:'Official result'})}</span><h3>{replay.scores.map(s=>s.score.join('–')).join(', ')}</h3>
+              {match.winner_team_id&&<p><strong>{doublesTeamLabel(match,match.winner_team_id===match.team1_id?1:2,t)}</strong> {t('tournamentDoublesPage.matchDetails.wonMatch',{defaultValue:'won the match.'})}</p>}
+              <button type="button" className="tlg-replay-watch-button" onClick={()=>{setPosition(0);setWatching(true);setPlaying(true)}}><span aria-hidden="true">▶</span> {t('tournamentDoublesPage.matchDetails.watchReplay',{defaultValue:'Watch Replay'})}</button>
+              <small>{t('tournamentDoublesPage.matchDetails.historical',{defaultValue:'Historical replay · pre-calculated match'})}</small>
+            </div>
+          </div>
+          <div className="tlg-replay-match-meta tlg-doubles-replay-meta">
+            <div className="tlg-replay-meta-item"><span>{t('tournamentDoublesPage.matchDetails.schedule',{defaultValue:'Schedule'})}</span><strong>{doublesScheduleLabel(match,t)}</strong></div>
+            <div className="tlg-replay-meta-item"><span>{t('tournamentDoublesPage.matchDetails.tournament',{defaultValue:'Tournament'})}</span><strong>{contextLabel??'—'}</strong></div>
+            <div className="tlg-replay-meta-item"><span>{t('tournamentDoublesPage.matchDetails.court',{defaultValue:'Court'})}</span><strong>{match.court_number??'—'}</strong></div>
+            <div className="tlg-replay-meta-item"><span>{t('tournamentDoublesPage.matchDetails.round',{defaultValue:'Round'})}</span><strong>{match.round_label}</strong><small>#{match.match_number}</small></div>
+            <div className="tlg-replay-meta-item"><span>{t('tournamentDoublesPage.matchDetails.startTime',{defaultValue:'Start time'})}</span><strong>{match.scheduled_start_minute==null?'—':String(Math.floor(match.scheduled_start_minute/60)).padStart(2,'0')+':'+String(match.scheduled_start_minute%60).padStart(2,'0')}</strong></div>
+          </div>
+        </div> : <>
         <div className="tlg-replay-score-table-wrap"><div className="tlg-replay-score-table">
           <div className="tlg-replay-score-header" style={{gridTemplateColumns}}><span>{t('tournamentDoublesPage.matchDetails.team',{defaultValue:'Team'})}</span>{[0,1,2].map(i=><span key={i}>{i===2&&frame?.phase==='matchTiebreak'?'MTB':t('tournamentPage.match.set',{number:i+1,defaultValue:'Set '+(i+1)})}</span>)}<span>{t('tournamentDoublesPage.matchDetails.games',{defaultValue:'Games'})}</span><span>{t('tournamentDoublesPage.matchDetails.points',{defaultValue:'Points'})}</span></div>
           {([0,1] as const).map(side=><div className="tlg-replay-score-row" key={side} style={{gridTemplateColumns}}>
@@ -650,12 +671,62 @@ function DoublesHistoricalReplay({ match, replay, identities, onClose, contextLa
         <div className="tlg-replay-feed"><header><span>Point-by-point</span><strong aria-live="polite">{point?describe(point):t('tournamentDoublesPage.matchDetails.ready',{defaultValue:'Ready to play'})}</strong></header>
           {replay.events.slice(Math.max(0,position-8),position).map((e,i)=><div key={Math.max(0,position-8)+i}><span>#{Math.max(0,position-8)+i+1}</span><strong>{describe(e)}</strong><small>{doublesTeamLabel(match,(e.winnerTeam+1) as 1|2,t)}</small></div>).reverse()}
         </div>
+        </>}
       </Dialog.Content>
     </Dialog.Portal>
   </Dialog.Root>
 }
 
-export function DoublesMatchDetails({ match, onClose, contextLabel }: { match: DoublesDrawMatch | undefined; onClose: () => void; contextLabel?: string }) {
+
+function DoublesTournamentHistory({match,draw}:{match:DoublesDrawMatch;draw:DoublesDrawMatch[]}) {
+  const {t}=useTranslation()
+  const [meetings,setMeetings]=useState<{status:'loading'|'ready'|'unavailable';rows:{id:string;winner_team_id:string|null;team1_id:string;team2_id:string}[]}>({status:'loading',rows:[]})
+  const participants=doublesParticipants(match)
+  const ids=participants.map(p=>p.id??'').join(',')
+  useEffect(()=>{
+    let active=true
+    setMeetings({status:'loading',rows:[]})
+    const [a,b,c,d]=ids.split(',')
+    if(!a||!b||!c||!d){setMeetings({status:'unavailable',rows:[]});return}
+    const lookup=async(x:string,y:string)=>supabase.from('tournament_doubles_teams').select('id').or(`and(player1_id.eq.${x},player2_id.eq.${y}),and(player1_id.eq.${y},player2_id.eq.${x})`)
+    void (async()=>{
+      try{
+        const [left,right]=await Promise.all([lookup(a,b),lookup(c,d)])
+        if(left.error||right.error)throw Error('Team history unavailable')
+        const l=(left.data??[]).map(x=>x.id),r=(right.data??[]).map(x=>x.id)
+        if(!l.length||!r.length){if(active)setMeetings({status:'ready',rows:[]});return}
+        const result=await supabase.from('tournament_doubles_matches').select('id,winner_team_id,team1_id,team2_id').eq('status','completed').neq('id',match.match_id).or(`and(team1_id.in.(${l.join(',')}),team2_id.in.(${r.join(',')})),and(team1_id.in.(${r.join(',')}),team2_id.in.(${l.join(',')}))`).order('completed_at',{ascending:false}).limit(20)
+        if(result.error)throw Error('History unavailable')
+        if(active)setMeetings({status:'ready',rows:(result.data??[]).map(x=>({id:x.id,winner_team_id:x.winner_team_id,team1_id:l.includes(x.team1_id)?'left':'right',team2_id:l.includes(x.team2_id)?'left':'right'})).map((x,i)=>({...x,winner_team_id:result.data?.[i]?.winner_team_id&&l.includes(result.data[i].winner_team_id)?'left':result.data?.[i]?.winner_team_id&&r.includes(result.data[i].winner_team_id)?'right':null}))})
+      }catch{if(active)setMeetings({status:'unavailable',rows:[]})}
+    })()
+    return()=>{active=false}
+  },[ids,match.match_id])
+  const rounds=Array.from(new Set(draw.filter(m=>m.round_number<match.round_number&&m.match_status==='completed'&&[match.team1_id,match.team2_id].some(id=>id&&(m.team1_id===id||m.team2_id===id))).map(m=>m.round_number))).sort((a,b)=>a-b)
+  const rowFor=(teamId:string|null,round:number)=>draw.find(m=>teamId&&m.round_number===round&&m.match_status==='completed'&&(m.team1_id===teamId||m.team2_id===teamId))
+  const resultFor=(m:DoublesDrawMatch|undefined,teamId:string|null)=>{
+    if(!m)return '—'
+    const side=m.team1_id===teamId?1:2
+    const scores=readCompletedDoublesScore(m)
+    if(!scores)return doublesBracketStatus(m,side,t)
+    let won=0,lost=0
+    for(const s of scores){if(s.score[side-1]>s.score[2-side])won++;else lost++}
+    return won+'–'+lost
+  }
+  return <section className="tlg-prematch-insights tlg-doubles-history">
+    <div className="tlg-prematch-panel"><header><div><span>{t('tournamentPage.match.thisTournament',{defaultValue:'This tournament'})}</span><h3>{t('tournamentPage.match.roadToMatch',{defaultValue:'Road to this match'})}</h3></div></header>
+      {rounds.length?<div className="tlg-doubles-road-table">{rounds.map(round=>{
+        const l=rowFor(match.team1_id,round),r=rowFor(match.team2_id,round)
+        return <div key={round}><span>{l?doublesTeamLabel(l,l.team1_id===match.team1_id?2:1,t):'—'}</span><b>{resultFor(l,match.team1_id)}</b><small>{(l??r)?.round_label}</small><b>{resultFor(r,match.team2_id)}</b><span>{r?doublesTeamLabel(r,r.team1_id===match.team2_id?2:1,t):'—'}</span></div>
+      })}</div>:<div className="tlg-match-empty">{t('tournamentDoublesPage.matchDetails.noEarlierRounds',{defaultValue:'No previous completed rounds available.'})}</div>}
+    </div>
+    <div className="tlg-prematch-panel"><header><div><span>{t('tournamentPage.match.headToHead',{defaultValue:'Head to head'})}</span><h3>{t('tournamentPage.match.meetings',{defaultValue:'Previous meetings'})}</h3></div></header>
+      {meetings.status==='loading'?<div className="tlg-match-empty">{t('tournamentPage.match.loading',{defaultValue:'Loading…'})}</div>:meetings.status==='unavailable'?<div className="tlg-match-empty">{t('tournamentDoublesPage.matchDetails.historyUnavailable',{defaultValue:'Team history unavailable.'})}</div>:meetings.rows.length?<div className="tlg-doubles-h2h"><strong>{doublesTeamLabel(match,1,t)}</strong><b>{meetings.rows.filter(m=>m.winner_team_id==='left').length} – {meetings.rows.filter(m=>m.winner_team_id==='right').length}</b><strong>{doublesTeamLabel(match,2,t)}</strong><small>{t('tournamentDoublesPage.matchDetails.recentMeetings',{defaultValue:'Most recent completed meetings (up to 20)'})}</small></div>:<div className="tlg-match-empty">{t('tournamentDoublesPage.matchDetails.noMeetings',{defaultValue:'No previous meetings'})}</div>}
+    </div>
+  </section>
+}
+
+export function DoublesMatchDetails({ match, onClose, contextLabel, draw = [] }: { match: DoublesDrawMatch | undefined; onClose: () => void; contextLabel?: string; draw?: DoublesDrawMatch[] }) {
   const { t } = useTranslation()
   const [archive, setArchive] = useState<{id:string;data:unknown} | null>(null)
   const [pendingId, setPendingId] = useState<string | null>(null)
@@ -710,9 +781,10 @@ export function DoublesMatchDetails({ match, onClose, contextLabel }: { match: D
               </div>)}
               <div className="tlg-match-versus-center"><strong>VS</strong><span>{terminal?t('tournamentPage.match.finalResult'):t('tournamentPage.match.upcoming')}</span></div>
             </div>
-            <section className="tlg-match-score-section"><header><span>{t('tournamentPage.match.score')}</span><h3>{t('tournamentPage.match.setBySet')}</h3></header>
+            <DoublesTournamentHistory match={match} draw={draw}/>
+            {terminal&&<section className="tlg-match-score-section"><header><span>{t('tournamentPage.match.score')}</span><h3>{t('tournamentPage.match.setBySet')}</h3></header>
               {scores?<div className="tlg-doubles-stat-scroll tlg-doubles-overview-score"><table className="tlg-doubles-details-score"><thead><tr><th scope="col">{t('tournamentDoublesPage.matchDetails.team',{defaultValue:'Team'})}</th>{scores.map((s,i)=><th key={i} scope="col">{s.type==='matchTiebreak'?'MTB':t('tournamentPage.match.set',{number:i+1})}</th>)}<th scope="col">{t('tournamentDoublesPage.matchDetails.result',{defaultValue:'Result'})}</th></tr></thead><tbody>{([1,2] as const).map(side=><tr key={side} className={match.winner_team_id&&match.winner_team_id===(side===1?match.team1_id:match.team2_id)?'winner':''}><th scope="row">{doublesTeamLabel(match,side,t)}</th>{scores.map((s,i)=><td key={i}>{s.score[side-1]}{s.tiebreak&&<sup>{s.tiebreak[side-1]}</sup>}</td>)}<td>{doublesBracketStatus(match,side,t)}</td></tr>)}</tbody></table></div>:<div className="tlg-match-empty">{t('tournamentDoublesPage.matchDetails.noScore',{defaultValue:'No verified set score is available for this match.'})}</div>}
-            </section>
+            </section>}
             {replay?<DoublesStatistics match={match} replay={replay}/>:terminal&&<div className="tlg-match-stats-section"><div className="tlg-match-empty">{pendingId===matchId?t('tournamentDoublesPage.matchDetails.loadingReplay',{defaultValue:'Loading match archive…'}):t('tournamentDoublesPage.matchDetails.noReplay',{defaultValue:'No verified historical replay is available.'})}</div></div>}
             {replay&&replayOpenId===match.match_id&&<DoublesHistoricalReplay key={match.match_id} match={match} replay={replay} identities={identities} contextLabel={contextLabel} onClose={()=>setReplayOpenId(null)}/>}
           </>}
@@ -1269,7 +1341,7 @@ export default function TournamentDoublesPage() {
           <DoublesPublishedDrawTree matches={draw} teams={hub.teams} currentPlayerId={player?.id ?? null} onOpenMatch={setSelectedMatchId} />
         )}
 
-        <DoublesMatchDetails match={selectedMatch} contextLabel={tournament.name} onClose={() => setSelectedMatchId(null)} />
+        <DoublesMatchDetails match={selectedMatch} draw={draw} contextLabel={tournament.name} onClose={() => setSelectedMatchId(null)} />
 
         {core.draw_published && activeOwnDrawMatch && player?.id && (
           <section className="tlg-detail-panel tlg-doubles-own-tactic-panel">
