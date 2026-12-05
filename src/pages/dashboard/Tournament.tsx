@@ -810,8 +810,20 @@ function MockHeadToHead({ player1, player2 }: { player1: MatchPlayerDetail | nul
   )
 }
 
+const MATCH_TACTIC_SAVE_COPY: Record<string, { saved: string; savedShort: string; defaultRestored: string }> = {
+  en: { saved: 'Match tactic successfully saved.', savedShort: 'Saved', defaultRestored: 'Tournament default restored.' },
+  de: { saved: 'Matchtaktik erfolgreich gespeichert.', savedShort: 'Gespeichert', defaultRestored: 'Standardtaktik des Turniers wiederhergestellt.' },
+  es: { saved: 'Táctica del partido guardada correctamente.', savedShort: 'Guardada', defaultRestored: 'Táctica predeterminada del torneo restaurada.' },
+  fr: { saved: 'Tactique du match enregistrée avec succès.', savedShort: 'Enregistrée', defaultRestored: 'Tactique par défaut du tournoi rétablie.' },
+  it: { saved: 'Tattica della partita salvata correttamente.', savedShort: 'Salvata', defaultRestored: 'Tattica predefinita del torneo ripristinata.' },
+  pt: { saved: 'Tática da partida guardada com sucesso.', savedShort: 'Guardada', defaultRestored: 'Tática predefinida do torneio restaurada.' },
+  ru: { saved: 'Тактика матча успешно сохранена.', savedShort: 'Сохранено', defaultRestored: 'Стандартная тактика турнира восстановлена.' },
+  sr: { saved: 'Taktika meča je uspešno sačuvana.', savedShort: 'Sačuvano', defaultRestored: 'Podrazumevana taktika turnira je vraćena.' },
+}
+
 function MatchTacticPanel({ detail, currentPlayerId }: { detail: MatchDetail; currentPlayerId: string | null }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const saveCopy = MATCH_TACTIC_SAVE_COPY[(i18n.resolvedLanguage ?? i18n.language ?? 'en').split('-')[0]] ?? MATCH_TACTIC_SAVE_COPY.en
   const gameClock = useGameClock()
   const isOwnMatch = Boolean(currentPlayerId && (detail.player1?.id === currentPlayerId || detail.player2?.id === currentPlayerId))
   const opponent = currentPlayerId === detail.player1?.id ? detail.player2 : currentPlayerId === detail.player2?.id ? detail.player1 : null
@@ -821,12 +833,14 @@ function MatchTacticPanel({ detail, currentPlayerId }: { detail: MatchDetail; cu
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
+  const [savedAction, setSavedAction] = useState<'override' | 'default' | null>(null)
   const [showHelp, setShowHelp] = useState(false)
 
   const load = useCallback(async () => {
     if (!isOwnMatch || !currentPlayerId) return
     setLoading(true)
     setMessage(null)
+    setSavedAction(null)
     const [tacticResponse, scoutingResponse] = await Promise.all([
       supabase.rpc('get_tournament_match_tactic_v1', { p_player_id: currentPlayerId, p_match_id: detail.match_id }),
       opponent?.id
@@ -852,6 +866,7 @@ function MatchTacticPanel({ detail, currentPlayerId }: { detail: MatchDetail; cu
     if (!currentPlayerId || !editable || saving) return
     setSaving(true)
     setMessage(null)
+    setSavedAction(null)
     const { data: tacticData, error } = await supabase.rpc('save_tournament_match_tactic_v1', {
       p_player_id: currentPlayerId,
       p_match_id: detail.match_id,
@@ -874,13 +889,14 @@ function MatchTacticPanel({ detail, currentPlayerId }: { detail: MatchDetail; cu
     const next = tacticData as MatchTacticResponse
     setData(next)
     setDraft(next.effective)
-    setMessage(t('tournamentPage.tactic.save'))
+    setSavedAction('override')
   }
 
   async function useTournamentDefault() {
     if (!currentPlayerId || !editable || saving) return
     setSaving(true)
     setMessage(null)
+    setSavedAction(null)
     const { data: tacticData, error } = await supabase.rpc('clear_tournament_match_tactic_v1', { p_player_id: currentPlayerId, p_match_id: detail.match_id })
     setSaving(false)
     if (error || !tacticData) {
@@ -890,11 +906,15 @@ function MatchTacticPanel({ detail, currentPlayerId }: { detail: MatchDetail; cu
     const next = tacticData as MatchTacticResponse
     setData(next)
     setDraft(next.effective)
-    setMessage(t('tournamentPage.tactic.useDefault'))
+    setSavedAction('default')
   }
 
   const sourceLabel = data?.source ? t(`tournamentPage.tactic.source.${data.source}`) : t('tournamentPage.tactic.source.automatic_default')
   const effective = data?.effective ?? draft
+  // Only confirm the server-accepted settings, never a subsequently edited draft.
+  const draftMatchesSaved = data != null && (Object.keys(draft) as (keyof TournamentTactic)[]).every((key) => draft[key] === effective[key])
+  const saveConfirmed = savedAction !== null && draftMatchesSaved
+  const confirmation = savedAction === 'default' ? saveCopy.defaultRestored : saveCopy.saved
   const lockSecond = data?.tactic_lock_game_second
   const deadlineReached = lockSecond != null && !gameClock.loading && !gameClock.error && gameClock.totalGameSeconds >= lockSecond
   // The deadline locks editing, not access to the saved tactic or scouting report.
@@ -929,7 +949,19 @@ function MatchTacticPanel({ detail, currentPlayerId }: { detail: MatchDetail; cu
             <TacticSelect label={t('tournamentPage.tactic.risk')} value={draft.risk} values={TACTIC_OPTIONS.risk} onChange={(value) => setDraft((current) => ({ ...current, preset: 'Custom', risk: value }))} />
           </div>
           <TacticEffects tactic={draft} />
-          <div className="tlg-match-tactic-actions"><span className="tlg-match-tactic-message">{message ?? t('tournamentPage.tactic.tournamentDefault', { preset: t(`tournamentPage.tactic.options.${data.tournament_default.preset}`, { defaultValue: data.tournament_default.preset }) })}</span><div className="tlg-match-tactic-buttons"><button type="button" onClick={useTournamentDefault} disabled={saving || data.source !== 'match_override'}>{t('tournamentPage.tactic.useDefault')}</button><button type="button" className="primary" onClick={saveOverride} disabled={saving}>{saving ? t('tournamentPage.tactic.saving') : t('tournamentPage.tactic.save')}</button></div></div>
+          <div className="tlg-match-tactic-actions">
+            <span className="tlg-match-tactic-message" role="status" aria-live="polite" aria-atomic="true"
+              style={message ? { color: '#b42318', fontSize: '.72rem', textTransform: 'none', letterSpacing: 'normal' } : saveConfirmed ? { color: '#167343', fontSize: '.76rem', fontWeight: 700, textTransform: 'none', letterSpacing: 'normal' } : undefined}>
+              {message ?? (saveConfirmed ? `✓ ${confirmation}` : t('tournamentPage.tactic.tournamentDefault', { preset: t(`tournamentPage.tactic.options.${data.tournament_default.preset}`, { defaultValue: data.tournament_default.preset }) }))}
+            </span>
+            <div className="tlg-match-tactic-buttons">
+              <button type="button" onClick={useTournamentDefault} disabled={saving || data.source !== 'match_override'}>{t('tournamentPage.tactic.useDefault')}</button>
+              <button type="button" className="primary" onClick={saveOverride} disabled={saving}
+                style={saveConfirmed && savedAction === 'override' ? { background: '#167343', borderColor: '#167343' } : undefined}>
+                {saving ? t('tournamentPage.tactic.saving') : saveConfirmed && savedAction === 'override' ? `✓ ${saveCopy.savedShort}` : t('tournamentPage.tactic.save')}
+              </button>
+            </div>
+          </div>
         </>
       )}
     </section>
