@@ -25,7 +25,11 @@ concurrency:
 jobs:
   isolated-postgres:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [human, continuous, overlap, stress]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,6 +46,8 @@ jobs:
           fi
           sudo apt-get install -y postgresql-17
       - name: Verify Ace engine, live worker and isolated PostgreSQL integration
+        env:
+          ACE_SCENARIO: ${{ matrix.scenario }}
         run: bash experiments/project-ace-live-candidate/verify.sh
 
   frontend:
