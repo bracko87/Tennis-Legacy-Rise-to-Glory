@@ -273,7 +273,7 @@ export default function MarketingFooter({
             </p>
             <p>
               Vote for us: <a
-                href="https://browsergames.cc/vote/223?code=bg-GQoGHChW"
+                href="https://browsergames.cc/vote/244?code=bg-enEJr8YW"
                 title="Browsergame Links"
                 target="_blank"
                 rel="noopener noreferrer"
