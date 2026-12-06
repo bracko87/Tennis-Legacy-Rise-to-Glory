@@ -1,3 +1,4 @@
+import { TENNIS_FACEBOOK_URL, TENNIS_DISCORD_INVITE_URL } from '../../lib/communityLinks'
 import type { GameManualDocument, ManualChapter } from './types'
 import { extendLiveManual, liveManualCopy } from './live-match-update'
 import { manualCoreChaptersIt } from './manual.it.core'
@@ -77,11 +78,14 @@ const MANUALS: Record<string, GameManualDocument> = {
   ru: {...englishManual,meta:{...englishManual.meta,title:'Tennis Legacy: Rise to Glory - Полное руководство',shortTitle:'Полное руководство',locale:'ru',language:'Русский',sourceNotice:liveManualCopy.ru.fallback}},
 }
 
+const communityTitles: Record<string,string> = {"en":"Official community channels","de":"Offizielle Community-Kanäle","sr":"Zvanični kanali zajednice","es":"Canales oficiales de la comunidad","it":"Canali ufficiali della comunità","fr":"Canaux officiels de la communauté","ru":"Официальные каналы сообщества","pt":"Canais oficiais da comunidade"}
+const communityFacebookLabels: Record<string,string> = {"en":"Follow us on Facebook","de":"Folge uns auf Facebook","sr":"Prati nas na Facebooku","es":"Síguenos en Facebook","it":"Seguici su Facebook","fr":"Suivez-nous sur Facebook","ru":"Следите за нами в Facebook","pt":"Siga-nos no Facebook"}
+
 // Keep chapter IDs and order identical, even for editions with older English fallback chapters.
 for(const [locale,manual] of Object.entries(MANUALS)){
   const localized=new Map(manual.chapters.map(ch=>[ch.id,ch]))
   const chapters=englishManual.chapters.map(ch=>localized.get(ch.id)??ch)
-  MANUALS[locale]={...manual,chapters:extendLiveManual(chapters,locale,false)}
+  MANUALS[locale]={...manual,meta:{...manual.meta,updated:'2026-12-06'},chapters:extendLiveManual(chapters,locale,false).map(ch=>ch.id==='getting-started'?{...ch,sections:[...ch.sections,{title:communityTitles[locale]??communityTitles.en,links:[{label:'Discord',href:TENNIS_DISCORD_INVITE_URL},{label:communityFacebookLabels[locale]??communityFacebookLabels.en,href:TENNIS_FACEBOOK_URL}]}]}:ch)}
 }
 export function getGameManual(locale = 'en'): GameManualDocument {
   return MANUALS[locale] ?? MANUALS.en

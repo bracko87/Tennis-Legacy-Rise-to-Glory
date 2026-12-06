@@ -1,6 +1,7 @@
 import { CircleHelp, GraduationCap, LifeBuoy, MessageSquare } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import FacebookLink from '../../components/layout/FacebookLink'
 import GameLayout from '../../components/layout/GameLayout'
 import { useTutorial } from '../../tutorial/TutorialProvider'
 import '../../styles/community-support.css'
@@ -26,6 +27,7 @@ export function ForumPage() {
               <a className="tlg-community-button tlg-community-button-primary" href={DISCORD_INVITE} target="_blank" rel="noreferrer">
                 {t('supportPages.forum.join')}
               </a>
+              <FacebookLink className="tlg-community-button" />
               <a className="tlg-community-button" href="/game/help">{t('supportPages.forum.openHelp')}</a>
             </div>
           </div>

@@ -14,6 +14,7 @@ import {
 import { Clock3, X } from 'lucide-react'
 import '../../styles/marketing-premium-dialog.css'
 import PremiumBenefitsGuide from '../marketing/PremiumBenefitsGuide'
+import FacebookLink from './FacebookLink'
 import DesktopDownloads from '../marketing/DesktopDownloads'
 
 import { useGameClock } from '../../hooks/useGameClock'
@@ -122,6 +123,7 @@ export default function MarketingFooter({
             </div>
 
             <DesktopDownloads compact />
+            <div style={{ marginTop: 12 }}><FacebookLink /></div>
           </div>
 
           <div className="tlg-footer-links-grid">

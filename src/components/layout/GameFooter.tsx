@@ -1,3 +1,4 @@
+import FacebookLink from './FacebookLink'
 import { Clock3, Coins, Pause } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -80,6 +81,8 @@ export default function GameFooter() {
       >
         {t('footer.alsoFromStudio')}
       </a>
+
+      <FacebookLink compact />
 
       <Link
         to="/legal/refunds"
