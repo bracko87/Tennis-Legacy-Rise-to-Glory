@@ -1,3 +1,4 @@
+import { facebookOrganicReferrer } from '../../lib/facebookAttribution.mjs'
 import { useEffect } from 'react'
 import { useLocation } from 'react-router'
 
@@ -98,7 +99,7 @@ export default function AnalyticsTracker() {
         p_path: location.pathname || '/',
         p_country_code: countryCode,
         p_device_type: getDeviceType(),
-        p_referrer_host: getReferrerHost(),
+        p_referrer_host: facebookOrganicReferrer(location.search, getReferrerHost()),
       })
 
       if (error) {

@@ -1,3 +1,4 @@
+import FacebookLink from '../layout/FacebookLink'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ArrowLeft, ArrowRight, ChevronDown, MessageCircle } from 'lucide-react'
@@ -381,9 +382,12 @@ export function TennisDiscordSection() {
             <h2 id="tlg-discord-title" className="tlg-section-title">{copy[10]}</h2>
             <p className="tlg-section-description">{copy[11]}</p>
           </div>
+          <div style={{display:'flex',flexWrap:'wrap',gap:10,justifyContent:'center'}}>
           <a className="tlg-discord-button" href={DISCORD_INVITE} target="_blank" rel="noopener noreferrer">
             {copy[12]} <ArrowRight size={18} aria-hidden="true" />
           </a>
+          <FacebookLink className="tlg-discord-button" />
+          </div>
         </div>
       </div>
     </section>
