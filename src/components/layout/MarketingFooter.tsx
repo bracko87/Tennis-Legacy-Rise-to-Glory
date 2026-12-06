@@ -280,6 +280,8 @@ export default function MarketingFooter({
               >
                 Vote4Us
               </a>
+              {' · '}
+              <a href="https://www.onlinesportmanagers.com/game-profile/tennis-239-tennis-legacy-rise-to-glory/" target="_blank" rel="sponsored noopener noreferrer">OnlineSportManagers</a>
             </p>
           </div>
         </div>
