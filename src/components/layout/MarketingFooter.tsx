@@ -284,6 +284,8 @@ export default function MarketingFooter({
               </a>
               {' · '}
               <a href="https://www.onlinesportmanagers.com/game-profile/tennis-239-tennis-legacy-rise-to-glory/" target="_blank" rel="sponsored noopener noreferrer">OnlineSportManagers</a>
+              {' · '}
+              <a href="https://slowden.com/games/tennis-legacy-rise-to-glory/" target="_blank" rel="noopener noreferrer">SlowDen</a>
             </p>
           </div>
         </div>
