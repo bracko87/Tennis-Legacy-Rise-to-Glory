@@ -287,9 +287,7 @@ export default function MarketingFooter({
               {' · '}
               <a href="https://slowden.com/games/tennis-legacy-rise-to-glory/" target="_blank" rel="noopener noreferrer">SlowDen</a>
               {' · '}
-              <a href="https://webgame.jp?voted=4010" target="_blank" rel="noopener" title="Vote for Tennis Legacy: Rise to Glory on WebGameJp" style={{ display: 'inline-block', verticalAlign: 'middle' }}>
-                <img src="https://webgame.jp/in/4010?b=blue" alt="Vote for Tennis Legacy: Rise to Glory on WebGameJp" loading="lazy" style={{ maxWidth: '100%', height: 'auto', verticalAlign: 'middle' }} />
-              </a>
+              <a href="https://webgame.jp?voted=4010" target="_blank" rel="noopener" title="Vote for Tennis Legacy: Rise to Glory on WebGameJp">WebGameJp</a>
             </p>
           </div>
         </div>
