@@ -286,6 +286,8 @@ export default function MarketingFooter({
               <a href="https://www.onlinesportmanagers.com/game-profile/tennis-239-tennis-legacy-rise-to-glory/" target="_blank" rel="sponsored noopener noreferrer">OnlineSportManagers</a>
               {' · '}
               <a href="https://slowden.com/games/tennis-legacy-rise-to-glory/" target="_blank" rel="noopener noreferrer">SlowDen</a>
+              {' · '}
+              <a href="https://browsermmorpg.com/game-tennis-legacy-%e2%80%93-rise-to-glory--2039" target="_blank" rel="noopener noreferrer">BrowserMMORPG</a>
             </p>
           </div>
         </div>
