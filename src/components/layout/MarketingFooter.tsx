@@ -287,6 +287,12 @@ export default function MarketingFooter({
               {' · '}
               <a href="https://slowden.com/games/tennis-legacy-rise-to-glory/" target="_blank" rel="noopener noreferrer">SlowDen</a>
               {' · '}
+              <a href="https://webgame.jp?voted=4010" target="_blank" rel="noopener" title="Vote for Tennis Legacy: Rise to Glory on WebGameJp">WebGameJp</a>
+              {' · '}
+              <a href="https://browsergamestop.com/vote/tennis-legacy-rise-to-glory" target="_blank" rel="noopener noreferrer" title="Vote for Tennis Legacy: Rise to Glory on BrowserGamesTop">BrowserGamesTop</a>
+              {' · '}
+              <a href="https://webgamecharts.com/vote/tennis-legacy-rise-to-glory" target="_blank" rel="noopener noreferrer" title="Vote for Tennis Legacy: Rise to Glory on Web Game Charts">Web Game Charts</a>
+              {' · '}
               <a href="https://browsermmorpg.com/game-tennis-legacy-%e2%80%93-rise-to-glory--2039" target="_blank" rel="noopener noreferrer">BrowserMMORPG</a>
             </p>
           </div>
