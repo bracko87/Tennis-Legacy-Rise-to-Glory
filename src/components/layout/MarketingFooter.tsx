@@ -294,6 +294,8 @@ export default function MarketingFooter({
               <a href="https://webgamecharts.com/vote/tennis-legacy-rise-to-glory" target="_blank" rel="noopener noreferrer" title="Vote for Tennis Legacy: Rise to Glory on Web Game Charts">Web Game Charts</a>
               {' · '}
               <a href="https://browsermmorpg.com/game-tennis-legacy-%e2%80%93-rise-to-glory--2039" target="_blank" rel="noopener noreferrer">BrowserMMORPG</a>
+              {' · '}
+              <a href="https://www.arena-top100.com/index.php?a=in&amp;u=bracko87" target="_blank" rel="noopener noreferrer">Arena Top100</a>
             </p>
           </div>
         </div>
