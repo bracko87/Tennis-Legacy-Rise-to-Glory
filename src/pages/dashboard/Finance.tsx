@@ -53,7 +53,7 @@ interface TaxPeriod {
   tax_rate: number
   tax_amount: number
   due_absolute_day: number
-  settled_absolute_day: number
+  settled_absolute_day: number | null
 }
 
 interface FinanceTaxSummary {
@@ -451,7 +451,7 @@ function TaxHistoryTable({ t, money, history }: { t: TFunction; money: (value: n
     <div className="tlg-finance-v2-table-wrap">
       <table className="tlg-finance-v2-ledger-table">
         <thead><tr><th>{t('financePage.tax.columns.period')}</th><th>{t('financePage.tax.columns.income')}</th><th>{t('financePage.tax.columns.rate')}</th><th>{t('financePage.tax.columns.paid')}</th><th>{t('financePage.tax.columns.settlement')}</th></tr></thead>
-        <tbody>{history.map((row) => <tr key={`${row.season}-${row.month}`}><td>{financeDate(row.season, row.month, 1, t).replace(/\s1\s·/, ' ·')}</td><td>{money(row.taxable_income, 'USD')}</td><td>{Math.round(Number(row.tax_rate) * 100)}%</td><td className="negative">−{money(row.tax_amount, 'USD')}</td><td>{absoluteGameDate(row.settled_absolute_day, t)}</td></tr>)}</tbody>
+        <tbody>{history.map((row) => <tr key={`${row.season}-${row.month}`}><td>{financeDate(row.season, row.month, 1, t).replace(/\s1\s·/, ' ·')}</td><td>{money(row.taxable_income, 'USD')}</td><td>{Math.round(Number(row.tax_rate) * 100)}%</td><td className="negative">{row.settled_absolute_day === null ? money(row.tax_amount, 'USD') : `−${money(row.tax_amount, 'USD')}`}</td><td>{row.settled_absolute_day === null ? t('financialRecovery.pending') : absoluteGameDate(row.settled_absolute_day, t)}</td></tr>)}</tbody>
       </table>
     </div>
   )

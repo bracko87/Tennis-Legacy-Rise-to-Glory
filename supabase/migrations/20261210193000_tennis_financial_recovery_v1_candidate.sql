@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS private.tennis_emergency_loans_v1 (
   last_installment_day integer,
   status text NOT NULL DEFAULT 'active' CHECK(status IN ('active','repaid','liquidated')),
   PRIMARY KEY(player_id,loan_no),
-  UNIQUE(player_id,obligation_key)
+  UNIQUE(player_id,obligation_key,issued_day)
 );
 CREATE TABLE IF NOT EXISTS private.tennis_recovery_rent_periods_v1 (
   player_id uuid NOT NULL REFERENCES public.players(id) ON DELETE CASCADE,
@@ -106,7 +106,7 @@ BEGIN
  IF v_state.bankruptcy_day IS NOT NULL THEN RETURN false; END IF;
  SELECT count(*) INTO v_n FROM private.tennis_emergency_loans_v1 WHERE player_id=p_player;
  PERFORM private.tennis_recovery_notify_v1(p_player,'insufficient','insufficient:'||p_key,jsonb_build_object('required',p_required,'balance',v_balance));
- IF v_n>=3 OR EXISTS(SELECT 1 FROM private.tennis_emergency_loans_v1 WHERE player_id=p_player AND obligation_key=p_key) THEN RETURN false; END IF;
+ IF v_n>=3 OR EXISTS(SELECT 1 FROM private.tennis_emergency_loans_v1 WHERE player_id=p_player AND obligation_key=p_key AND issued_day=p_day) THEN RETURN false; END IF;
  v_n:=v_n+1;
  INSERT INTO private.tennis_emergency_loans_v1(player_id,loan_no,issued_day,obligation_key) VALUES(p_player,v_n,p_day,p_key);
  PERFORM private.tennis_recovery_post_v1(p_player,10000,'emergency_loan_issued','loan:'||v_n,p_day,jsonb_build_object('loan_no',v_n,'principal',10000,'interest',2500,'total',12500));
@@ -197,7 +197,7 @@ BEGIN
  SELECT count(*) INTO v_after FROM private.tennis_emergency_loans_v1 WHERE player_id=p_player;
  -- The third loan itself is not a bankruptcy trigger. A subsequent uncovered
  -- obligation, rather than a retry of the same loan-triggering obligation, is required.
- IF v_before=3 AND v_after=3 AND NOT EXISTS(SELECT 1 FROM private.tennis_emergency_loans_v1 WHERE player_id=p_player AND obligation_key=p_key) THEN
+ IF v_before=3 AND v_after=3 AND NOT EXISTS(SELECT 1 FROM private.tennis_emergency_loans_v1 WHERE player_id=p_player AND loan_no=3 AND obligation_key=p_key AND issued_day=p_day) THEN
    PERFORM private.tennis_recovery_bankruptcy_v1(p_player,p_day,p_key);
  END IF;
  SELECT balance INTO v_balance FROM public.player_career_finance_accounts WHERE player_id=p_player;
@@ -215,14 +215,16 @@ BEGIN
  IF v_balance<2500 THEN PERFORM private.tennis_recovery_notify_v1(p_player,'low_balance','low:'||(p_day/7),jsonb_build_object('balance',v_balance)); END IF;
  SELECT * INTO v_state FROM private.tennis_financial_recovery_state_v1 WHERE player_id=p_player FOR UPDATE;
  IF NOT FOUND THEN RETURN jsonb_build_object('status','healthy'); END IF;
- -- One installment per loan per scheduled game week; retries use the same key.
+ -- At most one installment per player per seven game days, oldest active loan first.
  FOR r IN SELECT * FROM private.tennis_emergency_loans_v1 WHERE player_id=p_player AND status='active' ORDER BY loan_no LOOP
-   v_due:=greatest(r.issued_day+(r.installments_paid+1)*7,coalesce(r.last_installment_day+7,r.issued_day+7));
-   IF v_due>p_day THEN CONTINUE; END IF;
+   v_due:=greatest(r.issued_day+(r.installments_paid+1)*7,coalesce(r.last_installment_day+7,r.issued_day+7),coalesce(v_state.last_repayment_day+7,r.issued_day+7));
+   IF v_due>p_day THEN EXIT; END IF;
    v_key:='installment:'||r.loan_no||':'||(r.installments_paid+1);
    IF NOT private.tennis_recovery_cover_v1(p_player,2500,v_key,p_day) THEN
-     PERFORM private.tennis_recovery_notify_v1(p_player,'missed_repayment','missed:'||v_key,jsonb_build_object('loan_no',r.loan_no,'amount',2500));
-     CONTINUE;
+     IF EXISTS(SELECT 1 FROM private.tennis_emergency_loans_v1 WHERE player_id=p_player AND loan_no=r.loan_no AND status='active') THEN
+       PERFORM private.tennis_recovery_notify_v1(p_player,'missed_repayment','missed:'||v_key,jsonb_build_object('loan_no',r.loan_no,'amount',2500));
+     END IF;
+     EXIT;
    END IF;
    IF NOT EXISTS(SELECT 1 FROM private.tennis_emergency_loans_v1 WHERE player_id=p_player AND loan_no=r.loan_no AND status='active') THEN CONTINUE; END IF;
    v_principal:=least(2000,r.principal_remaining); v_interest:=least(500,r.interest_remaining);
@@ -234,6 +236,7 @@ BEGIN
    PERFORM private.tennis_recovery_notify_v1(p_player,'repayment',v_key,jsonb_build_object('loan_no',r.loan_no,'amount',v_principal+v_interest,'remaining_debt',v_remaining));
    IF v_remaining=0 THEN PERFORM private.tennis_recovery_notify_v1(p_player,'loan_repaid','repaid:'||r.loan_no,jsonb_build_object('loan_no',r.loan_no)); END IF;
    v_count:=v_count+1;
+   EXIT;
  END LOOP;
  SELECT * INTO STRICT v_state FROM private.tennis_financial_recovery_state_v1 WHERE player_id=p_player;
  IF v_state.renting_since_day IS NOT NULL THEN
@@ -325,6 +328,8 @@ BEGIN
     END IF;
     IF v_balance<c.weekly_salary OR EXISTS (');
  v_def:=replace(v_def,'WHERE pc.status IN (''active'',''expired'')','WHERE (pc.status IN (''active'',''expired'') OR EXISTS (SELECT 1 FROM public.staff_financial_events pending WHERE pending.contract_id=pc.id AND pending.event_type=''weekly_salary'' AND pending.game_absolute_day=days.due_day AND pending.status=''pending''))');
+ -- Record overdue salary cash movements on the actual payment day, not the original due day.
+ v_def:=replace(v_def,'jsonb_build_object(''contract_id'',c.contract_id),true,c.due_day)','jsonb_build_object(''contract_id'',c.contract_id,''original_due_day'',c.due_day),true,v_abs)');
  EXECUTE v_def;
 END $adapter$;
 -- Do not schedule destructive feature yet. Test worker manually in a disposable DB.

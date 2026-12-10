@@ -1,7 +1,7 @@
 // Financial recovery V1: every enabled locale has explicit text, no English fallback for a missing event.
 export const recoveryEventKeys = ["low_balance","insufficient","loan_issued","loan_final","repayment","missed_repayment","loan_repaid","bankruptcy","liquidation","rental","rent","rent_ended","debt_recovery","debt_cleared"] as const
 export const recoveryTransactionCodes = ["emergency_loan_issued","emergency_loan_repayment","emergency_loan_interest","bankruptcy_property_sale","bankruptcy_vehicle_sale","bankruptcy_asset_sale","bankruptcy_investment_sale","bankruptcy_debt_settlement","bankruptcy_salary_settlement","bankruptcy_debt_recovery","monthly_apartment_rent"] as const
-const uiKeys = ["title","balance","loansRemaining","loanDebt","residualDebt","pendingSalary","pendingRent","renting","monthlyRent","owned","healthy","atRisk","bankrupt","openFinance","noMessages","loading","error","loan","installments","statusActive","statusRepaid","statusLiquidated","inboxTitle","inboxSubtitle","taxExempt"] as const
+const uiKeys = ["title","balance","loansRemaining","loanDebt","residualDebt","pendingSalary","pendingRent","renting","monthlyRent","owned","healthy","atRisk","bankrupt","openFinance","noMessages","loading","error","loan","installments","statusActive","statusRepaid","statusLiquidated","inboxTitle","inboxSubtitle","taxExempt","pendingObligations","pending","purchaseBlocked"] as const
 const translations = {
   "en": {
     "ui": [
@@ -29,7 +29,10 @@ const translations = {
       "Settled in bankruptcy",
       "Financial department",
       "Mandatory financial notifications",
-      "Tax-exempt"
+      "Tax-exempt",
+      "Other unpaid obligations",
+      "Unpaid / pending",
+      "Outstanding financial debt must be settled before purchasing a home."
     ],
     "codes": [
       "Emergency loan received",
@@ -129,7 +132,10 @@ const translations = {
       "In Insolvenz abgewickelt",
       "Finanzabteilung",
       "Verpflichtende Finanzmeldungen",
-      "Steuerfrei"
+      "Steuerfrei",
+      "Weitere offene Verpflichtungen",
+      "Offen / nicht bezahlt",
+      "Offene Schulden müssen vor dem Kauf eines Zuhauses beglichen werden."
     ],
     "codes": [
       "Notkredit erhalten",
@@ -229,7 +235,10 @@ const translations = {
       "Liquidado en quiebra",
       "Departamento financiero",
       "Notificaciones financieras obligatorias",
-      "Exento de impuestos"
+      "Exento de impuestos",
+      "Otras obligaciones pendientes",
+      "Pendiente / impagado",
+      "Debes liquidar las deudas pendientes antes de comprar una vivienda."
     ],
     "codes": [
       "Préstamo de emergencia recibido",
@@ -329,7 +338,10 @@ const translations = {
       "Liquidé en faillite",
       "Service financier",
       "Notifications financières obligatoires",
-      "Exonéré d’impôt"
+      "Exonéré d’impôt",
+      "Autres obligations impayées",
+      "Impayé / en attente",
+      "Les dettes en cours doivent être réglées avant d’acheter un logement."
     ],
     "codes": [
       "Prêt d’urgence reçu",
@@ -429,7 +441,10 @@ const translations = {
       "Liquidato nel fallimento",
       "Ufficio finanziario",
       "Notifiche finanziarie obbligatorie",
-      "Esente da imposte"
+      "Esente da imposte",
+      "Altri obblighi insoluti",
+      "In sospeso / non pagato",
+      "I debiti residui devono essere estinti prima di acquistare una casa."
     ],
     "codes": [
       "Prestito di emergenza ricevuto",
@@ -529,7 +544,10 @@ const translations = {
       "Izmiren u bankrotu",
       "Finansijska služba",
       "Obavezna finansijska obaveštenja",
-      "Bez poreza"
+      "Bez poreza",
+      "Ostale neplaćene obaveze",
+      "Neplaćeno / na čekanju",
+      "Pre kupovine doma moraš izmiriti preostale dugove."
     ],
     "codes": [
       "Primljen hitni kredit",
@@ -629,7 +647,10 @@ const translations = {
       "Урегулирован при банкротстве",
       "Финансовый отдел",
       "Обязательные финансовые уведомления",
-      "Не облагается налогом"
+      "Не облагается налогом",
+      "Прочие неоплаченные обязательства",
+      "Не оплачено / ожидает оплаты",
+      "Перед покупкой жилья необходимо погасить оставшиеся долги."
     ],
     "codes": [
       "Получение экстренного кредита",
@@ -729,7 +750,10 @@ const translations = {
       "Liquidado na falência",
       "Departamento financeiro",
       "Notificações financeiras obrigatórias",
-      "Isento de impostos"
+      "Isento de impostos",
+      "Outras obrigações pendentes",
+      "Pendente / não pago",
+      "É necessário quitar as dívidas pendentes antes de comprar uma moradia."
     ],
     "codes": [
       "Empréstimo de emergência recebido",

@@ -76,6 +76,49 @@ BEGIN
 END $f$;
 REVOKE ALL ON FUNCTION private.tennis_recovery_settle_obligations_v1(uuid,integer) FROM PUBLIC,anon,authenticated;
 
+-- Cancel only never-paid claims when a tournament is cancelled. Paid charges remain
+-- eligible for the existing refund routine. Cancellation is safe to replay.
+CREATE OR REPLACE FUNCTION private.tennis_recovery_cancel_tournament_claims_v1(p_player uuid,p_competition uuid)
+RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+AS $f$
+DECLARE v_count integer;
+BEGIN
+ PERFORM 1 FROM public.player_career_finance_accounts WHERE player_id=p_player FOR UPDATE;
+ UPDATE private.tennis_mandatory_obligations_v1 o SET status='cancelled'
+ WHERE o.player_id=p_player AND o.status='pending'
+   AND (o.source_id=p_competition::text OR o.metadata->>'competition_id'=p_competition::text OR
+      (o.source_type='travel_leg' AND EXISTS(SELECT 1 FROM public.player_travel_legs l WHERE l.player_id=p_player AND l.id::text=o.source_id AND (l.source_reference_id=p_competition::text OR l.destination_reference_id=p_competition::text))))
+   AND NOT EXISTS(SELECT 1 FROM public.career_finance_transactions t WHERE t.player_id=p_player AND t.idempotency_key=o.obligation_key);
+ GET DIAGNOSTICS v_count=ROW_COUNT;
+ RETURN v_count;
+END $f$;
+REVOKE ALL ON FUNCTION private.tennis_recovery_cancel_tournament_claims_v1(uuid,uuid) FROM PUBLIC,anon,authenticated;
+
+CREATE OR REPLACE FUNCTION private.tennis_recovery_cancel_unused_leg_v1()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+AS $f$
+BEGIN
+ IF OLD.status='planned' AND (TG_OP='DELETE' OR NEW.status='cancelled') THEN
+   UPDATE private.tennis_mandatory_obligations_v1 o SET status='cancelled'
+   WHERE o.player_id=OLD.player_id AND o.source_type='travel_leg' AND o.source_id=OLD.id::text AND o.status='pending'
+     AND NOT EXISTS(SELECT 1 FROM public.career_finance_transactions t WHERE t.player_id=OLD.player_id AND t.idempotency_key=o.obligation_key);
+ END IF;
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+ RETURN NEW;
+END $f$;
+REVOKE ALL ON FUNCTION private.tennis_recovery_cancel_unused_leg_v1() FROM PUBLIC,anon,authenticated;
+DROP TRIGGER IF EXISTS trg_tennis_recovery_cancel_unused_leg_v1 ON public.player_travel_legs;
+CREATE TRIGGER trg_tennis_recovery_cancel_unused_leg_v1 AFTER UPDATE OF status OR DELETE ON public.player_travel_legs FOR EACH ROW EXECUTE FUNCTION private.tennis_recovery_cancel_unused_leg_v1();
+
+DO $refund$
+DECLARE v_def text;
+BEGIN
+ v_def:=pg_get_functiondef('public.refund_tournament_cancellation_costs_v1(uuid,uuid,text)'::regprocedure);
+ IF strpos(v_def,'begin'||chr(10)||'  for r in')=0 THEN RAISE EXCEPTION 'Refund integration anchor changed'; END IF;
+ v_def:=replace(v_def,'begin'||chr(10)||'  for r in','begin'||chr(10)||'  perform private.tennis_recovery_cancel_tournament_claims_v1(p_player_id,p_competition_id);'||chr(10)||'  for r in');
+ EXECUTE v_def;
+END $refund$;
+
 -- Patch only known scheduled mandatory expense callers; voluntary purchases and contract
 -- offers continue to use normal funds checks and never borrow automatically.
 DO $adapt$
@@ -114,6 +157,11 @@ BEGIN
  v_def:=replace(v_def,'SELECT * INTO v_state FROM private.tennis_financial_recovery_state_v1 WHERE player_id=p_player FOR UPDATE;','PERFORM private.tennis_recovery_settle_obligations_v1(p_player,p_day);
  SELECT * INTO v_state FROM private.tennis_financial_recovery_state_v1 WHERE player_id=p_player FOR UPDATE;');
  v_def:=replace(v_def,'IF NOT EXISTS(SELECT 1 FROM public.staff_financial_events WHERE player_id=p_player AND status=''pending'')','IF NOT EXISTS(SELECT 1 FROM private.tennis_mandatory_obligations_v1 WHERE player_id=p_player AND status=''pending'') AND NOT EXISTS(SELECT 1 FROM public.staff_financial_events WHERE player_id=p_player AND status=''pending'')');
+ EXECUTE v_def;
+ -- Include all pending mandatory charges in the owner-scoped recovery balance.
+ v_def:=pg_get_functiondef('public.get_my_financial_recovery_v1()'::regprocedure);
+ IF strpos(v_def,'''pending_rent'',v_rent')=0 THEN RAISE EXCEPTION 'Financial status RPC changed'; END IF;
+ v_def:=replace(v_def,'''pending_rent'',v_rent','''pending_rent'',v_rent,''pending_obligations'',(SELECT coalesce(sum(amount),0) FROM private.tennis_mandatory_obligations_v1 WHERE player_id=v_player AND status=''pending'')');
  EXECUTE v_def;
  -- Prevent a premium trial from granting a replacement starter residence after bankruptcy.
  v_def:=pg_get_functiondef('public.ensure_private_life_starter_home_v1(uuid)'::regprocedure);
