@@ -1,6 +1,7 @@
 import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
 import { withRecentInterface } from './recent-interface'
+import { withRecoveryInterface } from './financialRecovery'
 
 import en from './locales/en'
 import sr from './locales/sr'
@@ -38,14 +39,14 @@ void i18n
   .use(initReactI18next)
   .init({
     resources: {
-      en: { translation: withRecentInterface('en', en) },
-      sr: { translation: withRecentInterface('sr', sr) },
-      de: { translation: withRecentInterface('de', de) },
-      es: { translation: withRecentInterface('es', es) },
-      it: { translation: withRecentInterface('it', it) },
-      fr: { translation: withRecentInterface('fr', fr) },
-      ru: { translation: withRecentInterface('ru', ru) },
-      pt: { translation: withRecentInterface('pt', pt) },
+      en: { translation: withRecoveryInterface('en', withRecentInterface('en', en)) },
+      sr: { translation: withRecoveryInterface('sr', withRecentInterface('sr', sr)) },
+      de: { translation: withRecoveryInterface('de', withRecentInterface('de', de)) },
+      es: { translation: withRecoveryInterface('es', withRecentInterface('es', es)) },
+      it: { translation: withRecoveryInterface('it', withRecentInterface('it', it)) },
+      fr: { translation: withRecoveryInterface('fr', withRecentInterface('fr', fr)) },
+      ru: { translation: withRecoveryInterface('ru', withRecentInterface('ru', ru)) },
+      pt: { translation: withRecoveryInterface('pt', withRecentInterface('pt', pt)) },
     },
     lng: normalizeAppLocale(
       typeof window !== 'undefined'

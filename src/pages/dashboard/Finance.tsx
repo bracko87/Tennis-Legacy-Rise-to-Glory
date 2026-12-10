@@ -3,6 +3,7 @@ import { useTranslation, type TFunction } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 
 import GameLayout from '../../components/layout/GameLayout'
+import { FinancialRecoveryPanel } from '../../components/finance/FinancialRecoveryPanel'
 import PremiumFinancialIntelligence from '../../components/premium/PremiumFinancialIntelligence'
 import { useLocalization } from '../../i18n/LocalizationProvider'
 import { supabase } from '../../lib/supabase'
@@ -268,6 +269,7 @@ export default function FinancePage() {
 
             {activeTab === 'overview' && (
               <div className="tlg-finance-v2-overview">
+                <FinancialRecoveryPanel />
                 <section className="tlg-finance-v2-panel tlg-finance-v2-flow-panel">
                   <div className="tlg-finance-v2-panel-head">
                     <div><span>{t('financePage.overview.flowKicker')}</span><h2>{t('financePage.overview.flowTitle')}</h2><p>{t('financePage.overview.flowBody')}</p></div>
@@ -428,7 +430,7 @@ function DonutPanel({ t, money, title, subtitle, items, currency }: { t: TFuncti
 
 function CompactTransactions({ t, money: _money, signedMoney, transactions }: { t: TFunction; money: (value: number, currency?: string) => string; signedMoney: (value: number, currency?: string) => string; transactions: FinanceTransaction[] }) {
   if (transactions.length === 0) return <EmptyState text={t('financePage.ledger.noTransactions')} />
-  return <div className="tlg-finance-v2-compact-transactions">{transactions.map((tx) => <div key={tx.id}><div><strong>{tx.description}</strong><span>{financeDate(tx.season, tx.month, tx.day, t)} · {categoryName(tx.category, t)}</span></div><b className={tx.amount >= 0 ? 'positive' : 'negative'}>{signedMoney(tx.amount, 'USD')}</b></div>)}</div>
+  return <div className="tlg-finance-v2-compact-transactions">{transactions.map((tx) => <div key={tx.id}><div><strong>{tx.category === 'financial_recovery' ? t('financialRecovery.codes.'+tx.subcategory) : tx.description}</strong><span>{financeDate(tx.season, tx.month, tx.day, t)} · {categoryName(tx.category, t)}</span></div><b className={tx.amount >= 0 ? 'positive' : 'negative'}>{signedMoney(tx.amount, 'USD')}</b></div>)}</div>
 }
 
 function TransactionTable({ t, money, signedMoney, transactions }: { t: TFunction; money: (value: number, currency?: string) => string; signedMoney: (value: number, currency?: string) => string; transactions: FinanceTransaction[] }) {
@@ -437,7 +439,7 @@ function TransactionTable({ t, money, signedMoney, transactions }: { t: TFunctio
     <div className="tlg-finance-v2-table-wrap">
       <table className="tlg-finance-v2-ledger-table">
         <thead><tr><th>{t('financePage.ledger.columns.date')}</th><th>{t('financePage.ledger.columns.reason')}</th><th>{t('financePage.ledger.columns.category')}</th><th>{t('financePage.ledger.columns.source')}</th><th className="amount">{t('financePage.ledger.columns.amount')}</th><th className="amount">{t('financePage.ledger.columns.balance')}</th></tr></thead>
-        <tbody>{transactions.map((tx) => <tr key={tx.id}><td>{financeDate(tx.season, tx.month, tx.day, t)}</td><td><strong>{tx.description}</strong><small>{label(tx.subcategory)}{tx.is_taxable ? ` · ${t('financePage.ledger.taxableIncome')}` : ''}</small></td><td>{categoryName(tx.category, t)}</td><td>{tx.source_type ? label(tx.source_type) : t('financePage.ledger.system')}</td><td className={`amount ${tx.amount >= 0 ? 'positive' : 'negative'}`}>{signedMoney(tx.amount, 'USD')}</td><td className="amount">{money(tx.balance_after, 'USD')}</td></tr>)}</tbody>
+        <tbody>{transactions.map((tx) => <tr key={tx.id}><td>{financeDate(tx.season, tx.month, tx.day, t)}</td><td><strong>{tx.category === 'financial_recovery' ? t('financialRecovery.codes.'+tx.subcategory) : tx.description}</strong><small>{tx.category === 'financial_recovery' ? t('financialRecovery.taxExempt') : label(tx.subcategory)}{tx.is_taxable ? ` · ${t('financePage.ledger.taxableIncome')}` : ''}</small></td><td>{categoryName(tx.category, t)}</td><td>{tx.category === 'financial_recovery' ? t('financialRecovery.title') : tx.source_type ? label(tx.source_type) : t('financePage.ledger.system')}</td><td className={`amount ${tx.amount >= 0 ? 'positive' : 'negative'}`}>{signedMoney(tx.amount, 'USD')}</td><td className="amount">{money(tx.balance_after, 'USD')}</td></tr>)}</tbody>
       </table>
     </div>
   )

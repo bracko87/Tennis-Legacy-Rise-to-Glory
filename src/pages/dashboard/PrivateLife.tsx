@@ -12,6 +12,7 @@ import { useNavigate } from 'react-router'
 
 import GameConfirmDialog from '../../components/common/GameConfirmDialog'
 import GameLayout from '../../components/layout/GameLayout'
+import { FinancialRecoveryPanel } from '../../components/finance/FinancialRecoveryPanel'
 import PrivateLifeInvestments from '../../components/private-life/PrivateLifeInvestments'
 import { LifestyleCareerPanel, type LifestyleCareer } from '../../components/private-life/LifestyleCareerPanel'
 import PrivateJetTravelPreview from '../../components/private-life/PrivateJetTravelPreview'
@@ -878,6 +879,7 @@ export default function PrivateLifePage() {
   return (
     <GameLayout title={t('privateLifePage.title')} subtitle={t('privateLifePage.subtitle')}>
       <div className="private-life-page">
+        <FinancialRecoveryPanel housingOnly />
         <section className="private-life-hero private-life-hero-compact">
           <div className="private-life-hero-copy">
             <div className="private-life-eyebrow">{t('privateLifePage.hero.eyebrow')}</div>
