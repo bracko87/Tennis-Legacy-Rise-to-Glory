@@ -54,3 +54,4 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f tests/tennis_financial_recovery_contract.sql
           psql -v ON_ERROR_STOP=1 -f tests/financial-recovery/core_acceptance.sql
           psql -v ON_ERROR_STOP=1 -f tests/financial-recovery/mandatory_and_notifications_acceptance.sql
+          psql -v ON_ERROR_STOP=1 -f tests/financial-recovery/first_loan_pilot_acceptance.sql
