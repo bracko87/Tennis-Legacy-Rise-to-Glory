@@ -365,3 +365,18 @@
   outline: 2px solid #0871c5;
   outline-offset: 2px;
 }
+
+/* Idle at the destination after a direct tournament transfer, not at home. */
+.tlg-calendar-day-away {
+  background: #e9edf0;
+  border-color: #c5cdd3;
+}
+.tlg-calendar-day-current.tlg-calendar-day-away {
+  background: #e9edf0;
+}
+.tlg-calendar-player-activity.away {
+  color: #53636e;
+}
+.tlg-calendar-player-activity.away > strong {
+  color: #34444f;
+}

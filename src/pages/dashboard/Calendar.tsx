@@ -87,7 +87,7 @@ interface PlayerCalendarActivityRow {
   season: number
   month: number
   day: number
-  activity_type: 'travel' | 'tournament' | 'national_team' | 'training_camp' | 'injured' | 'home'
+  activity_type: 'travel' | 'tournament' | 'national_team' | 'training_camp' | 'injured' | 'home' | 'away'
   source: string | null
   note: string | null
   reference_id: string | null
@@ -141,6 +141,7 @@ function phaseLabel(phase: TournamentCalendarRow['phase'], t: TFunction) {
 }
 
 function playerActivityLabel(activity: PlayerCalendarActivityRow['activity_type'], t: TFunction) {
+  if (activity === 'away') return t('calendarPage.tournament.columns.location')
   return t(`calendarPage.activities.${activity}`)
 }
 
@@ -187,6 +188,7 @@ function playerActivityPriority(activity: PlayerCalendarActivityRow) {
   if (activity.activity_type === 'tournament' && activity.source !== 'tournament_predicted') return 2
   if (activity.activity_type === 'travel') return 3
   if (activity.activity_type === 'training_camp') return 4
+  if (activity.activity_type === 'away') return 5
   if (activity.activity_type === 'tournament') return 9
   return 10
 }
