@@ -6,7 +6,7 @@ import { getLiveTacticsGuide } from '../../content/liveTacticsGuide'
 import { liveMatchText } from '../../content/liveMatchCopy'
 import AceTacticInfo from './AceTacticInfo'
 import AceLiveInsights from './AceLiveInsights'
-import { canSubmitCoaching, acceptedCoaching, scoreColumns } from './ace-live-ui-state.mjs'
+import { canSubmitCoaching, acceptedCoaching, scoreColumns, servingSide } from './ace-live-ui-state.mjs'
 
 type Point = { number: number; winner: 0 | 1; server: 0 | 1; points: [number, number]; tiebreak: boolean; ace: boolean; df: boolean; ue: boolean; game: number; set: number }
 type Live = { status: 'active' | 'settling' | 'complete' | 'unavailable'; revision: number; sets: [number, number]; games: [number, number]; completed_sets?: { games: [number, number] }[]; total_points: number; visible_total_points: number; recent_points: Point[]; last_point: Point | null; own_side: number | null; own_player_id: string | null; coaching_open: boolean; clock_paused?: boolean; next_at?: string | null }
@@ -52,6 +52,7 @@ export default function AceLivePanel({matchId, names, identities, matchLabel, on
   const changed = Object.keys(draft).length
   const isPaused = live.clock_paused === true
   const canCoach = canSubmitCoaching(live,connected)
+  const serverSide = servingSide(live,connected)
   const submit=async()=>{
     if(!canCoach||!live.own_player_id||busy||request.current||!changed)return
     const token=generation.current
@@ -91,7 +92,15 @@ export default function AceLivePanel({matchId, names, identities, matchLabel, on
           <span className="current-heading" role="columnheader">{tr("Current game")}</span>
         </div>
         {([0,1] as const).map(side=><div key={side} role="row" className="tlg-replay-score-row" style={{gridTemplateColumns:scoreGrid}}>
-          <div role="cell" className="tlg-ace-player-cell">{identities[side]}</div>
+          <div role="cell" className="tlg-ace-player-cell">
+            {identities[side]}
+            <span className="tlg-ace-server-slot">{serverSide===side && <span className="tlg-ace-server-indicator" role="img" aria-label={tr("Serving")} title={tr("Serving")}>
+              <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" fill="none">
+                <circle cx="10" cy="10" r="8.5" fill="#b9dd45" stroke="#64841e" />
+                <path d="M5 3.2C9 6.7 9 13.3 5 16.8M15 3.2C11 6.7 11 13.3 15 16.8" stroke="#fff" strokeWidth="1.4" strokeLinecap="round" />
+              </svg>
+            </span>}</span>
+          </div>
           <strong role="cell" className="result-cell">{live.sets?.[side]??0}</strong>
           {setNumbers.map(n=><strong key={n} role="cell" className={`set-cell${n===activeSet?' active':''}`}>{n<=completedSets.length?completedSets[n-1]?.games?.[side]??'—':n===activeSet?live.games?.[side]??0:'—'}</strong>)}
           <strong role="cell" className="point-cell">{live.status==='settling'?'—':point?pointScore(point,side):'0'}</strong>

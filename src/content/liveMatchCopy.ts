@@ -1,6 +1,7 @@
 // Live match interface text; canonical command values remain independent of locale.
 const messages: Record<string,Record<string,string>> = {
   "en": {
+    "Serving": "Serving",
     "Live match": "Live match",
     "Point-by-point live tennis · coaching applies to the next game": "Point-by-point live tennis · coaching applies to the next game",
     "RECONNECTING": "RECONNECTING",
@@ -97,6 +98,7 @@ const messages: Record<string,Record<string,string>> = {
     "Movement": "Movement"
   },
   "de": {
+    "Serving": "Hat Aufschlag",
     "Live match": "Live-Match",
     "Point-by-point live tennis · coaching applies to the next game": "Punkt für Punkt · Coaching gilt ab dem nächsten Spiel",
     "RECONNECTING": "NEUVERBINDUNG",
@@ -193,6 +195,7 @@ const messages: Record<string,Record<string,string>> = {
     "Movement": "Bewegung"
   },
   "sr": {
+    "Serving": "Servira",
     "Live match": "Meč uživo",
     "Point-by-point live tennis · coaching applies to the next game": "Poen po poen · taktika važi od sledećeg gema",
     "RECONNECTING": "PONOVNO POVEZIVANJE",
@@ -289,6 +292,7 @@ const messages: Record<string,Record<string,string>> = {
     "Movement": "Kretanje"
   },
   "fr": {
+    "Serving": "Au service",
     "Live match": "Match en direct",
     "Point-by-point live tennis · coaching applies to the next game": "Point par point · coaching à partir du jeu suivant",
     "RECONNECTING": "RECONNEXION",
@@ -385,6 +389,7 @@ const messages: Record<string,Record<string,string>> = {
     "Movement": "Déplacements"
   },
   "es": {
+    "Serving": "Al servicio",
     "Live match": "Partido en directo",
     "Point-by-point live tennis · coaching applies to the next game": "Punto a punto · táctica desde el siguiente juego",
     "RECONNECTING": "RECONECTANDO",
@@ -481,6 +486,7 @@ const messages: Record<string,Record<string,string>> = {
     "Movement": "Movimiento"
   },
   "it": {
+    "Serving": "Al servizio",
     "Live match": "Partita in diretta",
     "Point-by-point live tennis · coaching applies to the next game": "Punto per punto · tattiche dal gioco successivo",
     "RECONNECTING": "RICONNESSIONE",
@@ -577,6 +583,7 @@ const messages: Record<string,Record<string,string>> = {
     "Movement": "Movimento"
   },
   "pt": {
+    "Serving": "A servir",
     "Live match": "Partida ao vivo",
     "Point-by-point live tennis · coaching applies to the next game": "Ponto a ponto · táticas a partir do próximo game",
     "RECONNECTING": "RECONECTANDO",
@@ -673,6 +680,7 @@ const messages: Record<string,Record<string,string>> = {
     "Movement": "Movimentação"
   },
   "ru": {
+    "Serving": "Подаёт",
     "Live match": "Матч в прямом эфире",
     "Point-by-point live tennis · coaching applies to the next game": "Очко за очком · тактика со следующего гейма",
     "RECONNECTING": "ПЕРЕПОДКЛЮЧЕНИЕ",

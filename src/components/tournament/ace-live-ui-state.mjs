@@ -26,3 +26,28 @@ export function authorizedPeople(info, ownSide) {
   if(!own.skills||!opponent.skills)return null;
   return info.players;
 }
+
+// Use only revealed point data. The game checkpoint advances at the last
+// revealed point of each game, including a tie-break or set-ending game.
+export function servingSide(live, connected) {
+  if (connected !== true || live?.status !== 'active') return null;
+  const p = live.last_point;
+  if (!p || (p.server !== 0 && p.server !== 1) ||
+      !Array.isArray(p.points) || p.points.length !== 2 ||
+      !p.points.every(n => Number.isInteger(n) && n >= 0) ||
+      !Number.isInteger(live.total_points) ||
+      !Number.isInteger(live.visible_total_points) ||
+      live.visible_total_points < live.total_points ||
+      p.number !== live.visible_total_points) return null;
+  const n = p.points[0] + p.points[1];
+  if (n < 1) return null;
+  const gameEnded = live.visible_total_points === live.total_points;
+  if (!p.tiebreak) return gameEnded ? 1 - p.server : p.server;
+  // Tie-break: first server plays one point, then players alternate every two.
+  // At its end, the receiver of the first tie-break point serves the new set.
+  if (gameEnded) {
+    const lastWasFirstServer = n === 1 || Math.floor((n - 2) / 2) % 2 === 1;
+    return lastWasFirstServer ? 1 - p.server : p.server;
+  }
+  return n % 2 === 1 ? 1 - p.server : p.server;
+}

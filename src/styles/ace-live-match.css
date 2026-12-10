@@ -8,7 +8,10 @@
   text-align: left;
 }
 .tlg-ace-player-cell { min-width: 0; display: flex; align-items: center; }
-.tlg-ace-player-cell > .tlg-replay-score-player { width: 100%; }
+.tlg-ace-player-cell > .tlg-replay-score-player { flex: 1 1 auto; min-width: 0; width: auto; }
+.tlg-ace-server-slot { flex: 0 0 28px; display: flex; align-items: center; justify-content: center; margin-inline-end: 8px; }
+.tlg-ace-server-indicator { display: inline-flex; align-items: center; justify-content: center; }
+.tlg-ace-server-indicator svg { display: block; flex-shrink: 0; }
 .tlg-ace-live-summary {
   display: flex;
   justify-content: space-between;
