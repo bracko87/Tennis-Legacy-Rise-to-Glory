@@ -3,6 +3,7 @@ import {
   ChevronDown,
   Crown,
   Menu,
+  Mail,
   Settings,
   UserPlus,
 } from 'lucide-react'
@@ -45,6 +46,20 @@ export default function GameHeader({
   const guestTrial = useGuestTrialDisplay()
   const { isPremium } = useCommerce()
   const { unreadCount } = useUnreadNotificationCount()
+  const [supportUnread, setSupportUnread] = useState(0)
+  useEffect(() => {
+    let active = true
+    setSupportUnread(0)
+    if (!user?.id) return
+    async function refreshSupport() {
+      const { data, error } = await supabase.rpc('get_bug_support_unread_count_v1')
+      if (active && !error) setSupportUnread(Math.max(0, Number(data) || 0))
+    }
+    void refreshSupport()
+    const timer = window.setInterval(() => void refreshSupport(), 15000)
+    window.addEventListener('tlg-support-inbox-changed', refreshSupport)
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener('tlg-support-inbox-changed', refreshSupport) }
+  }, [user?.id])
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [currentRank, setCurrentRank] = useState<number | null>(null)
   const settingsRef = useRef<HTMLDivElement | null>(null)
@@ -184,6 +199,13 @@ export default function GameHeader({
             </span>
           )}
         </button>
+
+        {supportUnread > 0 && (
+          <button type="button" className="tlg-v4-header-action tlg-v4-notification-button" aria-label={t('inbox.support.title') + ': ' + supportUnread} onClick={() => navigate('/game/inbox?support=1')}>
+            <Mail size={16}/><span>{t('header.inbox')}</span>
+            <span className="tlg-v4-notification-badge" aria-hidden="true">{supportUnread > 99 ? '99+' : supportUnread}</span>
+          </button>
+        )}
 
         {isPremium && (
           <button
