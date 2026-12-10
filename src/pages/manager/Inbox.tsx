@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 
 import GameLayout from '../../components/layout/GameLayout'
+import { FinancialRecoveryInbox } from '../../components/finance/FinancialRecoveryInbox'
 import usePlayerAvatarUrl from '../../hooks/usePlayerAvatarUrl'
 import { useLocalization } from '../../i18n/LocalizationProvider'
 import { supabase } from '../../lib/supabase'
@@ -103,8 +104,9 @@ export default function InboxPage() {
   const { t } = useTranslation()
   const { formatRealDate } = useLocalization()
   const [searchParams, setSearchParams] = useSearchParams()
-  const supportSelected = searchParams.get('support') === '1'
-  const selectedId = supportSelected ? null : searchParams.get('conversation')
+  const financialSelected = searchParams.get('finance') === '1'
+  const supportSelected = searchParams.get('support') === '1' && !financialSelected
+  const selectedId = supportSelected || financialSelected ? null : searchParams.get('conversation')
   const [supportMessages, setSupportMessages] = useState<SupportMessage[]>([])
   const [supportError, setSupportError] = useState<string | null>(null)
   const [supportLoading, setSupportLoading] = useState(true)
@@ -221,13 +223,14 @@ export default function InboxPage() {
         </header>
 
         <div className="tlg-inbox-layout">
-          <aside className={`tlg-inbox-sidebar ${selectedId || supportSelected ? 'tlg-inbox-sidebar-mobile-hidden' : ''}`}>
+          <aside className={`tlg-inbox-sidebar ${selectedId || supportSelected || financialSelected ? 'tlg-inbox-sidebar-mobile-hidden' : ''}`}>
             <div className="tlg-inbox-sidebar-head"><strong>{t('inbox.conversations')}</strong><span>{conversations.length}</span></div>
             <button type="button" className={`tlg-inbox-conversation ${supportSelected ? 'tlg-inbox-conversation-active' : ''}`} onClick={() => setSearchParams({ support: '1' })}>
               <span className="tlg-inbox-avatar"><Mail size={22}/></span>
               <span className="tlg-inbox-conversation-copy"><strong>{t('inbox.support.title')}</strong><small>{t('inbox.support.subtitle')}</small></span>
               {supportUnread > 0 && <span className="tlg-inbox-unread">{supportUnread}</span>}
             </button>
+            <button type="button" className={`tlg-inbox-conversation ${financialSelected ? 'tlg-inbox-conversation-active' : ''}`} onClick={() => setSearchParams({finance:'1'})}><span className="tlg-inbox-avatar"><Mail size={22}/></span><span className="tlg-inbox-conversation-copy"><strong>{t('financialRecovery.inboxTitle')}</strong><small>{t('financialRecovery.inboxSubtitle')}</small></span></button>
             {loadingInbox ? (
               <div className="tlg-inbox-empty">{t('inbox.loadingConversations')}</div>
             ) : conversations.length === 0 ? (
@@ -248,8 +251,8 @@ export default function InboxPage() {
             )}
           </aside>
 
-          <section className={`tlg-inbox-thread ${!selectedId && !supportSelected ? 'tlg-inbox-thread-mobile-hidden' : ''}`}>
-            {supportSelected ? (
+          <section className={`tlg-inbox-thread ${!selectedId && !supportSelected && !financialSelected ? 'tlg-inbox-thread-mobile-hidden' : ''}`}>
+            {financialSelected ? (<><header className="tlg-inbox-thread-head"><button type="button" className="tlg-inbox-mobile-back" onClick={()=>setSearchParams({})}><ArrowLeft size={16}/></button><strong>{t('financialRecovery.inboxTitle')}</strong></header><div className="tlg-inbox-messages"><FinancialRecoveryInbox/></div></>) : supportSelected ? (
               <>
                 <header className="tlg-inbox-thread-head">
                   <button type="button" className="tlg-inbox-mobile-back" onClick={() => setSearchParams({})}><ArrowLeft size={16}/></button>

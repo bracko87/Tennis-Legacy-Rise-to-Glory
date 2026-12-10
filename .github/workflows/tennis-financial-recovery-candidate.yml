@@ -1,0 +1,57 @@
+name: Tennis Financial Recovery candidate tests
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/*tennis_financial_recovery*'
+      - 'src/i18n/financialRecovery.ts'
+      - 'src/components/finance/**'
+      - 'tests/financialRecoveryLocales.test.mjs'
+      - 'tests/financial-recovery/**'
+      - '.github/workflows/tennis-financial-recovery-candidate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local-only-test
+          POSTGRES_DB: recovery_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d recovery_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: node --test tests/financialRecoveryLocales.test.mjs
+      - run: npm ci
+      - run: npm run build
+      - name: Synthetic SQL acceptance (not production)
+        if: ${{ !cancelled() }}
+        env:
+          PGPASSWORD: local-only-test
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+          PGDATABASE: recovery_test
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/financial-recovery/core_fixture.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261210193000_tennis_financial_recovery_v1_candidate.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261210193100_tennis_financial_recovery_mandatory_obligations_candidate.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261210193200_tennis_financial_recovery_notifications_candidate.sql
+          psql -v ON_ERROR_STOP=1 -f tests/tennis_financial_recovery_contract.sql
+          psql -v ON_ERROR_STOP=1 -f tests/financial-recovery/core_acceptance.sql
+          psql -v ON_ERROR_STOP=1 -f tests/financial-recovery/mandatory_and_notifications_acceptance.sql
+          psql -v ON_ERROR_STOP=1 -f tests/financial-recovery/first_loan_pilot_acceptance.sql

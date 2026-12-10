@@ -12,6 +12,7 @@ import { useNavigate } from 'react-router'
 
 import GameConfirmDialog from '../../components/common/GameConfirmDialog'
 import GameLayout from '../../components/layout/GameLayout'
+import { FinancialRecoveryPanel } from '../../components/finance/FinancialRecoveryPanel'
 import PrivateLifeInvestments from '../../components/private-life/PrivateLifeInvestments'
 import { LifestyleCareerPanel, type LifestyleCareer } from '../../components/private-life/LifestyleCareerPanel'
 import PrivateJetTravelPreview from '../../components/private-life/PrivateJetTravelPreview'
@@ -476,7 +477,7 @@ export default function PrivateLifePage() {
     setError(null)
     const { data, error: rpcError } = await supabase.rpc('get_private_life_dashboard_v1')
     if (rpcError) {
-      setError(rpcError.message)
+      setError(rpcError.message.includes('FINANCIAL_RECOVERY_DEBT_OUTSTANDING') ? t('financialRecovery.purchaseBlocked') : rpcError.message)
       setLoading(false)
       return
     }
@@ -635,7 +636,7 @@ export default function PrivateLifePage() {
     setActionBusy(true)
     setError(null)
     const { error: rpcError } = await supabase.rpc('cancel_private_life_asset_sale_v1', { p_listing_id: listingId })
-    if (rpcError) setError(rpcError.message)
+    if (rpcError) setError(rpcError.message.includes('FINANCIAL_RECOVERY_DEBT_OUTSTANDING') ? t('financialRecovery.purchaseBlocked') : rpcError.message)
     else setNotice(t('privateLifePage.notices.saleCancelled'))
     setActionBusy(false)
     await loadDashboard()
@@ -645,7 +646,7 @@ export default function PrivateLifePage() {
     if (careerBusy || !asset.location_code) return
     setCareerBusy(true);setError(null);setNotice(null)
     const { error: rpcError } = await supabase.rpc('set_private_life_home_base_v1', { p_owned_asset_id: asset.id })
-    if (rpcError) setError(rpcError.message)
+    if (rpcError) setError(rpcError.message.includes('FINANCIAL_RECOVERY_DEBT_OUTSTANDING') ? t('financialRecovery.purchaseBlocked') : rpcError.message)
     else { setNotice(careerCopy.relocationScheduled); await loadDashboard() }
     setCareerBusy(false)
   }
@@ -654,7 +655,7 @@ export default function PrivateLifePage() {
     if (careerBusy) return
     setCareerBusy(true);setError(null);setNotice(null)
     const { error: rpcError } = await supabase.rpc('set_private_life_travel_preference_v1', { p_mode: mode })
-    if (rpcError) setError(rpcError.message)
+    if (rpcError) setError(rpcError.message.includes('FINANCIAL_RECOVERY_DEBT_OUTSTANDING') ? t('financialRecovery.purchaseBlocked') : rpcError.message)
     else { setNotice(careerCopy.preferenceSaved); await loadDashboard() }
     setCareerBusy(false)
   }
@@ -672,7 +673,7 @@ export default function PrivateLifePage() {
         p_location_code: listing.location?.code ?? null,
       })
       if (rpcError) {
-        setError(rpcError.message)
+        setError(rpcError.message.includes('FINANCIAL_RECOVERY_DEBT_OUTSTANDING') ? t('financialRecovery.purchaseBlocked') : rpcError.message)
         setActionBusy(false)
         setPendingAction(null)
         return
@@ -685,7 +686,7 @@ export default function PrivateLifePage() {
         p_sale_mode: saleMode,
       })
       if (rpcError) {
-        setError(rpcError.message)
+        setError(rpcError.message.includes('FINANCIAL_RECOVERY_DEBT_OUTSTANDING') ? t('financialRecovery.purchaseBlocked') : rpcError.message)
         setActionBusy(false)
         setPendingAction(null)
         return
@@ -878,6 +879,7 @@ export default function PrivateLifePage() {
   return (
     <GameLayout title={t('privateLifePage.title')} subtitle={t('privateLifePage.subtitle')}>
       <div className="private-life-page">
+        <FinancialRecoveryPanel housingOnly />
         <section className="private-life-hero private-life-hero-compact">
           <div className="private-life-hero-copy">
             <div className="private-life-eyebrow">{t('privateLifePage.hero.eyebrow')}</div>
