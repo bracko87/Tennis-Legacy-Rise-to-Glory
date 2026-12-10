@@ -1,5 +1,5 @@
 // Financial recovery V1: every enabled locale has explicit text, no English fallback for a missing event.
-export const recoveryEventKeys = ["low_balance","insufficient","loan_issued","loan_final","repayment","missed_repayment","loan_repaid","bankruptcy","liquidation","rental","rent","rent_ended","debt_recovery","debt_cleared"] as const
+export const recoveryEventKeys = ["low_balance","insufficient","loan_issued","loan_final","repayment","missed_repayment","loan_repaid","bankruptcy","liquidation","rental","rent","rent_ended","debt_recovery","debt_cleared","upcoming_shortfall","obligation_paid","salary_paid"] as const
 export const recoveryTransactionCodes = ["emergency_loan_issued","emergency_loan_repayment","emergency_loan_interest","bankruptcy_property_sale","bankruptcy_vehicle_sale","bankruptcy_asset_sale","bankruptcy_investment_sale","bankruptcy_debt_settlement","bankruptcy_salary_settlement","bankruptcy_debt_recovery","monthly_apartment_rent"] as const
 const uiKeys = ["title","balance","loansRemaining","loanDebt","residualDebt","pendingSalary","pendingRent","renting","monthlyRent","owned","healthy","atRisk","bankrupt","openFinance","noMessages","loading","error","loan","installments","statusActive","statusRepaid","statusLiquidated","inboxTitle","inboxSubtitle","taxExempt","pendingObligations","pending","purchaseBlocked"] as const
 const translations = {
@@ -103,6 +103,18 @@ const translations = {
       [
         "Debt settled",
         "All remaining bankruptcy loan debt has been settled."
+      ],
+      [
+        "Upcoming financial shortfall",
+        "Within three game days, known mandatory payments total ${{required}}, but your available balance is ${{balance}}. Review your finances."
+      ],
+      [
+        "Outstanding payment settled",
+        "A previously unpaid mandatory expense of ${{amount}} has been settled."
+      ],
+      [
+        "Outstanding staff salary paid",
+        "A previously unpaid staff salary of ${{amount}} has been settled."
       ]
     ]
   },
@@ -206,6 +218,18 @@ const translations = {
       [
         "Schulden getilgt",
         "Alle verbleibenden Insolvenz-Kreditschulden sind getilgt."
+      ],
+      [
+        "Bevorstehender finanzieller Engpass",
+        "In den nächsten drei Spieltagen werden bekannte Pflichtzahlungen von ${{required}} fällig. Dein verfügbares Guthaben beträgt ${{balance}}. Prüfe deine Finanzen."
+      ],
+      [
+        "Offene Zahlung beglichen",
+        "Eine zuvor offene Pflichtzahlung von ${{amount}} wurde beglichen."
+      ],
+      [
+        "Offenes Personalgehalt bezahlt",
+        "Ein zuvor offenes Personalgehalt von ${{amount}} wurde bezahlt."
       ]
     ]
   },
@@ -309,6 +333,18 @@ const translations = {
       [
         "Deuda liquidada",
         "Se ha pagado toda la deuda de préstamos restante tras la quiebra."
+      ],
+      [
+        "Déficit financiero próximo",
+        "En los próximos tres días del juego vencen pagos obligatorios conocidos por ${{required}}, pero tu saldo disponible es ${{balance}}. Revisa tus finanzas."
+      ],
+      [
+        "Pago pendiente liquidado",
+        "Se ha liquidado un gasto obligatorio pendiente de ${{amount}}."
+      ],
+      [
+        "Sueldo pendiente pagado",
+        "Se ha pagado un sueldo pendiente de ${{amount}}."
       ]
     ]
   },
@@ -412,6 +448,18 @@ const translations = {
       [
         "Dette réglée",
         "Toute la dette résiduelle des prêts après faillite a été réglée."
+      ],
+      [
+        "Insuffisance de fonds à venir",
+        "Dans les trois prochains jours de jeu, les paiements obligatoires connus atteignent ${{required}}, pour un solde disponible de ${{balance}}. Vérifie tes finances."
+      ],
+      [
+        "Paiement en attente réglé",
+        "Une dépense obligatoire impayée de ${{amount}} a été réglée."
+      ],
+      [
+        "Salaire en attente réglé",
+        "Un salaire impayé de ${{amount}} a été réglé."
       ]
     ]
   },
@@ -515,6 +563,18 @@ const translations = {
       [
         "Debito estinto",
         "Tutto il debito residuo dei prestiti dopo il fallimento è stato estinto."
+      ],
+      [
+        "Prossima carenza di fondi",
+        "Nei prossimi tre giorni di gioco sono previsti pagamenti obbligatori noti per ${{required}}, ma il saldo disponibile è ${{balance}}. Controlla le finanze."
+      ],
+      [
+        "Pagamento in sospeso saldato",
+        "È stata saldata una spesa obbligatoria arretrata di ${{amount}}."
+      ],
+      [
+        "Stipendio arretrato pagato",
+        "È stato saldato uno stipendio arretrato di ${{amount}}."
       ]
     ]
   },
@@ -618,6 +678,18 @@ const translations = {
       [
         "Dug izmiren",
         "Sav preostali dug po kreditima posle bankrota je izmiren."
+      ],
+      [
+        "Predstojeći nedostatak sredstava",
+        "U naredna tri dana igre dospevaju poznate obaveze od ${{required}}, a raspoloživo stanje je ${{balance}}. Proveri finansije."
+      ],
+      [
+        "Neplaćena obaveza izmirena",
+        "Prethodno neplaćena obaveza od ${{amount}} je izmirena."
+      ],
+      [
+        "Zaostala plata isplaćena",
+        "Prethodno neisplaćena plata od ${{amount}} je izmirena."
       ]
     ]
   },
@@ -721,6 +793,18 @@ const translations = {
       [
         "Долг погашен",
         "Весь оставшийся долг по кредитам после банкротства погашен."
+      ],
+      [
+        "Предстоящая нехватка средств",
+        "В течение трёх игровых дней известные обязательные платежи составят ${{required}}, при доступном балансе ${{balance}}. Проверьте финансы."
+      ],
+      [
+        "Задолженность погашена",
+        "Ранее неоплаченный обязательный расход ${{amount}} погашен."
+      ],
+      [
+        "Задолженность по зарплате погашена",
+        "Ранее неоплаченная зарплата ${{amount}} выплачена."
       ]
     ]
   },
@@ -824,6 +908,18 @@ const translations = {
       [
         "Dívida quitada",
         "Toda a dívida restante dos empréstimos após a falência foi quitada."
+      ],
+      [
+        "Falta de fundos prevista",
+        "Nos próximos três dias do jogo, os pagamentos obrigatórios conhecidos somam ${{required}}, mas seu saldo disponível é ${{balance}}. Verifique suas finanças."
+      ],
+      [
+        "Pagamento pendente quitado",
+        "Uma despesa obrigatória pendente de ${{amount}} foi quitada."
+      ],
+      [
+        "Salário pendente pago",
+        "Um salário pendente de ${{amount}} foi pago."
       ]
     ]
   }
