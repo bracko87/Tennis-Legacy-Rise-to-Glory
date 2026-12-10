@@ -49,5 +49,8 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 -f tests/financial-recovery/core_fixture.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261210193000_tennis_financial_recovery_v1_candidate.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261210193100_tennis_financial_recovery_mandatory_obligations_candidate.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261210193200_tennis_financial_recovery_notifications_candidate.sql
           psql -v ON_ERROR_STOP=1 -f tests/tennis_financial_recovery_contract.sql
           psql -v ON_ERROR_STOP=1 -f tests/financial-recovery/core_acceptance.sql
+          psql -v ON_ERROR_STOP=1 -f tests/financial-recovery/mandatory_and_notifications_acceptance.sql

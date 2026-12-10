@@ -198,7 +198,14 @@ BEGIN
  -- The third loan itself is not a bankruptcy trigger. A subsequent uncovered
  -- obligation, rather than a retry of the same loan-triggering obligation, is required.
  IF v_before=3 AND v_after=3 AND NOT EXISTS(SELECT 1 FROM private.tennis_emergency_loans_v1 WHERE player_id=p_player AND loan_no=3 AND obligation_key=p_key AND issued_day=p_day) THEN
-   PERFORM private.tennis_recovery_bankruptcy_v1(p_player,p_day,p_key);
+   BEGIN
+     PERFORM private.tennis_recovery_bankruptcy_v1(p_player,p_day,p_key);
+     PERFORM public.resolve_system_incident_by_dedupe_v1('financial-recovery-liquidation:'||p_player,'Financial liquidation completed.');
+   EXCEPTION WHEN OTHERS THEN
+     -- Atomic subtransaction: leave assets, debt, and cash intact on a technical error.
+     PERFORM public.raise_system_incident_v1('financial-recovery:v1','high','Financial liquidation could not be completed',SQLERRM,'financial-recovery-liquidation:'||p_player,jsonb_build_object('sqlstate',SQLSTATE,'player_id',p_player));
+     RETURN false;
+   END;
  END IF;
  SELECT balance INTO v_balance FROM public.player_career_finance_accounts WHERE player_id=p_player;
  RETURN coalesce(v_balance,0)>=p_required;
@@ -321,7 +328,9 @@ DECLARE v_def text;
 BEGIN
  v_def:=pg_get_functiondef('public.process_staff_weekly_salary_events_v1()'::regprocedure);
  IF position('IF v_balance<c.weekly_salary OR EXISTS (' IN v_def)=0 THEN RAISE EXCEPTION 'Expected salary safeguard missing'; END IF;
- v_def:=replace(v_def,'IF v_balance<c.weekly_salary OR EXISTS (','IF v_balance<c.weekly_salary THEN
+ v_def:=replace(v_def,'IF v_balance<c.weekly_salary OR EXISTS (','IF EXISTS(SELECT 1 FROM public.staff_financial_events e WHERE e.contract_id=c.contract_id AND e.event_type=''weekly_salary'' AND e.game_absolute_day=c.due_day AND e.status=''posted'') THEN CONTINUE; END IF;
+    IF EXISTS(SELECT 1 FROM public.staff_financial_events e WHERE e.player_id=c.player_id AND e.event_type=''weekly_salary'' AND e.status=''pending'' AND (e.game_absolute_day,e.contract_id)<(c.due_day,c.contract_id)) THEN v_pending:=v_pending+1; CONTINUE; END IF;
+    IF v_balance<c.weekly_salary THEN
       PERFORM private.tennis_recovery_cover_v1(c.player_id,c.weekly_salary,v_key,v_abs);
       SELECT balance INTO STRICT v_balance FROM public.player_career_finance_accounts WHERE player_id=c.player_id FOR UPDATE;
       IF EXISTS(SELECT 1 FROM public.staff_financial_events e WHERE e.contract_id=c.contract_id AND e.event_type=''weekly_salary'' AND e.game_absolute_day=c.due_day AND e.status=''posted'') THEN CONTINUE; END IF;

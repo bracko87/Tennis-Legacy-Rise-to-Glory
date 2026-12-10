@@ -177,3 +177,20 @@ BEGIN
  EXECUTE v_def;
 END $adapt$;
 
+
+-- Serialize legacy reconciliation and recheck idempotency after the account lock.
+DO $finance_lock$
+DECLARE v_def text;
+BEGIN
+ v_def:=pg_get_functiondef('public.post_career_finance_transaction_v1(uuid,bigint,text,text,text,text,text,text,jsonb,boolean,integer)'::regprocedure);
+ IF strpos(v_def,'select * into a from public.player_career_finance_accounts where player_id=p_player_id for update;')=0 THEN RAISE EXCEPTION 'Ledger account lock anchor changed'; END IF;
+ v_def:=replace(v_def,'select * into a from public.player_career_finance_accounts where player_id=p_player_id for update;','select * into a from public.player_career_finance_accounts where player_id=p_player_id for update;
+  select * into t from public.career_finance_transactions where player_id=p_player_id and idempotency_key=p_idempotency_key;
+  if t.id is not null then return jsonb_build_object(''status'',''already_posted'',''transaction_id'',t.id,''amount'',t.amount,''balance'',a.balance); end if;');
+ EXECUTE v_def;
+ v_def:=pg_get_functiondef('public.reconcile_career_finance_running_balances_v1(uuid)'::regprocedure);
+ IF strpos(v_def,'with ordered as (')=0 THEN RAISE EXCEPTION 'Ledger reconciliation anchor changed'; END IF;
+ v_def:=replace(v_def,'with ordered as (','perform 1 from public.player_career_finance_accounts where player_id=p_player_id for update;
+  with ordered as (');
+ EXECUTE v_def;
+END $finance_lock$;
