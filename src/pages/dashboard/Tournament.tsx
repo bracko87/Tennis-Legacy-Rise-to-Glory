@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom'
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useTranslation, type TFunction } from 'react-i18next'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 
@@ -239,10 +239,25 @@ export default function TournamentPage() {
   const [matchError, setMatchError] = useState<string | null>(null)
 
   const requestedMatchId = new URLSearchParams(location.search).get('match')
+  const handledMatchRequest = useRef<string | null>(null)
   const returnPath = `${location.pathname}${location.search}${location.hash}`
 
   useEffect(() => {
-    if (requestedMatchId && drawMatches.some(match => match.match_id === requestedMatchId)) {
+    if (!requestedMatchId) {
+      handledMatchRequest.current = null
+      return
+    }
+    const requestedMatch = drawMatches.find(match => match.match_id === requestedMatchId)
+    if (!requestedMatch || handledMatchRequest.current === requestedMatchId) return
+
+    // Resolve the deep link against the current draw, not the dashboard's cached status.
+    // Consume it once so realtime draw refreshes never reopen a dismissed live window.
+    handledMatchRequest.current = requestedMatchId
+    if (requestedMatch.match_status === 'in_progress') {
+      setSelectedMatchId(null)
+      setReplayMatchId(requestedMatchId)
+    } else {
+      setReplayMatchId(null)
       setSelectedMatchId(requestedMatchId)
     }
   }, [requestedMatchId, drawMatches])
@@ -254,6 +269,12 @@ export default function TournamentPage() {
       params.delete('match')
       navigate({ pathname: location.pathname, search: params.toString(), hash: location.hash }, { replace: true })
     }
+  }
+
+  function closeReplay() {
+    setReplayMatchId(null)
+    // A direct live deep link has no underlying match preview to return to.
+    if (!selectedMatchId && requestedMatchId === replayMatchId) closeMatch()
   }
 
   const loadTournamentExtras = useCallback(async (refreshLogo = true) => {
@@ -375,7 +396,7 @@ export default function TournamentPage() {
       )}
       {replayMatchId && (
         <>
-          <TournamentMatchReplayModal matchId={replayMatchId} onClose={() => setReplayMatchId(null)} />
+          <TournamentMatchReplayModal key={replayMatchId} matchId={replayMatchId} onClose={closeReplay} />
           <TournamentReplayWeatherEnhancement matchId={replayMatchId} />
         </>
       )}
