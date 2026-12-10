@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-const sql=readFileSync(new URL('../supabase/migrations/20261210095200_calendar_direct_transfer_destination.sql',import.meta.url),'utf8')
+const sql=readFileSync(new URL('../supabase/migrations/20261210095545_calendar_direct_transfer_destination.sql',import.meta.url),'utf8')
 const ui=readFileSync(new URL('../src/pages/dashboard/Calendar.tsx',import.meta.url),'utf8')
 const css=readFileSync(new URL('../src/styles/calendar-player-activity.css',import.meta.url),'utf8')
 test('direct destination idle days are projected without changing training activities',()=>{
