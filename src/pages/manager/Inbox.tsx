@@ -9,6 +9,70 @@ import { useLocalization } from '../../i18n/LocalizationProvider'
 import { supabase } from '../../lib/supabase'
 import '../../styles/player-inbox.css'
 
+interface SupportMessage {
+  delivery_id: string
+  page_label: string
+  message: string
+  sent_at: string
+  read_at: string | null
+  response: 'fixed' | 'persists' | null
+  response_body: string | null
+  responded_at: string | null
+  can_respond: boolean
+}
+
+function SupportResolution({ item, reload }: { item: SupportMessage; reload: () => Promise<void> }) {
+  const { t } = useTranslation()
+  const { formatRealDate } = useLocalization()
+  const [expanded, setExpanded] = useState(false)
+  const [draft, setDraft] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [submitted, setSubmitted] = useState<'fixed' | 'persists' | null>(null)
+  async function respond(response: 'fixed' | 'persists') {
+    if (busy || submitted || item.response || !item.can_respond || (response === 'persists' && !draft.trim())) return
+    setBusy(true); setError(null)
+    try {
+      const { error: rpcError } = await supabase.rpc('inbox_respond_bug_resolution_v1', {
+        p_delivery_id: item.delivery_id, p_response: response, p_body: response === 'persists' ? draft.trim() : null,
+      })
+      if (rpcError) throw rpcError
+      setSubmitted(response)
+      await reload()
+      window.dispatchEvent(new Event('tlg-support-inbox-changed'))
+    } catch (err) {
+      setError((err as { message?: string })?.message || t('inbox.support.failed'))
+    } finally { setBusy(false) }
+  }
+  const response = item.response || submitted
+  return (
+    <article className="tlg-support-message">
+      <strong>{t('inbox.support.subject', { page: item.page_label })}</strong>
+      <small>{formatRealDate(item.sent_at, { dateStyle: 'short', timeStyle: 'short' })}</small>
+      <p className="tlg-support-body">{item.message}</p>
+      {response ? (
+        <div role="status" className="tlg-support-feedback">
+          <strong>{t(response === 'fixed' ? 'inbox.support.confirmed' : 'inbox.support.reopened')}</strong>
+          {response === 'persists' && (item.response_body || draft) ? <p className="tlg-support-body">{item.response_body || draft}</p> : null}
+        </div>
+      ) : !item.can_respond ? <p>{t('inbox.support.unavailable')}</p> : (
+        <div className="tlg-support-feedback">
+          <strong>{t('inbox.support.question')}</strong>
+          <div className="tlg-support-actions">
+            <button type="button" disabled={busy || expanded} onClick={() => void respond('fixed')}>{t('inbox.support.fixed')}</button>
+            <button type="button" disabled={busy} onClick={() => setExpanded(!expanded)}>{t('inbox.support.persists')}</button>
+          </div>
+          {expanded && <>
+            <textarea aria-label={t('inbox.support.describe')} placeholder={t('inbox.support.describe')} value={draft} onChange={event => setDraft(event.target.value)} rows={4} maxLength={4000} disabled={busy}/>
+            <div className="tlg-support-actions"><button type="button" disabled={busy || !draft.trim()} onClick={() => void respond('persists')}>{busy ? t('inbox.sending') : t('inbox.support.send')}</button></div>
+          </>}
+        </div>
+      )}
+      {error && <p role="alert" className="tlg-inbox-error">{error}</p>}
+    </article>
+  )
+}
+
 interface InboxConversation {
   conversation_id: string
   other_player_id: string
@@ -39,7 +103,34 @@ export default function InboxPage() {
   const { t } = useTranslation()
   const { formatRealDate } = useLocalization()
   const [searchParams, setSearchParams] = useSearchParams()
-  const selectedId = searchParams.get('conversation')
+  const supportSelected = searchParams.get('support') === '1'
+  const selectedId = supportSelected ? null : searchParams.get('conversation')
+  const [supportMessages, setSupportMessages] = useState<SupportMessage[]>([])
+  const [supportError, setSupportError] = useState<string | null>(null)
+  const [supportLoading, setSupportLoading] = useState(true)
+  const supportUnread = supportMessages.filter(item => !item.read_at).length
+  const loadSupport = useCallback(async () => {
+    const { data, error: rpcError } = await supabase.rpc('get_bug_support_inbox_v1')
+    if (rpcError) { setSupportError(rpcError.message); setSupportLoading(false); return }
+    const items = (data ?? []) as SupportMessage[]
+    setSupportMessages(items)
+    setSupportError(null)
+    setSupportLoading(false)
+    if (supportSelected) {
+      const unread = items.filter(item => !item.read_at)
+      if (unread.length) {
+        const results = await Promise.all(unread.map(item => supabase.rpc('mark_bug_support_read_v1', { p_delivery_id: item.delivery_id })))
+        const readIds = new Set(unread.filter((_, i) => !results[i].error).map(item => item.delivery_id))
+        setSupportMessages(current => current.map(item => readIds.has(item.delivery_id) ? { ...item, read_at: item.read_at || new Date().toISOString() } : item))
+        window.dispatchEvent(new Event('tlg-support-inbox-changed'))
+      }
+    }
+  }, [supportSelected])
+  useEffect(() => {
+    void loadSupport()
+    const timer = window.setInterval(() => void loadSupport(), 10000)
+    return () => window.clearInterval(timer)
+  }, [loadSupport])
   const [conversations, setConversations] = useState<InboxConversation[]>([])
   const [messages, setMessages] = useState<ConversationMessage[]>([])
   const [loadingInbox, setLoadingInbox] = useState(true)
@@ -130,8 +221,13 @@ export default function InboxPage() {
         </header>
 
         <div className="tlg-inbox-layout">
-          <aside className={`tlg-inbox-sidebar ${selectedId ? 'tlg-inbox-sidebar-mobile-hidden' : ''}`}>
+          <aside className={`tlg-inbox-sidebar ${selectedId || supportSelected ? 'tlg-inbox-sidebar-mobile-hidden' : ''}`}>
             <div className="tlg-inbox-sidebar-head"><strong>{t('inbox.conversations')}</strong><span>{conversations.length}</span></div>
+            <button type="button" className={`tlg-inbox-conversation ${supportSelected ? 'tlg-inbox-conversation-active' : ''}`} onClick={() => setSearchParams({ support: '1' })}>
+              <span className="tlg-inbox-avatar"><Mail size={22}/></span>
+              <span className="tlg-inbox-conversation-copy"><strong>{t('inbox.support.title')}</strong><small>{t('inbox.support.subtitle')}</small></span>
+              {supportUnread > 0 && <span className="tlg-inbox-unread">{supportUnread}</span>}
+            </button>
             {loadingInbox ? (
               <div className="tlg-inbox-empty">{t('inbox.loadingConversations')}</div>
             ) : conversations.length === 0 ? (
@@ -152,8 +248,19 @@ export default function InboxPage() {
             )}
           </aside>
 
-          <section className={`tlg-inbox-thread ${!selectedId ? 'tlg-inbox-thread-mobile-hidden' : ''}`}>
-            {!selectedId ? (
+          <section className={`tlg-inbox-thread ${!selectedId && !supportSelected ? 'tlg-inbox-thread-mobile-hidden' : ''}`}>
+            {supportSelected ? (
+              <>
+                <header className="tlg-inbox-thread-head">
+                  <button type="button" className="tlg-inbox-mobile-back" onClick={() => setSearchParams({})}><ArrowLeft size={16}/></button>
+                  <span className="tlg-inbox-avatar"><Mail size={22}/></span>
+                  <div><strong>{t('inbox.support.title')}</strong><span>{t('inbox.support.subtitle')}</span></div>
+                </header>
+                <div className="tlg-inbox-messages">
+                  {supportError ? <p className="tlg-inbox-error" role="alert">{supportError}</p> : supportLoading ? <p>{t('inbox.loadingMessages')}</p> : !supportMessages.length ? <div className="tlg-inbox-thread-empty">{t('inbox.support.empty')}</div> : supportMessages.map(item => <SupportResolution key={item.delivery_id} item={item} reload={loadSupport}/>)}
+                </div>
+              </>
+            ) : !selectedId ? (
               <div className="tlg-inbox-thread-empty"><Mail size={30} /><strong>{t('inbox.selectConversation')}</strong><p>{t('inbox.historyHere')}</p></div>
             ) : (
               <>
