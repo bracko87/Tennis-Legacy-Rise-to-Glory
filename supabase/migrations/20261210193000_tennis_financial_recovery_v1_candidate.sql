@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS private.tennis_emergency_loans_v1 (
   principal_remaining bigint NOT NULL DEFAULT 10000 CHECK(principal_remaining BETWEEN 0 AND 10000),
   interest_remaining bigint NOT NULL DEFAULT 2500 CHECK(interest_remaining BETWEEN 0 AND 2500),
   installments_paid smallint NOT NULL DEFAULT 0 CHECK(installments_paid BETWEEN 0 AND 5),
+  last_installment_day integer,
   status text NOT NULL DEFAULT 'active' CHECK(status IN ('active','repaid','liquidated')),
   PRIMARY KEY(player_id,loan_no),
   UNIQUE(player_id,obligation_key)
@@ -160,6 +161,17 @@ BEGIN
  IF v_pay>0 THEN PERFORM private.tennis_recovery_post_v1(p_player,-v_pay,'bankruptcy_debt_settlement','loan-settlement:'||p_day,p_day,jsonb_build_object('debt',v_debt)); END IF;
  IF v_debt>v_pay THEN INSERT INTO private.tennis_recovery_debt_claims_v1 VALUES(p_player,'loans:'||p_day,v_debt,v_debt-v_pay,p_day); END IF;
  UPDATE private.tennis_emergency_loans_v1 SET status='liquidated',principal_remaining=0,interest_remaining=0 WHERE player_id=p_player AND status='active';
+ -- Pay earned salaries from any remaining liquidation proceeds. Never label an unpaid salary posted.
+ FOR r IN SELECT e.contract_id,e.game_absolute_day,e.amount FROM public.staff_financial_events e
+   WHERE e.player_id=p_player AND e.event_type='weekly_salary' AND e.status='pending'
+   ORDER BY e.game_absolute_day,e.contract_id FOR UPDATE LOOP
+   SELECT balance INTO v_balance FROM public.player_career_finance_accounts WHERE player_id=p_player;
+   IF v_balance<r.amount THEN EXIT; END IF;
+   PERFORM private.tennis_recovery_post_v1(p_player,-r.amount,'bankruptcy_salary_settlement',
+     'salary:'||r.contract_id||':'||r.game_absolute_day,p_day,jsonb_build_object('contract_id',r.contract_id,'due_day',r.game_absolute_day));
+   UPDATE public.staff_financial_events SET status='posted',posted_at=now()
+   WHERE player_id=p_player AND contract_id=r.contract_id AND event_type='weekly_salary' AND game_absolute_day=r.game_absolute_day AND status='pending';
+ END LOOP;
  -- Terminate contracts without a new penalty; earned wages remain outstanding.
  WITH ended AS (UPDATE public.player_staff_contracts SET status='terminated',terminated_at=now(),updated_at=now() WHERE player_id=p_player AND status='active' RETURNING staff_id)
  UPDATE public.staff_members s SET status='available',current_player_id=NULL FROM ended e WHERE s.id=e.staff_id AND s.current_player_id=p_player;
@@ -205,7 +217,7 @@ BEGIN
  IF NOT FOUND THEN RETURN jsonb_build_object('status','healthy'); END IF;
  -- One installment per loan per scheduled game week; retries use the same key.
  FOR r IN SELECT * FROM private.tennis_emergency_loans_v1 WHERE player_id=p_player AND status='active' ORDER BY loan_no LOOP
-   v_due:=r.issued_day+(r.installments_paid+1)*7;
+   v_due:=greatest(r.issued_day+(r.installments_paid+1)*7,coalesce(r.last_installment_day+7,r.issued_day+7));
    IF v_due>p_day THEN CONTINUE; END IF;
    v_key:='installment:'||r.loan_no||':'||(r.installments_paid+1);
    IF NOT private.tennis_recovery_cover_v1(p_player,2500,v_key,p_day) THEN
@@ -217,7 +229,7 @@ BEGIN
    IF v_principal>0 THEN PERFORM private.tennis_recovery_post_v1(p_player,-v_principal,'emergency_loan_repayment',v_key||':principal',p_day,jsonb_build_object('loan_no',r.loan_no)); END IF;
    IF v_interest>0 THEN PERFORM private.tennis_recovery_post_v1(p_player,-v_interest,'emergency_loan_interest',v_key||':interest',p_day,jsonb_build_object('loan_no',r.loan_no)); END IF;
    v_remaining:=r.principal_remaining+r.interest_remaining-v_principal-v_interest;
-   UPDATE private.tennis_emergency_loans_v1 SET principal_remaining=principal_remaining-v_principal,interest_remaining=interest_remaining-v_interest,installments_paid=installments_paid+1,status=CASE WHEN v_remaining=0 THEN 'repaid' ELSE 'active' END WHERE player_id=p_player AND loan_no=r.loan_no;
+   UPDATE private.tennis_emergency_loans_v1 SET principal_remaining=principal_remaining-v_principal,interest_remaining=interest_remaining-v_interest,installments_paid=installments_paid+1,last_installment_day=p_day,status=CASE WHEN v_remaining=0 THEN 'repaid' ELSE 'active' END WHERE player_id=p_player AND loan_no=r.loan_no;
    UPDATE private.tennis_financial_recovery_state_v1 SET last_repayment_day=p_day,updated_at=now() WHERE player_id=p_player;
    PERFORM private.tennis_recovery_notify_v1(p_player,'repayment',v_key,jsonb_build_object('loan_no',r.loan_no,'amount',v_principal+v_interest,'remaining_debt',v_remaining));
    IF v_remaining=0 THEN PERFORM private.tennis_recovery_notify_v1(p_player,'loan_repaid','repaid:'||r.loan_no,jsonb_build_object('loan_no',r.loan_no)); END IF;
@@ -271,7 +283,12 @@ BEGIN
  IF NOT pg_try_advisory_xact_lock(hashtextextended('tennis-financial-recovery-v1',0)) THEN RETURN jsonb_build_object('status','already_running'); END IF;
  SELECT public.game_day_absolute_v1(season,month,day) INTO v_day FROM public.get_current_game_day_internal_v1();
  FOR r IN SELECT p.id FROM public.players p WHERE p.player_type='human' AND p.owner_user_id IS NOT NULL ORDER BY p.id LOOP
-   PERFORM private.tennis_recovery_process_player_v1(r.id,v_day); v_n:=v_n+1;
+   BEGIN
+     PERFORM private.tennis_recovery_process_player_v1(r.id,v_day); v_n:=v_n+1;
+     PERFORM public.resolve_system_incident_by_dedupe_v1('financial-recovery:'||r.id,'Financial recovery check completed.');
+   EXCEPTION WHEN OTHERS THEN
+     PERFORM public.raise_system_incident_v1('financial-recovery:v1','high','Financial recovery worker failed',SQLERRM,'financial-recovery:'||r.id,jsonb_build_object('sqlstate',SQLSTATE,'player_id',r.id));
+   END;
  END LOOP;
  RETURN jsonb_build_object('status','processed','players',v_n);
 END $f$;
@@ -304,6 +321,7 @@ BEGIN
  v_def:=replace(v_def,'IF v_balance<c.weekly_salary OR EXISTS (','IF v_balance<c.weekly_salary THEN
       PERFORM private.tennis_recovery_cover_v1(c.player_id,c.weekly_salary,v_key,v_abs);
       SELECT balance INTO STRICT v_balance FROM public.player_career_finance_accounts WHERE player_id=c.player_id FOR UPDATE;
+      IF EXISTS(SELECT 1 FROM public.staff_financial_events e WHERE e.contract_id=c.contract_id AND e.event_type=''weekly_salary'' AND e.game_absolute_day=c.due_day AND e.status=''posted'') THEN CONTINUE; END IF;
     END IF;
     IF v_balance<c.weekly_salary OR EXISTS (');
  v_def:=replace(v_def,'WHERE pc.status IN (''active'',''expired'')','WHERE (pc.status IN (''active'',''expired'') OR EXISTS (SELECT 1 FROM public.staff_financial_events pending WHERE pending.contract_id=pc.id AND pending.event_type=''weekly_salary'' AND pending.game_absolute_day=days.due_day AND pending.status=''pending''))');
