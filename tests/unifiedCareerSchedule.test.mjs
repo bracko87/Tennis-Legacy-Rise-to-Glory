@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
-const calendar = read('supabase/migrations/20261211161000_restore_doubles_calendar_activity.sql')
-const overview = read('supabase/migrations/20261211161100_unified_overview_tournament_schedule.sql')
+const calendar = read('supabase/migrations/20261211163812_restore_doubles_calendar_activity.sql')
+const overview = read('supabase/migrations/20261211163818_unified_overview_tournament_schedule.sql')
 const calendarUI = read('src/pages/dashboard/Calendar.tsx')
 const overviewUI = read('src/pages/dashboard/Overview.tsx')
 const extras = read('src/components/dashboard/NextTournamentExtras.tsx')

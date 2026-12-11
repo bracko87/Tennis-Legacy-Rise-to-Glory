@@ -69,8 +69,8 @@ jobs:
             -f supabase/migrations/20261202202538_overview_tour_result_scores_and_links.sql
           psql -v ON_ERROR_STOP=1 -c "REVOKE ALL ON FUNCTION public.get_player_calendar_activity_v1(integer,smallint), public.get_overview_dashboard_v2() FROM PUBLIC, anon; GRANT EXECUTE ON FUNCTION public.get_player_calendar_activity_v1(integer,smallint), public.get_overview_dashboard_v2() TO authenticated;"
           psql -v ON_ERROR_STOP=1 \
-            -f supabase/migrations/20261211161000_restore_doubles_calendar_activity.sql \
-            -f supabase/migrations/20261211161100_unified_overview_tournament_schedule.sql \
+            -f supabase/migrations/20261211163812_restore_doubles_calendar_activity.sql \
+            -f supabase/migrations/20261211163818_unified_overview_tournament_schedule.sql \
             -f tests/unified_career_schedule_assertions.sql
   browser-fixture:
     runs-on: ubuntu-24.04
