@@ -1,0 +1,28 @@
+name: Unified career schedule QA
+on:
+  pull_request:
+    paths:
+      - 'src/pages/dashboard/Calendar.tsx'
+      - 'src/pages/dashboard/Overview.tsx'
+      - 'src/components/dashboard/NextTournamentExtras.tsx'
+      - 'src/styles/calendar-player-activity.css'
+      - 'supabase/migrations/*doubles_calendar_activity.sql'
+      - 'supabase/migrations/*unified_overview_tournament_schedule.sql'
+      - 'tests/unifiedCareerSchedule.test.mjs'
+      - '.github/workflows/unified-career-schedule-qa.yml'
+permissions:
+  contents: read
+jobs:
+  source-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: node --test tests/unifiedCareerSchedule.test.mjs tests/calendarDirectTransferDestination.test.mjs tests/calendarOneTravelDay.test.mjs tests/calendarLiveQualifying.test.mjs
+      - run: npm run build
