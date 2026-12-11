@@ -137,3 +137,42 @@ export default function NextTournamentExtras({ tournament, hideArtwork = false }
     </div>
   )
 }
+
+
+type DoublesSummary = {
+  core: { announced_team_prize_pool_usd: number; winner_points: number; draw_size: number }
+  my_team: { partner_name: string } | null
+}
+
+/** Use the authoritative doubles rewards and partnership, not singles prize data. */
+export function NextDoublesTournamentExtras({ tournament }: { tournament: TournamentSummary }) {
+  const { t } = useTranslation()
+  const { formatCurrency, formatNumber } = useLocalization()
+  const [summary, setSummary] = useState<{ competitionId: string; data: DoublesSummary } | null>(null)
+  useEffect(() => {
+    let active = true
+    const load = async () => {
+      const response = await supabase.rpc('get_tournament_doubles_hub_v1', { p_competition_id: tournament.competition_id })
+      if (active && !response.error && response.data) setSummary({ competitionId: tournament.competition_id, data: response.data as DoublesSummary })
+    }
+    void load()
+    const timer = window.setInterval(() => void load(), 60000)
+    return () => { active = false; window.clearInterval(timer) }
+  }, [tournament.competition_id])
+  const data = summary?.competitionId === tournament.competition_id ? summary.data : null
+  const values = data?.core ? [
+    { label: t('tournamentDoublesPage.teamPrizePool'), value: formatCurrency(data.core.announced_team_prize_pool_usd, 'USD') },
+    { label: t('tournamentDoublesPage.winnerPoints'), value: t('tournamentDoublesPage.pointsEach', { count: formatNumber(data.core.winner_points) }) },
+    { label: t('tournamentDoublesPage.drawCapacity'), value: t('tournamentDoublesPage.teamsCount', { count: data.core.draw_size }) },
+    { label: t('tournamentDoublesPage.partner'), value: data.my_team?.partner_name ?? null },
+  ] : []
+  return <div className="tlg-overview-tournament-extras">
+    <div className="tlg-overview-tournament-facts">
+      <strong className="tlg-overview-extras-heading">{t('overviewPage.extra.atAGlance')}</strong>
+      <div className="tlg-overview-tournament-facts-grid">
+        {values.filter(item => item.value != null).map(item =>
+          <div key={item.label}><span>{item.label}</span><strong>{item.value}</strong></div>)}
+      </div>
+    </div>
+  </div>
+}

@@ -18,7 +18,7 @@ import { Link } from 'react-router'
 
 import { useAuth } from '../../auth/AuthContext'
 import CountryFlag from '../../components/common/CountryFlag'
-import NextTournamentExtras from '../../components/dashboard/NextTournamentExtras'
+import NextTournamentExtras, { NextDoublesTournamentExtras } from '../../components/dashboard/NextTournamentExtras'
 import RealWorldTennisNews from '../../components/dashboard/RealWorldTennisNews'
 import GameLayout from '../../components/layout/GameLayout'
 import CareerLocationPreview from '../../components/private-life/CareerLocationPreview'
@@ -29,6 +29,7 @@ import { useGameClock } from '../../hooks/useGameClock'
 import { useLocalization } from '../../i18n/LocalizationProvider'
 import PrivateLifeOverviewCard from '../../components/dashboard/PrivateLifeOverviewCard'
 import { supabase } from '../../lib/supabase'
+import { competitionWeekStartDayOfSeason, monthDayFromDayOfSeason } from '../../lib/competitionCalendar'
 import '../../styles/overview-dashboard.css'
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -93,9 +94,15 @@ type NextTournament = {
   season_week: number
   entry_status: string
   draw_type: string
+  discipline?: 'singles' | 'doubles' | 'both'
 } | null
 
 type NextMatch = {
+  discipline?: 'singles' | 'doubles'
+  scheduled_start_minute?: number | null
+  court_number?: number | null
+  partner_name?: string | null
+  opponent_team_name?: string | null
   match_id: string
   competition_id: string
   tournament_name: string
@@ -538,7 +545,7 @@ function NextMatchCountdown({ match }: { match: NonNullable<NextMatch> }) {
     const load = async () => {
       const current = ++sequence
       const [draw, detail] = await Promise.all([
-        supabase.rpc('get_tournament_draw_v1', { p_competition_id: match.competition_id }),
+        supabase.rpc(match.discipline === 'doubles' ? 'get_tournament_doubles_draw_v1' : 'get_tournament_draw_v1', { p_competition_id: match.competition_id }),
         supabase.rpc('get_tournament_detail_v1', { p_competition_id: match.competition_id }),
       ])
       if (cancelled || current !== sequence) return
@@ -555,10 +562,10 @@ function NextMatchCountdown({ match }: { match: NonNullable<NextMatch> }) {
     void load()
     const timer = window.setInterval(() => { void load(); void refreshClock() }, 30000)
     const channel = supabase.channel(`overview-next-match-${match.match_id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'tournament_matches', filter: `id=eq.${match.match_id}` }, () => void load())
+      .on('postgres_changes', { event: '*', schema: 'public', table: match.discipline === 'doubles' ? 'tournament_doubles_matches' : 'tournament_matches', filter: `id=eq.${match.match_id}` }, () => void load())
       .subscribe()
     return () => { cancelled = true; window.clearInterval(timer); void supabase.removeChannel(channel) }
-  }, [match.match_id, match.competition_id, refreshClock])
+  }, [match.match_id, match.competition_id, match.discipline, refreshClock])
 
   const current = schedule?.matchId === match.match_id ? schedule : null
   let headline = t('overviewPage.matchTimePending', { defaultValue: 'Start time pending' })
@@ -587,7 +594,7 @@ function NextMatchCountdown({ match }: { match: NonNullable<NextMatch> }) {
     headline = t('overviewPage.matchClockPaused', { defaultValue: 'Game clock paused' })
   }
   return <div className={`tlg-overview-live-countdown${status === 'in_progress' ? ' is-live' : ''}`}>
-    <span className="tlg-overview-live-countdown-label">{status === 'in_progress' ? t('overviewPage.liveMatch', { defaultValue: 'Live match' }) : t('overviewPage.nextLiveMatch')}</span>
+    <span className="tlg-overview-live-countdown-label">{status === 'in_progress' ? t('overviewPage.liveMatch', { defaultValue: 'Live match' }) : (match.discipline === 'doubles' ? t('overviewPage.nextMatch') : t('overviewPage.nextLiveMatch'))}</span>
     <strong className="tlg-overview-live-countdown-value">{headline}</strong>
     {realTime && <small>{realTime}</small>}
   </div>
@@ -595,7 +602,18 @@ function NextMatchCountdown({ match }: { match: NonNullable<NextMatch> }) {
 
 function NextTournamentCard({ tournament, match }: { tournament: NextTournament; match: NextMatch }) {
   const { t } = useTranslation()
-  const hasNextMatch = Boolean(match?.opponent_id && (match.opponent_first_name?.trim() || match.opponent_last_name?.trim()))
+  const { localeTag } = useLocalization()
+  const doublesMatch = match?.discipline === 'doubles'
+  const hasNextMatch = Boolean(match?.match_id && (doublesMatch || (match.opponent_id && (match.opponent_first_name?.trim() || match.opponent_last_name?.trim()))))
+  const singlesLabel = t('tournamentDoublesPage.singles')
+  const doublesLabel = t('tournamentDoublesPage.doubles')
+  const tournamentDiscipline = tournament?.discipline === 'both' ? `${singlesLabel} & ${doublesLabel}` : tournament?.discipline === 'doubles' ? doublesLabel : singlesLabel
+  const hasSingles = tournament?.discipline !== 'doubles'
+  const hasDoubles = tournament?.discipline === 'doubles' || tournament?.discipline === 'both'
+  const matchTime = match?.scheduled_start_minute == null ? null : `${String(Math.floor(match.scheduled_start_minute / 60)).padStart(2, '0')}:${String(match.scheduled_start_minute % 60).padStart(2, '0')}`
+  const matchDate = match ? monthDayFromDayOfSeason(competitionWeekStartDayOfSeason(match.season_week) + match.day - 1) : null
+  const matchDateLabel = matchDate ? new Intl.DateTimeFormat(localeTag, { month: 'long', day: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(2020, matchDate.monthIndex, matchDate.day))) : null
+  const courtLabel = match?.court_number ? t('tournamentDoublesPage.scheduleStatus.court', { court: match.court_number }) : null
   const matchLabel = match?.status === 'in_progress' ? t('overviewPage.liveMatch', { defaultValue: 'Live match' }) : t('overviewPage.nextMatch')
   const surface = tournament?.surface?.toLowerCase()
   const surfaceLabel = surface === 'hard'
@@ -629,10 +647,11 @@ function NextTournamentCard({ tournament, match }: { tournament: NextTournament;
                   <strong className="tlg-overview-upcoming-section-label">{t('overviewPage.nextTournament')}</strong>
                   <div className="tlg-overview-event-meta">
                     <CountryFlag countryCode={tournament.country_code} width={24} height={16} />
-                    <span>{tournament.city}</span><b>{categoryLabel(tournament.category_code)}</b><b>{surfaceLabel}</b><b>{t('overviewPage.week', { week: tournament.season_week })}</b>
+                    <span>{tournament.city}</span><b>{tournamentDiscipline}</b><b>{categoryLabel(tournament.category_code)}</b><b>{surfaceLabel}</b><b>{t('overviewPage.week', { week: tournament.season_week })}</b>
                   </div>
                 </div>
-                <NextTournamentExtras tournament={tournament} hideArtwork />
+                {hasSingles && <>{hasDoubles && <strong>{singlesLabel}</strong>}<NextTournamentExtras tournament={tournament} hideArtwork /></>}
+                {hasDoubles && <>{hasSingles && <strong>{doublesLabel}</strong>}<NextDoublesTournamentExtras tournament={tournament} /></>}
               </section>
             )}
             {hasNextMatch && match && (
@@ -640,15 +659,18 @@ function NextTournamentCard({ tournament, match }: { tournament: NextTournament;
                 <div className="tlg-overview-match-section-heading">
                   <strong className="tlg-overview-upcoming-section-label">{matchLabel}</strong>
                   <CountryFlag countryCode={match.country_code} width={24} height={16} />
-                  <strong className="tlg-overview-match-tournament-name">{match.tournament_name}</strong>
+                  <strong className="tlg-overview-match-tournament-name">{match.tournament_name} · {doublesMatch ? doublesLabel : singlesLabel}</strong>
                 </div>
                 <div className="tlg-overview-upcoming-match-main">
-                  <Link className="tlg-overview-match-box tlg-overview-upcoming-match-box" to={`/game/tournaments/${match.competition_id}?match=${encodeURIComponent(match.match_id)}`} aria-label={t('overviewPage.openNextMatch', { defaultValue: 'Open next match' })}>
+                  <Link className="tlg-overview-match-box tlg-overview-upcoming-match-box" to={`/game/tournaments/${match.competition_id}${doublesMatch ? '/doubles' : `?match=${encodeURIComponent(match.match_id)}`}`} aria-label={t('overviewPage.openNextMatch', { defaultValue: 'Open next match' })}>
                     <div className="tlg-overview-next-opponent-label">{matchLabel} · {match.round_label}</div>
                     <div className="tlg-overview-upcoming-match-content">
                       <div className="tlg-overview-upcoming-match-opponent">
-                        <div className="opponent"><span>{t('overviewPage.versus')}</span><CountryFlag countryCode={match.opponent_country_code} width={22} height={15} /><strong>{match.opponent_first_name} {match.opponent_last_name}</strong></div>
-                        <small>{t('overviewPage.tournamentDay')}: {t('overviewPage.week', { week: match.season_week })} · {t('overviewPage.day', { day: match.day })}</small>
+                        {doublesMatch ? <>
+                          {match.partner_name && <small>{t('tournamentDoublesPage.partner')}: {match.partner_name}</small>}
+                          <div className="opponent"><span>{t('overviewPage.versus')}</span><strong>{match.opponent_team_name || '—'}</strong></div>
+                        </> : <div className="opponent"><span>{t('overviewPage.versus')}</span><CountryFlag countryCode={match.opponent_country_code} width={22} height={15} /><strong>{match.opponent_first_name} {match.opponent_last_name}</strong></div>}
+                        <small>{t('overviewPage.tournamentDay')}: {t('overviewPage.week', { week: match.season_week })} · {t('overviewPage.day', { day: match.day })}{matchDateLabel && ` · ${matchDateLabel}`}{matchTime && ` · ${matchTime}`}{courtLabel && ` · ${courtLabel}`}</small>
                       </div>
                       <NextMatchCountdown match={match} />
                     </div>
@@ -660,11 +682,15 @@ function NextTournamentCard({ tournament, match }: { tournament: NextTournament;
           <div className="tlg-overview-next-actions">
             <Link to="/game/schedule">{t('overviewPage.prepareTournament')}</Link>
             <Link to="/game/calendar">{t('overviewPage.viewCalendar')}</Link>
-            {(hasNextMatch && match ? match.competition_id : tournament?.competition_id) && (
-              <Link className="tlg-overview-link tlg-overview-next-tournament-link" to={`/game/tournaments/${hasNextMatch && match ? match.competition_id : tournament?.competition_id}`}>
-                {t('overviewPage.tournamentDetails')} <ChevronRight size={14} />
-              </Link>
-            )}
+            {tournament && hasSingles && <Link className="tlg-overview-link tlg-overview-next-tournament-link" to={`/game/tournaments/${tournament.competition_id}`}>
+              {t('overviewPage.tournamentDetails')}{hasDoubles && ` · ${singlesLabel}`} <ChevronRight size={14} />
+            </Link>}
+            {tournament && hasDoubles && <Link className="tlg-overview-link tlg-overview-next-tournament-link" to={`/game/tournaments/${tournament.competition_id}/doubles`}>
+              {t('overviewPage.tournamentDetails')}{hasSingles && ` · ${doublesLabel}`} <ChevronRight size={14} />
+            </Link>}
+            {!tournament && match && hasNextMatch && <Link className="tlg-overview-link tlg-overview-next-tournament-link" to={`/game/tournaments/${match.competition_id}${doublesMatch ? '/doubles' : ''}`}>
+              {t('overviewPage.tournamentDetails')} <ChevronRight size={14} />
+            </Link>}
           </div>
         </div>
       ) : <EmptyCard text={t('overviewPage.noActiveEntry')} />}

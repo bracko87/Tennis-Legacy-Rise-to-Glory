@@ -182,10 +182,10 @@ function environmentLabel(value: TournamentCalendarRow['environment'], t: TFunct
 
 function playerActivityPriority(activity: PlayerCalendarActivityRow) {
   if (activity.activity_type === 'injured') return 1
-  if (activity.activity_type === 'tournament' && activity.source === 'tournament_live') return 1
+  if (activity.activity_type === 'tournament' && (activity.source === 'tournament_live' || activity.source === 'doubles_tournament_live')) return 1
   if (activity.activity_type === 'national_team') return 2
-  if (activity.activity_type === 'tournament' && activity.source === 'tournament_accepted') return 8
-  if (activity.activity_type === 'tournament' && activity.source !== 'tournament_predicted') return 2
+  if (activity.activity_type === 'tournament' && (activity.source === 'tournament_accepted' || activity.source === 'doubles_tournament_accepted')) return 8
+  if (activity.activity_type === 'tournament' && activity.source !== 'tournament_predicted' && activity.source !== 'doubles_tournament_predicted') return 2
   if (activity.activity_type === 'travel') return 3
   if (activity.activity_type === 'training_camp') return 4
   if (activity.activity_type === 'away') return 5
@@ -362,7 +362,7 @@ function SeasonCalendarView() {
               || (primaryAbsoluteDay !== null && primaryAbsoluteDay < todayAbsoluteDay)
             )
           const primaryLive = primaryActivity?.activity_type === 'tournament'
-            && primaryActivity.source === 'tournament_live'
+            && (primaryActivity.source === 'tournament_live' || primaryActivity.source === 'doubles_tournament_live')
             && primaryAbsoluteDay === todayAbsoluteDay
             && !primaryCompleted
           const primaryAccepted = primaryActivity?.activity_type === 'tournament'
@@ -391,6 +391,8 @@ function SeasonCalendarView() {
           if (current) classes.push('tlg-calendar-day-current')
           if (primaryActivity) classes.push(`tlg-calendar-day-${primaryActivity.activity_type}`)
           if (primaryTournamentState) classes.push(`tlg-calendar-day-tournament-${primaryTournamentState}`)
+          const tournamentDisciplines = new Set(dayActivities.filter(activity => activity.activity_type === 'tournament').map(activity => activity.source?.startsWith('doubles_') ? 'doubles' : 'singles'))
+          if (tournamentDisciplines.has('doubles')) classes.push(tournamentDisciplines.has('singles') ? 'tlg-calendar-day-both-disciplines' : 'tlg-calendar-day-doubles-discipline')
           if (primaryNationalTeamState) classes.push(`tlg-calendar-day-national-team-${primaryNationalTeamState}`)
 
           const tournamentPath = (activity: PlayerCalendarActivityRow) =>
@@ -409,7 +411,7 @@ function SeasonCalendarView() {
               {openingDay && !current && <span className="tlg-calendar-today-badge">{t('calendarPage.seasonOpening')}</span>}
               {dayActivities.length > 0 && (
                 <div className="tlg-calendar-player-activities">
-                  {dayActivities.slice(0, 4).map((activity, activityIndex) => {
+                  {dayActivities.map((activity, activityIndex) => {
                     const activityAbsoluteDay = absoluteGameDay(activity.season, activity.month - 1, activity.day)
                     const isDoubles = activity.source?.startsWith('doubles_') ?? false
                     const tournamentCompleted = activity.activity_type === 'tournament'
@@ -419,7 +421,7 @@ function SeasonCalendarView() {
                         || activityAbsoluteDay < todayAbsoluteDay
                       )
                     const tournamentLive = activity.activity_type === 'tournament'
-                      && activity.source === 'tournament_live'
+                      && (activity.source === 'tournament_live' || activity.source === 'doubles_tournament_live')
                       && activityAbsoluteDay === todayAbsoluteDay
                       && !tournamentCompleted
                     const tournamentAccepted = activity.activity_type === 'tournament'
@@ -447,7 +449,7 @@ function SeasonCalendarView() {
                     const visualState = tournamentState || nationalTeamState
 
                     const activityKey = `${activity.source ?? activity.activity_type}-${activity.reference_id ?? activityIndex}-${activityIndex}`
-                    const activityClass = `tlg-calendar-player-activity ${activity.activity_type}${visualState ? ` ${visualState}` : ''}`
+                    const activityClass = `tlg-calendar-player-activity ${activity.activity_type}${visualState ? ` ${visualState}` : ''}${isDoubles ? ' doubles-discipline' : ''}`
                     const activityPath = tournamentPath(activity)
                     const activityContent = (
                       <>
