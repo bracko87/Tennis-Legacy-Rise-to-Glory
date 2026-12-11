@@ -9,6 +9,7 @@ on:
       - 'supabase/migrations/*doubles_calendar_activity.sql'
       - 'supabase/migrations/*unified_overview_tournament_schedule.sql'
       - 'tests/unifiedCareerSchedule.test.mjs'
+      - 'tests/unified_career_schedule_*.sql'
       - '.github/workflows/unified-career-schedule-qa.yml'
 permissions:
   contents: read
@@ -27,3 +28,46 @@ jobs:
       - run: npm ci
       - run: node --test tests/unifiedCareerSchedule.test.mjs tests/calendarDirectTransferDestination.test.mjs tests/calendarOneTravelDay.test.mjs tests/calendarLiveQualifying.test.mjs
       - run: npm run build
+  isolated-schedule-database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local_fixture_only
+          POSTGRES_DB: schedule_fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d schedule_fixture"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGPASSWORD: local_fixture_only
+      PGDATABASE: schedule_fixture
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Apply exact hotfix migrations in disposable database and verify authenticated RPCs
+        run: |
+          set -euo pipefail
+          travel=supabase/migrations/20261204160837_doubles_aware_tournament_travel_v1.sql
+          old_match=supabase/migrations/20261202123111_overview_keep_live_singles_match_visible.sql
+          awk '/^CREATE OR REPLACE FUNCTION public.player_commitment_locations_v1/{p=1} /^CREATE OR REPLACE FUNCTION public.prevent_premature_tournament_return_travel_v1/{p=0} p' "$travel" > "$RUNNER_TEMP/fixture-travel.sql"
+          awk '/^CREATE OR REPLACE FUNCTION public.get_player_next_match_v1/{p=1} /^DO \$verify\$/{p=0} p' "$old_match" > "$RUNNER_TEMP/fixture-next-match.sql"
+          psql -v ON_ERROR_STOP=1 -f tests/unified_career_schedule_fixture.sql \
+            -f "$RUNNER_TEMP/fixture-travel.sql" \
+            -f "$RUNNER_TEMP/fixture-next-match.sql" \
+            -f supabase/migrations/20261210095545_calendar_direct_transfer_destination.sql \
+            -f supabase/migrations/20261202202538_overview_tour_result_scores_and_links.sql
+          psql -v ON_ERROR_STOP=1 -c "REVOKE ALL ON FUNCTION public.get_player_calendar_activity_v1(integer,smallint), public.get_overview_dashboard_v2() FROM PUBLIC, anon; GRANT EXECUTE ON FUNCTION public.get_player_calendar_activity_v1(integer,smallint), public.get_overview_dashboard_v2() TO authenticated;"
+          psql -v ON_ERROR_STOP=1 \
+            -f supabase/migrations/20261211161000_restore_doubles_calendar_activity.sql \
+            -f supabase/migrations/20261211161100_unified_overview_tournament_schedule.sql \
+            -f tests/unified_career_schedule_assertions.sql
