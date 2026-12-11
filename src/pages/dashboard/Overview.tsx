@@ -29,6 +29,7 @@ import { useGameClock } from '../../hooks/useGameClock'
 import { useLocalization } from '../../i18n/LocalizationProvider'
 import PrivateLifeOverviewCard from '../../components/dashboard/PrivateLifeOverviewCard'
 import { supabase } from '../../lib/supabase'
+import { competitionWeekStartDayOfSeason, monthDayFromDayOfSeason } from '../../lib/competitionCalendar'
 import '../../styles/overview-dashboard.css'
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -601,6 +602,7 @@ function NextMatchCountdown({ match }: { match: NonNullable<NextMatch> }) {
 
 function NextTournamentCard({ tournament, match }: { tournament: NextTournament; match: NextMatch }) {
   const { t } = useTranslation()
+  const { localeTag } = useLocalization()
   const doublesMatch = match?.discipline === 'doubles'
   const hasNextMatch = Boolean(match?.match_id && (doublesMatch || (match.opponent_id && (match.opponent_first_name?.trim() || match.opponent_last_name?.trim()))))
   const singlesLabel = t('tournamentDoublesPage.singles')
@@ -609,6 +611,9 @@ function NextTournamentCard({ tournament, match }: { tournament: NextTournament;
   const hasSingles = tournament?.discipline !== 'doubles'
   const hasDoubles = tournament?.discipline === 'doubles' || tournament?.discipline === 'both'
   const matchTime = match?.scheduled_start_minute == null ? null : `${String(Math.floor(match.scheduled_start_minute / 60)).padStart(2, '0')}:${String(match.scheduled_start_minute % 60).padStart(2, '0')}`
+  const matchDate = match ? monthDayFromDayOfSeason(competitionWeekStartDayOfSeason(match.season_week) + match.day - 1) : null
+  const matchDateLabel = matchDate ? new Intl.DateTimeFormat(localeTag, { month: 'long', day: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(2020, matchDate.monthIndex, matchDate.day))) : null
+  const courtLabel = match?.court_number ? t('tournamentDoublesPage.scheduleStatus.court', { court: match.court_number }) : null
   const matchLabel = match?.status === 'in_progress' ? t('overviewPage.liveMatch', { defaultValue: 'Live match' }) : t('overviewPage.nextMatch')
   const surface = tournament?.surface?.toLowerCase()
   const surfaceLabel = surface === 'hard'
@@ -665,7 +670,7 @@ function NextTournamentCard({ tournament, match }: { tournament: NextTournament;
                           {match.partner_name && <small>{t('tournamentDoublesPage.partner')}: {match.partner_name}</small>}
                           <div className="opponent"><span>{t('overviewPage.versus')}</span><strong>{match.opponent_team_name || '—'}</strong></div>
                         </> : <div className="opponent"><span>{t('overviewPage.versus')}</span><CountryFlag countryCode={match.opponent_country_code} width={22} height={15} /><strong>{match.opponent_first_name} {match.opponent_last_name}</strong></div>}
-                        <small>{t('overviewPage.tournamentDay')}: {t('overviewPage.week', { week: match.season_week })} · {t('overviewPage.day', { day: match.day })}{matchTime && ` · ${matchTime}`}</small>
+                        <small>{t('overviewPage.tournamentDay')}: {t('overviewPage.week', { week: match.season_week })} · {t('overviewPage.day', { day: match.day })}{matchDateLabel && ` · ${matchDateLabel}`}{matchTime && ` · ${matchTime}`}{courtLabel && ` · ${courtLabel}`}</small>
                       </div>
                       <NextMatchCountdown match={match} />
                     </div>
