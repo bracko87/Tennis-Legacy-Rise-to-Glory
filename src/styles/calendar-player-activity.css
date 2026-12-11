@@ -380,3 +380,31 @@
 .tlg-calendar-player-activity.away > strong {
   color: #34444f;
 }
+
+
+/* Distinguish disciplines without replacing the match-state colours. */
+.tlg-calendar-day-doubles-discipline {
+  box-shadow: inset 3px 0 #31916c;
+}
+.tlg-calendar-day-both-disciplines {
+  box-shadow: inset 3px 0 #7954a8;
+}
+/* Keep all same-day competitions visible rather than clipping the fifth row.
+   Existing day minimum heights and travel controls still apply. */
+.tlg-calendar-day:has(.tlg-calendar-player-activities) {
+  display: flex;
+  flex-direction: column;
+}
+.tlg-calendar-day .tlg-calendar-player-activities {
+  position: relative;
+  inset: auto;
+  margin-top: auto;
+  padding-top: 6px;
+}
+.tlg-calendar-day:has(.tlg-calendar-change-flight) .tlg-calendar-player-activities {
+  padding-top: 36px;
+}
+.tlg-calendar-player-activity.doubles-discipline > strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
