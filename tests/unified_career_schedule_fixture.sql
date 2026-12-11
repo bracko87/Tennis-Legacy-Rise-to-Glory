@@ -28,8 +28,8 @@ CREATE TABLE public.national_team_callups (fixture_id uuid,player_id uuid,status
 CREATE TABLE public.player_tournament_transfer_preferences (player_id uuid,source_competition_id uuid,competition_id uuid,route_choice text);
 CREATE TABLE public.player_location_state (player_id uuid,location_type text,source_reference_id text);
 CREATE TABLE public.player_training_camp_bookings (id uuid,player_id uuid,program_id uuid,start_absolute_day integer,end_absolute_day integer,status text);
-CREATE TABLE public.player_training_camp_programs (id uuid,location_id uuid);
-CREATE TABLE public.player_training_camp_locations (id uuid,city text,country_code text,continent text,latitude double precision,longitude double precision);
+CREATE TABLE public.training_camp_programs (id uuid,location_id uuid);
+CREATE TABLE public.training_camp_locations (id uuid,city text,country_code text,continent text,latitude double precision,longitude double precision);
 CREATE TABLE public.player_calendar_commitments (player_id uuid,source_type text,source_id uuid,starts_absolute_day integer,ends_absolute_day integer,status text);
 CREATE TABLE public.user_notifications (id uuid,user_id uuid,payload jsonb);
 CREATE TABLE public.tournament_match_sets (match_id uuid,set_number smallint,player1_games smallint,player2_games smallint,status text);
@@ -45,7 +45,7 @@ LANGUAGE sql STABLE AS $$
 $$;
 CREATE FUNCTION public.game_day_absolute_v1(p_season integer,p_month smallint,p_day smallint)
 RETURNS integer LANGUAGE sql IMMUTABLE AS $$
- SELECT (p_season-1)*366+make_date(2020,p_month,p_day)-date '2020-01-01'
+ SELECT (p_season-1)*366+(make_date(2020,p_month,p_day)-date '2020-01-01')
 $$;
 CREATE FUNCTION public.current_game_second_v1() RETURNS bigint LANGUAGE sql STABLE AS $$
  SELECT abs_day::bigint*86400 FROM public.fixture_clock
