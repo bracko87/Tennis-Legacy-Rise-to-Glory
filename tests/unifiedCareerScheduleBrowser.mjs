@@ -56,10 +56,46 @@ try {
   b.onLoad({filter:/.*/,namespace:'fixture'},a=>({contents:mocks[a.path],loader:'js'}))
   // Export the exact production components only inside this test bundle.
   b.onLoad({filter:/[\\/](Overview|Calendar)\.tsx$/},async a=>{
-   const name=a.path.endsWith('Overview.tsx')?'NextTournamentCard':'SeasonCalendarView'
    const input=await readFile(a.path,'utf8')
-   assert(input.includes('function '+name+'('))
-   return {contents:input.replace('function '+name+'(','export function '+name+'('),loader:'tsx',resolveDir:resolve(a.path,'..')}
+   const slice=(start,end)=>{const a=input.indexOf(start),b=input.indexOf(end,a+start.length);assert(a>=0&&b>a,start+' / '+end);return input.slice(a,b)}
+   // Exclude the unrelated full dashboard and its unrelated provider imports.
+   // The components and helper bodies are taken verbatim from the source.
+   const overview=a.path.endsWith('Overview.tsx')
+   const imports=overview?`
+import {ChevronRight} from 'lucide-react'
+import {useEffect,useState} from 'react'
+import {useTranslation} from 'react-i18next'
+import {Link} from 'react-router'
+import CountryFlag from '../../components/common/CountryFlag'
+import NextTournamentExtras,{NextDoublesTournamentExtras} from '../../components/dashboard/NextTournamentExtras'
+import {useGameClock} from '../../hooks/useGameClock'
+import {useLocalization} from '../../i18n/LocalizationProvider'
+import {supabase} from '../../lib/supabase'
+import {competitionWeekStartDayOfSeason,monthDayFromDayOfSeason} from '../../lib/competitionCalendar'
+import '../../styles/overview-dashboard.css'
+function EmptyCard(){return null}
+`:`
+import {CalendarDays,ChevronLeft,ChevronRight,Plane,Star} from 'lucide-react'
+import {useEffect,useMemo,useState} from 'react'
+import {useTranslation} from 'react-i18next'
+import {Link} from 'react-router'
+import {useAuth} from '../../auth/AuthContext'
+import {calendarTravelCopy} from '../../lib/calendarTravelRescheduleI18n'
+import PremiumSeasonPlanning from '../../components/premium/PremiumSeasonPlanning'
+import {useGameClock} from '../../hooks/useGameClock'
+import {MONTHS,WEEKDAYS,absoluteGameDay,competitionWeekRange,competitionWeeksForMonth,dayOfSeason,firstWeekdayIndex,isSeasonOpeningDay,monthDayFromDayOfSeason,weekdayForDate} from '../../lib/competitionCalendar'
+import {supabase} from '../../lib/supabase'
+import '../../styles/tournament-calendar.css'
+import '../../styles/calendar-player-activity.css'
+function CalendarTravelRescheduleDialog(){return null}
+`
+   const body=overview?[
+     slice('const CATEGORY_LABELS:','type GameDay ='),
+     slice('function categoryLabel(','function gameDate('),
+     slice('function NextMatchCountdown(','function LatestResultCard(')
+   ].join('\n').replace('function NextTournamentCard(','export function NextTournamentCard('):
+     slice('const TOURNAMENT_RETURN_STORAGE_KEY','function TournamentCalendarView(').replace('function SeasonCalendarView(','export function SeasonCalendarView(')
+   return {contents:imports+'\n'+body,loader:'tsx',resolveDir:resolve(a.path,'..')}
   })
  }}]})
  await writeFile(join(tmp,'index.html'),'<!doctype html><html lang="en"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/app.css"><style>body{margin:0;font:14px Arial,sans-serif}main{max-width:100%;min-width:0;padding:8px;box-sizing:border-box}</style><div id="root"></div><script src="/app.js"></script></html>')
@@ -69,11 +105,12 @@ try {
  browser=await chromium.launch({headless:true})
  const page=await browser.newPage({viewport:{width:1366,height:900}})
  const errors=[]
- page.on('pageerror',e=>errors.push(e.message))
+ page.on('pageerror',e=>{errors.push(e.message);console.error('BROWSER ERROR',e.message)})
+ page.setDefaultTimeout(12000)
  await page.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort())
  await page.goto(origin)
  const card=page.locator('.tlg-overview-next-card')
- await card.getByText('$40,600',{exact:true}).waitFor()
+ try { await card.getByText('$40,600',{exact:true}).waitFor() } catch(e) { console.error('Rendered text:',(await page.locator('body').innerText()).slice(0,2500),'RPCs:',await page.evaluate(()=>window.fixture?.calls)); throw e }
  assert.equal(await card.getByText('$102,000',{exact:true}).count(),0)
  assert.match(await card.innerText(),/Test Partner/)
  assert.match(await card.innerText(),/Opponent One \/ Opponent Two/)
