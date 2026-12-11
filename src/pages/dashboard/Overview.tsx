@@ -593,7 +593,7 @@ function NextMatchCountdown({ match }: { match: NonNullable<NextMatch> }) {
     headline = t('overviewPage.matchClockPaused', { defaultValue: 'Game clock paused' })
   }
   return <div className={`tlg-overview-live-countdown${status === 'in_progress' ? ' is-live' : ''}`}>
-    <span className="tlg-overview-live-countdown-label">{status === 'in_progress' ? t('overviewPage.liveMatch', { defaultValue: 'Live match' }) : t(match.discipline === 'doubles' ? 'overviewPage.nextMatch' : 'overviewPage.nextLiveMatch')}</span>
+    <span className="tlg-overview-live-countdown-label">{status === 'in_progress' ? t('overviewPage.liveMatch', { defaultValue: 'Live match' }) : (match.discipline === 'doubles' ? t('overviewPage.nextMatch') : t('overviewPage.nextLiveMatch'))}</span>
     <strong className="tlg-overview-live-countdown-value">{headline}</strong>
     {realTime && <small>{realTime}</small>}
   </div>
