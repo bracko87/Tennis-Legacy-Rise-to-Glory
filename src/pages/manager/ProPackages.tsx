@@ -247,9 +247,9 @@ export default function ProPackagesPage() {
   })
   const mainPremiumOffer = resolvedPremiumOffers.find((offer) => offer.code === 'premium_quarterly')!
   const activeBillingMonths = membership?.billing_period_months ?? 1
-  const activeBillingAmount = commerce.isPaidPremium ? membership?.billing_amount_eur_cents ?? membership?.monthly_price_eur_cents ?? 329 : 0
+  const activeBillingAmount = earnedActive ? 0 : membership?.billing_amount_eur_cents ?? (commerce.isPaidPremium ? membership?.monthly_price_eur_cents ?? 329 : 0)
   const activeMonthlyEquivalent = commerce.isPaidPremium ? membership?.monthly_price_eur_cents ?? 329 : 0
-  const activeCoinsPerPayment = commerce.isPaidPremium ? membership?.coins_per_payment ?? membership?.monthly_coin_reward ?? 30 : 0
+  const activeCoinsPerPayment = earnedActive ? 0 : membership?.coins_per_payment ?? (commerce.isPaidPremium ? membership?.monthly_coin_reward ?? 30 : 0)
   const coinPacks: readonly CoinPack[] = fallbackCoinPacks.map((fallback) => {
     const item = catalog.find((candidate) => candidate.code === fallback.code)
     return item ? {
