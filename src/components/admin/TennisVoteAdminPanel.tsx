@@ -19,7 +19,7 @@ function Panel({accountId}:{accountId:string}){
  async function request(body:Record<string,unknown>){
    const {data:session}=await supabase.auth.getSession()
    if(session.session?.user.id!==accountId)throw new Error('Session changed')
-   const {data,error}=await supabase.functions.invoke('tennis-vote-claim',{body})
+   const {data,error}=await supabase.functions.invoke('tennis-vote-claim',{body,headers:{Authorization:'Bearer '+session.session.access_token}})
    if(error||data?.status!=='ok')throw new Error('Request unsuccessful')
    return data
  }
