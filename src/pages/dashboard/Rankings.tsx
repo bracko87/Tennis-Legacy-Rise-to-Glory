@@ -165,6 +165,8 @@ export default function RankingsPage() {
   const returnPlayerId = returnState?.rankingReturnPlayerId ?? null
   const returnScrollKey = returnState?.rankingReturnScrollKey ?? null
   const returnPath = `${location.pathname}${location.search}${location.hash}`
+  const ownPlayerId = player?.id
+  const resolveOwnPage = discipline === 'singles' && !searchParams.has('page') && !returnPlayerId && Boolean(ownPlayerId)
 
   const loadRankings = useCallback(async () => {
     setLoading(true)
@@ -218,8 +220,7 @@ export default function RankingsPage() {
     const safePage = Math.max(0, nextPage)
     setSearchParams((current) => {
       const next = new URLSearchParams(current)
-      if (safePage === 0) next.delete('page')
-      else next.set('page', String(safePage + 1))
+      next.set('page', String(safePage + 1))
       return next
     })
   }, [setSearchParams])
@@ -235,8 +236,38 @@ export default function RankingsPage() {
   }, [setSearchParams, world])
 
   useEffect(() => {
+    if (!resolveOwnPage || !ownPlayerId) return
+    let cancelled = false
+    setLoading(true)
+
+    async function openOwnRankingPage() {
+      let targetPage = 1
+      try {
+        const { data, error: profileError } = await supabase.rpc('get_player_profile_v2', { p_player_id: ownPlayerId })
+        const rank = Number(data?.[0]?.rank_position)
+        if (!profileError && Number.isSafeInteger(rank) && rank > 0) {
+          targetPage = Math.floor((rank - 1) / PAGE_SIZE) + 1
+        }
+      } catch {
+        // If the rank lookup fails, retain the first-page fallback.
+      }
+
+      if (cancelled) return
+      setSearchParams((current) => {
+        const next = new URLSearchParams(current)
+        next.set('page', String(targetPage))
+        return next
+      }, { replace: true })
+    }
+
+    void openOwnRankingPage()
+    return () => { cancelled = true }
+  }, [resolveOwnPage, ownPlayerId, setSearchParams, world])
+
+  useEffect(() => {
+    if (resolveOwnPage) return
     void loadRankings()
-  }, [loadRankings])
+  }, [loadRankings, resolveOwnPage])
 
   useEffect(() => {
     if (loading || !returnPlayerId) return
@@ -361,7 +392,7 @@ export default function RankingsPage() {
           <RankingPagination
             page={page}
             rowCount={rows.length}
-            loading={loading}
+            loading={loading || resolveOwnPage}
             placement="top"
             onPrevious={() => goToPage(page - 1)}
             onNext={() => goToPage(page + 1)}
@@ -377,7 +408,7 @@ export default function RankingsPage() {
           <span>{t('rankingsPage.pointsChange')}</span>
         </div>
 
-        {loading ? (
+        {loading || resolveOwnPage ? (
           <div className="tlg-ranking-empty"><strong>{t('rankingsPage.loading')}</strong></div>
         ) : error ? (
           <div className="tlg-ranking-empty"><strong>{t('rankingsPage.loadError')}</strong><p>{error}</p></div>
@@ -427,7 +458,7 @@ export default function RankingsPage() {
         <RankingPagination
           page={page}
           rowCount={rows.length}
-          loading={loading}
+          loading={loading || resolveOwnPage}
           onPrevious={() => goToPage(page - 1)}
           onNext={() => goToPage(page + 1)}
         />
