@@ -10,3 +10,13 @@ export const VOTE_SITES = Object.freeze([
  {id:'browsergameradar',name:'Browser Game Radar',url:'https://www.browsergameradar.com/vote/tennis-legacy-rise-to-glory',role:'daily'}
 ].map(Object.freeze))
 export const DAILY_PROVIDERS=Object.freeze(VOTE_SITES.filter(s=>s.role==='daily').map(s=>s.id))
+
+// Only the documented Arena adapter currently has an approved token parameter.
+// Other URLs are inert candidates until their respective adapters are configured.
+export function providerVoteUrl(provider,token){
+ if(typeof token!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token))return null;
+ const site=VOTE_SITES.find(s=>s.id===provider&&s.role!=='disabled');if(!site)return null;
+ const url=new URL(site.url);
+ if(provider==='arena_top100')url.searchParams.set('id',token);
+ return url.toString();
+}

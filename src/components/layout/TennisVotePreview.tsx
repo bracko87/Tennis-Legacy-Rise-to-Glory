@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom'
 import { Check, Clock3, ExternalLink, ThumbsUp, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { TENNIS_FACEBOOK_URL } from '../../lib/communityLinks'
-import { VOTE_SITES, DAILY_PROVIDERS } from '../../lib/tennisVoteSites.mjs'
+import { VOTE_SITES, DAILY_PROVIDERS, providerVoteUrl } from '../../lib/tennisVoteSites.mjs'
 import { initialSimulation, loadSimulation, storageKey, reconcile, startVote, confirmVote, isDone, startedAt, WAIT, RATING_INTERVAL } from '../../lib/tennisVoteSimulation.mjs'
 import { tennisVoteCopy } from '../../i18n/tennisVoteCopy.mjs'
 import '../../styles/tennis-vote-preview.css'
@@ -118,11 +118,12 @@ function LiveVote({accountId,guest}:{accountId:string;guest:boolean}) {
     try{
       const data=await request(body)
       if(!mounted.current)return
-      if(body.action==='status'){setState(data);return}
-      if(!['ok','started','self_confirmed','duplicate'].includes(data.status))setError(true)
+      if(body.action==='status'){setState(data);return data}
+      if(!['ok','started','self_confirmed','verified','duplicate','awaiting_verification','cooldown'].includes(data.status))setError(true)
       if(data.paid>0)window.dispatchEvent(new Event('tlg-coin-balance-changed'))
       if(body.action==='claim')window.dispatchEvent(new Event('tlg-premium-status-changed'))
       setState(await request({action:'status'}))
+      return data
     }catch{if(mounted.current)setError(true)}
     finally{lock.current=false;if(mounted.current)setBusy(false)}
   },[request,guest])
@@ -145,8 +146,18 @@ function LiveVote({accountId,guest}:{accountId:string;guest:boolean}) {
   const optionalNext=Date.parse(state?.optionalNextAt??'')
   function show(){setOpen(true)}
   function start(site:typeof VOTE_SITES[number],event:{preventDefault:()=>void}){
-    if(!accepted||lock.current||!enabledSites.includes(site.id)){event.preventDefault();return}
-    void update({action:'start',provider:site.id})
+    event.preventDefault()
+    if(!accepted||lock.current||!enabledSites.includes(site.id))return
+    const popup=window.open('about:blank','_blank')
+    if(popup)popup.opener=null
+    void update({action:'start',provider:site.id}).then(data=>{
+      if(!popup)return
+      if(data?.status==='started'&&typeof data.token==='string'){
+        const target=providerVoteUrl(site.id,data.token)
+        if(target)popup.location.replace(target)
+        else popup.close()
+      }else popup.close()
+    }).catch(()=>popup?.close())
   }
   function claim(id:string,token:string){void update({action:'claim',provider:id,token,confirmed:true})}
   return <>
@@ -169,12 +180,16 @@ function LiveVote({accountId,guest}:{accountId:string;guest:boolean}) {
           const completed=site.role==='optional'?optionalNext>now:completedSites.includes(site.id)
           const intent=state?.pendingIntents?.find((i:any)=>i.provider===site.id&&Date.parse(i.expires_at)>now)
           const remaining=intent?Math.max(0,Math.ceil((Date.parse(intent.claim_after)-now)/1000)):0
+          const verified=intent?.verified===true||site.role==='optional'
+          const nextAt=Date.parse(state?.providerNextAt?.[site.id]??'')
+          const cooling=!intent&&!completed&&nextAt>now
+          const pendingLink=intent&&!verified?providerVoteUrl(site.id,intent.token):null
           const disabled=site.role==='disabled'||(!guest&&!enabledSites.includes(site.id))
           return <article className={'tlg-vote-row'+(disabled?' is-disabled':'')} key={site.id}>
             <span className="tlg-vote-site-icon"><img alt="" src={'https://www.google.com/s2/favicons?sz=64&domain='+encodeURIComponent(new URL(site.url).hostname)} onError={e=>{e.currentTarget.style.display='none'}}/><span aria-hidden="true">{site.name.slice(0,2)}</span></span>
-            <div className="tlg-vote-site-name"><strong>{site.name}</strong><small>{disabled?c.disabled:site.role==='optional'?c.optional:c.self}</small></div>
+            <div className="tlg-vote-site-name"><strong>{site.name}</strong><small>{disabled?c.disabled:site.role==='optional'?c.optional:l[5]}</small></div>
             <div className="tlg-vote-interval"><Clock3 size={15}/><span>{site.role==='daily'?c.dailyLimit:c.cooldown}</span></div>
-            <div className="tlg-vote-action">{disabled?<button disabled type="button">{c.disabled}</button>:guest?<a className="tlg-vote-start" href={site.url} target="_blank" rel="noopener noreferrer">{c.start}<ExternalLink size={14}/></a>:completed?<div className="tlg-vote-completed" role="status"><span className="tlg-vote-check"><Check size={26} strokeWidth={3}/></span><div><strong>{c.thanks}</strong><small>{site.role==='optional'?c.next+' '+new Date(optionalNext).toLocaleDateString(i18n.language):c.tomorrow}</small></div></div>:intent?<button type="button" disabled={remaining>0||busy} className={remaining?'tlg-vote-start':'tlg-vote-confirm'} onClick={()=>claim(site.id,intent.token)}>{remaining?remaining+'s':<><Check size={17}/>{c.confirm}</>}</button>:accepted&&!busy?<a className="tlg-vote-start" href={site.url} target="_blank" rel="noopener noreferrer" onClick={e=>start(site,e)}>{c.start}<ExternalLink size={14}/></a>:<button type="button" className="tlg-vote-start" disabled>{c.start}<ExternalLink size={14}/></button>}</div>
+            <div className="tlg-vote-action">{disabled?<button disabled type="button">{c.disabled}</button>:guest?<a className="tlg-vote-start" href={site.url} target="_blank" rel="noopener noreferrer">{c.start}<ExternalLink size={14}/></a>:completed?<div className="tlg-vote-completed" role="status"><span className="tlg-vote-check"><Check size={26} strokeWidth={3}/></span><div><strong>{c.thanks}</strong><small>{site.role==='optional'?c.next+' '+new Date(optionalNext).toLocaleDateString(i18n.language):c.tomorrow}</small></div></div>:intent?<div><button type="button" disabled={remaining>0||busy||!verified} className={remaining||!verified?'tlg-vote-start':'tlg-vote-confirm'} onClick={()=>claim(site.id,intent.token)}>{remaining?remaining+'s':!verified?l[6]:<><Check size={17}/>{c.confirm}</>}</button>{pendingLink&&<a href={pendingLink} target="_blank" rel="noopener noreferrer">{l[7]} <ExternalLink size={12}/></a>}</div>:cooling?<button type="button" disabled>{l[8]} {new Date(nextAt).toLocaleString(i18n.language)}</button>:accepted&&!busy?<a className="tlg-vote-start" href={site.url} target="_blank" rel="noopener noreferrer" onClick={e=>start(site,e)}>{c.start}<ExternalLink size={14}/></a>:<button type="button" className="tlg-vote-start" disabled>{c.start}<ExternalLink size={14}/></button>}</div>
           </article>
         })}</div>
       </div>
