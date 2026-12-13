@@ -165,7 +165,6 @@ begin
        if v_cycle=7 then v_paid:=v_pending;v_pending:=0;v_cycle:=0; end if;
        if v_streak=30 then
          v_paid:=45-v_monthly;v_pending:=0;v_cycle:=0;v_streak:=0;
-         insert into public.tennis_vote_premium_awards_v1(user_id,earned_on) values(p_user,v_day);
        end if;
        if v_paid>0 then
          v_reference:='tennis-vote:v1:'||p_user::text||':'||v_day::text;
@@ -175,6 +174,12 @@ begin
          where user_id=p_user returning coins_balance into strict v_balance;
          insert into public.coin_ledger(user_id,amount,balance_after,entry_type,description,reference_id)
          values(p_user,v_paid,v_balance,'promo','Tennis voting challenge reward',v_reference);
+       end if;
+       -- Wallet settlement must precede the award's entitlement/coverage lock.
+       -- Stripe invoice settlement uses the same wallet-before-coverage order.
+       -- Both mutations remain atomic in this single transaction.
+       if v_streak=0 then
+         insert into public.tennis_vote_premium_awards_v1(user_id,earned_on) values(p_user,v_day);
        end if;
        update public.tennis_vote_accounts_v1 set cycle=v_cycle,streak=v_streak,pending_coins=v_pending,
          monthly_paid=case when v_streak=0 then 0 else v_monthly+v_paid end,last_completed=v_day

@@ -9,6 +9,7 @@ on:
       - 'scripts/tennis-vote-build-guard.mjs'
       - 'tests/tennis-vote-*.sql'
       - 'tests/tennis-vote-concurrency.sh'
+      - 'tests/tennis-vote-premium-concurrency.sh'
       - 'tests/tennisVote*.test.mjs'
       - 'supabase/functions/tennis-vote-claim/**'
       - 'src/components/layout/TennisVotePreview.tsx'
@@ -62,6 +63,8 @@ jobs:
         run: psql -h 127.0.0.1 -U postgres -d tennis_vote_fixture -v ON_ERROR_STOP=1 -f tests/tennis-vote-premium-reconciliation-smoke.sql
       - name: Concurrent duplicate claim and wallet settlement
         run: bash tests/tennis-vote-concurrency.sh
+      - name: Concurrent billing and day-30 Premium reward prototype
+        run: bash tests/tennis-vote-premium-concurrency.sh
   frontend:
     runs-on: ubuntu-latest
     steps:
