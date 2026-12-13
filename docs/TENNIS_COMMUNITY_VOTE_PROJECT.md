@@ -1,5 +1,5 @@
 # Tennis Legacy — Voting Challenge (TVC)
-Status: preparation only; no runtime changes, no database changes, no deployment.
+Status: TVC-001 local preview implemented; production activation disabled; no database changes or deployment.
 Reference: ProPeloton Manager completed feature, release commit 78af308f023a2292a3a4210030e1a8acef9c2de5. Reuse approved behavior, not cycling-specific database code.
 
 ## Scope and design
@@ -52,4 +52,4 @@ TVC-006 — Full integration and acceptance. Test UI, authenticated endpoint, re
 TVC-007 — Release. Install verified migrations with rollout off, verify existing wallet/Premium unchanged, deploy Tennis endpoint, merge only verified branch, owner manual Netlify publish, authenticated smoke test, controlled activation, verify ledger and monitor; rollback via feature flag. Clean any temporary test resources.
 
 ## Preparation checkpoint
-Repository and link inventory inspected. Separate feature branch created. Implementation not started. Next: TVC-001 only. No Supabase writes, no paid resources, no production deployment.
+TVC-001: owner tested localhost, confirmed the revised link navigation is better and accepted the design subject to lighter font weights. Start vote now uses an actual Tennis external link, with locally simulated confirmations and rewards. The preview is compile-time disabled in production and restricted to localhost in development. Lighter typography is scoped to the voting dialog; blue lines are unchanged. TVC-002 through TVC-007 remain required for live rewards. No Supabase writes, no paid resources, no production deployment.
