@@ -66,6 +66,19 @@ begin
  end loop;
 end $permissions$;
 
+-- Only the server role may use this narrow boolean helper. No auth.users grant.
+create schema tennis_vote_private;
+revoke all on schema tennis_vote_private from public,anon,authenticated;
+grant usage on schema tennis_vote_private to service_role;
+create function tennis_vote_private.is_eligible(p_user uuid)
+returns boolean language sql stable security definer set search_path='' as $eligible$
+ select exists(select 1 from auth.users u where u.id=p_user and not coalesce(u.is_anonymous,false)
+ and u.email_confirmed_at is not null and u.deleted_at is null and nullif(btrim(u.email),'') is not null)
+ and exists(select 1 from public.players p where p.owner_user_id=p_user and p.player_type='human');
+$eligible$;
+revoke all on function tennis_vote_private.is_eligible(uuid) from public,anon,authenticated;
+grant execute on function tennis_vote_private.is_eligible(uuid) to service_role;
+
 create function public.tennis_vote_action_v1(p_user uuid,p_action text,p_provider text default null,p_token uuid default null,p_confirmed boolean default false)
 returns jsonb language plpgsql security invoker set search_path='' as $fn$
 declare
@@ -84,9 +97,7 @@ declare
  v_reference text;
 begin
  if p_action is null or p_action not in ('status','enroll','start','claim') then raise exception 'unsupported action'; end if;
- if not exists(select 1 from auth.users u where u.id=p_user and not coalesce(u.is_anonymous,false)
-   and u.email_confirmed_at is not null and u.deleted_at is null and nullif(btrim(u.email),'') is not null)
-   or not exists(select 1 from public.players p where p.owner_user_id=p_user and p.player_type='human') then
+ if not tennis_vote_private.is_eligible(p_user) then
    return jsonb_build_object('status','ineligible');
  end if;
  -- Lock rollout and roster against concurrent administrative changes.
