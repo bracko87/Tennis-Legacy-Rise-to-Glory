@@ -4,6 +4,8 @@ on:
     branches: [feat/tennis-vote-backend]
     paths:
       - 'docs/tennis-vote-*-review.sql'
+      - 'docs/tennis-vote-release-candidate.sql'
+      - 'scripts/tennis-vote-release-candidate.mjs'
       - 'tests/tennis-vote-*.sql'
       - 'tests/tennis-vote-concurrency.sh'
       - 'tests/tennisVote*.test.mjs'
@@ -43,11 +45,16 @@ jobs:
       PGPASSWORD: local_test_only
     steps:
       - uses: actions/checkout@v4
-      - name: Apply exact synthetic fixture, candidate engine, and transaction checks
-        run: |
-          psql -h 127.0.0.1 -U postgres -d tennis_vote_fixture -v ON_ERROR_STOP=1 -f tests/tennis-vote-fixture.sql -f tests/tennis-vote-premium-fixture.sql -f tests/tennis-vote-notifications-fixture.sql -f docs/tennis-vote-engine-review.sql -f docs/tennis-vote-premium-review.sql -f docs/tennis-vote-premium-access-review.sql -f docs/tennis-vote-notifications-review.sql -f tests/tennis-vote-engine-smoke.sql -f tests/tennis-vote-premium-smoke.sql -f tests/tennis-vote-notifications-smoke.sql
-      - name: Exact production Premium functions on disposable fixtures
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/tennis-vote-release-candidate.mjs
+      - name: Set up clean disposable base schema
+        run: psql -h 127.0.0.1 -U postgres -d tennis_vote_fixture -v ON_ERROR_STOP=1 -f tests/tennis-vote-fixture.sql -f tests/tennis-vote-premium-fixture.sql -f tests/tennis-vote-notifications-fixture.sql
+      - name: Atomic generated release candidate and exact production Premium functions
         run: psql -h 127.0.0.1 -U postgres -d tennis_vote_fixture -v ON_ERROR_STOP=1 -f tests/tennis-vote-premium-direct-smoke.sql
+      - name: Apply synthetic engine and run full transaction checks
+        run: psql -h 127.0.0.1 -U postgres -d tennis_vote_fixture -v ON_ERROR_STOP=1 -f docs/tennis-vote-engine-review.sql -f docs/tennis-vote-premium-review.sql -f docs/tennis-vote-premium-access-review.sql -f docs/tennis-vote-notifications-review.sql -f tests/tennis-vote-engine-smoke.sql -f tests/tennis-vote-premium-smoke.sql -f tests/tennis-vote-notifications-smoke.sql
       - name: Concurrent duplicate claim and wallet settlement
         run: bash tests/tennis-vote-concurrency.sh
   frontend:

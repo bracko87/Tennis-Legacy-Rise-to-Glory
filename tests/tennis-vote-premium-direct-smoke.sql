@@ -576,8 +576,42 @@ begin
 end;
 $function$;
 
--- Apply the exact guarded candidate, then exercise the original function bodies.
-\ir ../docs/tennis-vote-premium-direct-access-review.sql
+CREATE OR REPLACE FUNCTION public.has_active_premium_v1()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select exists (
+    select 1 from public.premium_memberships pm
+    where pm.user_id=auth.uid() and pm.plan_code='premium'
+      and pm.status='active'
+      and (pm.current_period_end is null or pm.current_period_end>now())
+  ) or exists (
+    select 1 from public.tennis_premium_trials_v1 t
+    where t.user_id=auth.uid()
+      and not exists(
+        select 1 from public.billing_transactions b
+        where b.user_id=t.user_id and b.kind='premium_invoice' and b.status='paid'
+      )
+      and (
+        (t.reserved_for_launch and exists (
+          select 1 from control_center_private.tennis_premium_launch_control_v1 lc
+          where lc.id=true and lc.unpaused_at is null
+        ))
+        or (not t.reserved_for_launch and t.expires_at>now())
+      )
+  );
+$function$;
+revoke all on function public.has_active_premium_v1(),public.get_my_tennis_premium_trial_v1(text) from public,anon;
+grant execute on function public.has_active_premium_v1(),public.get_my_tennis_premium_trial_v1(text) to authenticated,service_role;
+revoke all on function public.ensure_private_life_starter_home_v1(uuid),public.process_premium_tournament_watch_openings_v1(),public.process_private_life_running_costs_to_current_v1() from public,anon,authenticated;
+grant execute on function public.ensure_private_life_starter_home_v1(uuid),public.process_premium_tournament_watch_openings_v1(),public.process_private_life_running_costs_to_current_v1() to service_role;
+-- Apply the exact generated release candidate atomically on a clean disposable schema.
+\ir ../docs/tennis-vote-release-candidate.sql
+DO $ BEGIN
+ IF has_function_privilege('authenticated','public.ensure_private_life_starter_home_v1(uuid)','EXECUTE') OR has_function_privilege('authenticated','public.process_premium_tournament_watch_openings_v1()','EXECUTE') OR has_function_privilege('authenticated','public.process_private_life_running_costs_to_current_v1()','EXECUTE') THEN RAISE EXCEPTION 'existing ACL changed'; END IF;
+END $;
 insert into public.tennis_vote_accounts_v1(user_id) values ('00000000-0000-4000-8000-000000000001'),('00000000-0000-4000-8000-000000000004');
 insert into public.tennis_vote_premium_awards_v1(user_id,earned_on) select user_id,current_date from public.tennis_vote_accounts_v1;
 -- Existing paid account 2 and trial account 4 retain access; earned-only 1 gains it; free 5 stays locked.
