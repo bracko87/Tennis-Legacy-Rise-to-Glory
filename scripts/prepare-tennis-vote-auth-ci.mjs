@@ -9,7 +9,7 @@ const slice=(s,a,b)=>{const start=s.indexOf(a),end=s.indexOf(b,start);if(start<0
 const base=slice(read('tests/tennis-vote-fixture.sql'),'create table public.players','insert into auth.users');
 const premium=slice(read('tests/tennis-vote-premium-fixture.sql'),'create schema control_center_private','insert into public.premium_memberships');
 const notices=slice(read('tests/tennis-vote-notifications-fixture.sql'),'create table public.app_admins','insert into public.app_admins');
-const original=slice(read('tests/tennis-vote-premium-direct-smoke.sql'),'alter table public.players','-- Apply the exact generated release candidate');
+const original=slice(read('tests/tennis-vote-premium-direct-smoke.sql'),'alter table public.billing_transactions add column created_at','-- Apply the exact generated release candidate');
 const extra=`
 create table public.tennis_vote_ci_marker(id boolean primary key check(id));
 insert into public.tennis_vote_ci_marker values(true);

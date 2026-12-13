@@ -81,5 +81,5 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - run: node --test tests/tennisVoteBuildGuard.test.mjs tests/tennisVoteEndpoint.test.mjs tests/tennisVoteSimulation.test.mjs tests/premiumWelcomeTutorialPriority.test.mjs tests/premiumTrialLaunchDeferral.test.mjs
+      - run: node --test tests/tennisVoteBuildGuard.test.mjs tests/tennisVoteEndpoint.test.mjs tests/tennisVotePostback.test.mjs tests/tennisVoteSimulation.test.mjs tests/premiumWelcomeTutorialPriority.test.mjs tests/premiumTrialLaunchDeferral.test.mjs
       - run: npm run build
