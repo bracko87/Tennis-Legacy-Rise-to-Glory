@@ -15,5 +15,7 @@ insert into auth.users(id,email,email_confirmed_at,is_anonymous) values
  ('00000000-0000-4000-8000-000000000001','weekly@example.invalid',now(),false),
  ('00000000-0000-4000-8000-000000000002','monthly@example.invalid',now(),false),
  ('00000000-0000-4000-8000-000000000003','guest@example.invalid',now(),true),
- ('00000000-0000-4000-8000-000000000004','reset@example.invalid',now(),false);
+ ('00000000-0000-4000-8000-000000000004','reset@example.invalid',now(),false),
+ ('00000000-0000-4000-8000-000000000005','day2@example.invalid',now(),false),
+ ('00000000-0000-4000-8000-000000000006','day4@example.invalid',now(),false);
 insert into public.players(owner_user_id,player_type) select id,'human' from auth.users;
