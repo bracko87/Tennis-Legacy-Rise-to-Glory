@@ -18,13 +18,13 @@ update public.tennis_vote_providers_v1 set enabled=true,policy_evidence='synthet
 -- A single unavailable required site must prevent the whole challenge from starting.
 update public.tennis_vote_providers_v1 set enabled=false where provider='webgamejp';
 set local role service_role;
-do $ begin
+do $$ begin
  if public.tennis_vote_action_v1('00000000-0000-4000-8000-000000000001','enroll',null,null,true)->>'status'<>'disabled' then raise exception 'partial roster enabled'; end if;
-end $;
+end $$;
 reset role;
 update public.tennis_vote_providers_v1 set enabled=true where provider='webgamejp';
 set local role service_role;
-do $
+do $$
 declare
  u uuid:='00000000-0000-4000-8000-000000000001';
  m uuid:='00000000-0000-4000-8000-000000000002';
@@ -74,7 +74,7 @@ begin
  if (select count(*) from public.tennis_vote_events_v1)<>12 or (select count(*) from public.coin_ledger)<>2 then raise exception 'optional modified reward events';end if;
 end $$;
 -- Held rewards must not reach the wallet before day seven.
-do $
+do $$
 declare
  a uuid:='00000000-0000-4000-8000-000000000005';
  b uuid:='00000000-0000-4000-8000-000000000006';
@@ -97,8 +97,8 @@ begin
      v:=public.tennis_vote_action_v1(u,'claim',p,k,true);
      if v->>'status'<>'self_confirmed' then raise exception 'milestone claim failed %',v; end if;
    end loop;
-   if (v->>'pendingCoins')::int<>case when u=a then 3 else 6 end then raise exception 'held milestone incorrect %',v; end if;
+   if (v->>'pendingCoins')::int<>(case when u=a then 3 else 6 end) then raise exception 'held milestone incorrect %',v; end if;
    if (select coins_balance from public.user_wallets where user_id=u)<>100 or exists(select 1 from public.coin_ledger where user_id=u) then raise exception 'premature reward payout'; end if;
  end loop;
-end $;
+end $$;
 rollback;
