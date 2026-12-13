@@ -18,6 +18,7 @@ import useUnreadNotificationCount from '../../hooks/useUnreadNotificationCount'
 import { useLocalization } from '../../i18n/LocalizationProvider'
 import { supabase } from '../../lib/supabase'
 import CountryFlag from '../common/CountryFlag'
+import TennisVotePreview, { isTennisVotePreview } from './TennisVotePreview'
 
 export interface GameHeaderProps {
   title: string
@@ -206,6 +207,8 @@ export default function GameHeader({
             <span className="tlg-v4-notification-badge" aria-hidden="true">{supportUnread > 99 ? '99+' : supportUnread}</span>
           </button>
         )}
+
+        {user?.id && isTennisVotePreview() && <TennisVotePreview key={user.id} accountId={user.id} guest={Boolean(user.is_anonymous)} />}
 
         {isPremium && (
           <button
