@@ -5,6 +5,12 @@ on:
     paths:
       - 'docs/tennis-vote-*-review.sql'
       - 'tests/tennis-vote-*.sql'
+      - 'tests/premiumWelcomeTutorialPriority.test.mjs'
+      - 'src/hooks/useCommerce.ts'
+      - 'src/pages/manager/ProPackages.tsx'
+      - 'src/i18n/tennisVotePremiumCopy.ts'
+      - 'src/components/premium/WelcomePremiumTrial.tsx'
+      - 'scripts/build.mjs'
       - '.github/workflows/tennis-vote-backend.yml'
   workflow_dispatch:
 permissions:
@@ -32,3 +38,16 @@ jobs:
       - name: Apply exact synthetic fixture, candidate engine, and transaction checks
         run: |
           psql -h 127.0.0.1 -U postgres -d tennis_vote_fixture -v ON_ERROR_STOP=1 -f tests/tennis-vote-fixture.sql -f tests/tennis-vote-premium-fixture.sql -f docs/tennis-vote-engine-review.sql -f docs/tennis-vote-premium-review.sql -f docs/tennis-vote-premium-access-review.sql -f tests/tennis-vote-engine-smoke.sql -f tests/tennis-vote-premium-smoke.sql
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: node --test tests/tennisVoteSimulation.test.mjs tests/premiumWelcomeTutorialPriority.test.mjs tests/premiumTrialLaunchDeferral.test.mjs
+      - run: npm run build
