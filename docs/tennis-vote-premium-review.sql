@@ -59,7 +59,7 @@ declare
 begin
  if p_user is null then return; end if;
  perform pg_advisory_xact_lock(hashtextextended('tennis-vote-v1:'||p_user::text,0));
- v_now:=clock_timestamp();
+ v_now:=now();
  if not tennis_vote_private.is_eligible(p_user) then return; end if;
  v_block:=tennis_vote_private.premium_block_start(p_user,v_now);
  select * into a from public.tennis_vote_premium_awards_v1
@@ -116,7 +116,7 @@ returns integer language plpgsql security invoker set search_path='' as $maint$
 declare
  u uuid;
  v_count integer:=0;
- v_now timestamptz:=clock_timestamp();
+ v_now timestamptz:=now();
 begin
  for u in
   select distinct a.user_id from public.tennis_vote_premium_awards_v1 a
