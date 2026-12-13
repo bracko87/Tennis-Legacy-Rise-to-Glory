@@ -11,6 +11,7 @@ import {createRequire} from 'node:module';
 import {createClient} from '@supabase/supabase-js';
 import * as esbuild from 'esbuild';
 import {makeHandler} from '../supabase/functions/tennis-vote-claim/handler.mjs';
+import {makePostbackHandler} from '../supabase/functions/tennis-vote-postback/handler.mjs';
 import {DAILY_PROVIDERS} from '../src/lib/tennisVoteSites.mjs';
 import {parseStatus} from './helios-local-guest-auth-acceptance.mjs';
 if(process.env.GITHUB_ACTIONS!=='true')throw Error('CI only');
@@ -41,6 +42,18 @@ async function request(token,body){
  const req=new Request(origin+'/functions/v1/tennis-vote-claim',{method:'POST',headers:{Authorization:'Bearer '+token,apikey:key,'Content-Type':'application/json'},body:JSON.stringify(body)});
  const r=realEdge?await fetch(req,{redirect:'error',signal:AbortSignal.timeout(20000)}):await handler(req);
  return {http:r.status,...await r.json()};
+}
+const arenaFixtureSecret='fixture-only-arena-ci-secret-not-live';
+const arenaHandler=makePostbackHandler({arenaSecret:arenaFixtureSecret,record:async args=>{
+ const {data,error}=await admin.rpc('tennis_vote_record_verified_v1',args);if(error)throw error;return data;
+}});
+async function arenaReceipt(token,secret=arenaFixtureSecret){
+ const req=new Request(origin+'/functions/v1/tennis-vote-postback?provider=arena_top100',{
+  method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
+  body:new URLSearchParams({secret,voted:'1',userid:token,reset:String(Math.floor(Date.now()/1000)+43200),userip:'192.0.2.1'})
+ });
+ const response=realEdge?await fetch(req,{redirect:'error',signal:AbortSignal.timeout(20000)}):await arenaHandler(req);
+ return {http:response.status,...await response.json()};
 }
 async function syntheticReceipt(provider,token){
  // Only the disposable service client can insert a receipt. No provider HTTP.
@@ -79,7 +92,14 @@ try{
   const s=await request(a.token,{action:'start',provider});
   sql("update public.tennis_vote_intents_v1 set started_at=clock_timestamp()-interval '31 seconds' where token='"+s.token+"';");
   assert.equal((await request(a.token,{action:'claim',provider,token:s.token,confirmed:true})).status,'awaiting_verification');
-  await syntheticReceipt(provider,s.token);
+  if(provider==='arena_top100'){
+   assert.equal((await arenaReceipt(s.token,'TEST')).http,403);
+   assert.equal((await arenaReceipt(s.token,'incorrect-secret')).http,403);
+   assert.equal((await request(a.token,{action:'claim',provider,token:s.token,confirmed:true})).status,'awaiting_verification');
+   assert.deepEqual(await arenaReceipt(s.token),{http:200,status:'verified'});
+   assert.deepEqual(await arenaReceipt(s.token),{http:200,status:'duplicate'});
+   console.log('PASS Arena callback secret authentication, opaque receipt and duplicate rejection'+(realEdge?' through actual Deno gateway':' in Node'));
+  }else await syntheticReceipt(provider,s.token);
   assert.equal((await request(a.token,{action:'claim',provider,token:s.token,confirmed:true})).status,'verified');
  }
  await esbuild.build({entryPoints:['tests/browser/tennis-vote-harness.tsx'],outfile:join(dir,'app.js'),bundle:true,format:'iife',jsx:'automatic',define:{__TL_SUPABASE_URL__:JSON.stringify(origin),__TL_SUPABASE_PUBLISHABLE_KEY__:JSON.stringify(key),__TL_VOTE_REWARDS__:'true',__TL_VOTE_PREVIEW__:'false'},loader:{'.css':'css'},logLevel:'warning'});
