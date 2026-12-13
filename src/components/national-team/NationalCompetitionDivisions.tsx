@@ -62,7 +62,22 @@ interface BrowserStanding {
   is_mine: boolean
 }
 
+interface KnockoutNode {
+  round_no: number
+  match_no: number
+  fixture_id: string | null
+  resolved: boolean
+  winner_association_id: string | null
+  home_association_id: string | null
+  home_name: string | null
+  home_country_code: string | null
+  away_association_id: string | null
+  away_name: string | null
+  away_country_code: string | null
+}
+
 interface DivisionBrowser {
+  knockout_nodes?: KnockoutNode[]
   available: boolean
   world: 'ATP' | 'WTA'
   season_number: number
@@ -206,6 +221,31 @@ function roundFixtures(browser: DivisionBrowser, round: BracketRound) {
 }
 
 function buildRoundMatches(browser: DivisionBrowser, round: BracketRound): BracketMatch[] {
+  // Persisted draw positions take precedence over projected participants and fixture sorting.
+  if (browser.knockout_nodes?.length) {
+    const roundNo = KNOCKOUT_ROUNDS.findIndex(item => item.code === round.code) + 1
+    const nodes = new Map(browser.knockout_nodes.filter(node => node.round_no === roundNo).map(node => [node.match_no, node]))
+    return Array.from({ length: round.matches }, (_, index) => {
+      const node = nodes.get(index + 1)
+      const fixture = node?.fixture_id ? browser.fixtures.find(item => item.fixture_id === node.fixture_id) : undefined
+      const team = (side: 'home' | 'away'): BracketTeam => {
+        if (fixture) return fixtureTeam(fixture, side, browser.my_association_id)
+        if (!node) return placeholderTeam()
+        const id = side === 'home' ? node.home_association_id : node.away_association_id
+        const name = side === 'home' ? node.home_name : node.away_name
+        const country = side === 'home' ? node.home_country_code : node.away_country_code
+        if (!id) return { name: node.resolved ? (node.winner_association_id ? 'BYE' : 'Empty') : 'TBD' }
+        return {
+          association_id: id,
+          name: nationalCountryName(country ?? '', name ?? ''),
+          country_code: country ?? undefined,
+          winner: node.winner_association_id === id,
+          is_mine: id === browser.my_association_id,
+        }
+      }
+      return { id: node?.fixture_id ?? `${round.code}-${index}`, team1: team('home'), team2: team('away'), status: fixture?.status }
+    })
+  }
   const fixtures = roundFixtures(browser, round)
   const selectedCode = browser.selected_division.division_code
   const selectedFeedsRound =
