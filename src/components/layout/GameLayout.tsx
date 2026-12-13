@@ -13,6 +13,8 @@ import { readSidebarCollapsed, saveSidebarCollapsed } from '../../lib/sidebarPre
 import { supabase } from '../../lib/supabase'
 import EarnCoinsDialog from '../rewards/EarnCoinsDialog'
 import GameFooter from './GameFooter'
+import { FinancialRecoveryBanner } from '../finance/FinancialRecoveryPanel'
+import '../../styles/financial-recovery.css'
 import GameHeader from './GameHeader'
 import GameSidebar from './GameSidebar'
 import GuestExpiryNotice from '../guest/GuestExpiryNotice'
@@ -99,6 +101,7 @@ export default function GameLayout({ title, subtitle, children }: GameLayoutProp
           data-tutorial-page-content
           data-tutorial-page-title={title}
         >
+          <FinancialRecoveryBanner />
           {children}
         </main>
 
