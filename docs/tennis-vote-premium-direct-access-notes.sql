@@ -1,0 +1,32 @@
+-- TVC-004 review notes: three direct Premium predicates are not covered by the
+-- central helper. These are explicit reviewed source edits, not a migration.
+-- During TVC-006 extract the complete current definitions, check that each
+-- anchor appears exactly once, preserve all function attributes and ACLs,
+-- and run the original full integration tests before producing a migration.
+--
+-- public.ensure_private_life_starter_home_v1(uuid)
+-- Existing paid membership OR welcome trial predicate ends in:
+--     ) into v_is_premium;
+-- Replace with:
+--     ) or tennis_vote_private.has_earned_premium(v_player.owner_user_id) into v_is_premium;
+--
+-- public.process_premium_tournament_watch_openings_v1()
+-- Existing eligibility clause ends in:
+--     where tr.user_id=p.owner_user_id and tr.expires_at>now()))
+-- Replace with:
+--     where tr.user_id=p.owner_user_id and tr.expires_at>now())
+--     or tennis_vote_private.has_earned_premium(p.owner_user_id))
+--
+-- public.process_private_life_running_costs_to_current_v1()
+-- Existing eligibility clause includes:
+--     where tr.user_id=pl.owner_user_id and tr.expires_at>now()
+--   )
+-- Replace with:
+--     where tr.user_id=pl.owner_user_id and tr.expires_at>now()
+--   ) or tennis_vote_private.has_earned_premium(pl.owner_user_id)
+--
+-- These preserve existing player filters and trial/paid behavior; do not
+-- replace other predicates, alter any billing logic, or change grants.
+-- Original trial expiry notices also need earned-aware handling in TVC-005:
+-- avoid an expiry message claiming access is locked while earned access
+-- is active; keep the original trial duration, claim history and flags.
