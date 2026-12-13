@@ -12,18 +12,17 @@ insert into public.tennis_vote_premium_awards_v1(user_id,earned_on) values
  ('00000000-0000-4000-8000-000000000001',current_date),
  ('00000000-0000-4000-8000-000000000001',current_date+30);
 reset role;
+-- Suppress the notification trigger only for the synthetic time travel.
+alter table public.tennis_vote_premium_awards_v1 disable trigger tennis_vote_award_notice_v1;
 update public.tennis_vote_premium_awards_v1 set active_since=now()-interval '2 days',
  accounted_through=now()-interval '2 days' where user_id='00000000-0000-4000-8000-000000000001' and active_since is not null;
--- A paid day occurred and ended; the welcome trial overlaps its final half day
--- and ends 6 hours later. Total coverage 30 hours, uncovered time 18 hours.
+alter table public.tennis_vote_premium_awards_v1 enable trigger tennis_vote_award_notice_v1;
+-- Paid coverage overlaps an existing seven-day trial. Count the union, not the sum.
 insert into tennis_vote_private.membership_coverage_events_v1(user_id,observed_at,covers,covered_until) values
  ('00000000-0000-4000-8000-000000000001',now()-interval '36 hours',true,now()-interval '12 hours'),
  ('00000000-0000-4000-8000-000000000001',now()-interval '12 hours',false,null);
 insert into public.tennis_premium_trials_v1(user_id,started_at,expires_at)
  values('00000000-0000-4000-8000-000000000001',now()-interval '7 days 6 hours',now()-interval '6 hours');
--- Model a trial that was truncated at the first successful invoice in its history.
--- The original fixture has a seven-day trial invariant; to make a bounded 18-hour
--- trial segment inside this window we instead clip the test calculation's window.
 -- Actual union for the above rows is 42 hours, so six uncovered hours.
 set local role service_role;
 do $test$
