@@ -5,6 +5,7 @@ on:
     paths:
       - 'docs/tennis-vote-*-review.sql'
       - 'tests/tennis-vote-*.sql'
+      - 'tests/tennis-vote-concurrency.sh'
       - 'tests/tennisVote*.test.mjs'
       - 'supabase/functions/tennis-vote-claim/**'
       - 'src/components/layout/TennisVotePreview.tsx'
@@ -45,6 +46,8 @@ jobs:
       - name: Apply exact synthetic fixture, candidate engine, and transaction checks
         run: |
           psql -h 127.0.0.1 -U postgres -d tennis_vote_fixture -v ON_ERROR_STOP=1 -f tests/tennis-vote-fixture.sql -f tests/tennis-vote-premium-fixture.sql -f tests/tennis-vote-notifications-fixture.sql -f docs/tennis-vote-engine-review.sql -f docs/tennis-vote-premium-review.sql -f docs/tennis-vote-premium-access-review.sql -f docs/tennis-vote-notifications-review.sql -f tests/tennis-vote-engine-smoke.sql -f tests/tennis-vote-premium-smoke.sql -f tests/tennis-vote-notifications-smoke.sql
+      - name: Concurrent duplicate claim and wallet settlement
+        run: bash tests/tennis-vote-concurrency.sh
   frontend:
     runs-on: ubuntu-latest
     steps:
