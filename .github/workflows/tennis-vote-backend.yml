@@ -1,0 +1,34 @@
+name: Tennis vote engine disposable SQL (no deploy)
+on:
+  push:
+    branches: [feat/tennis-vote-backend]
+    paths:
+      - 'docs/tennis-vote-engine-review.sql'
+      - 'tests/tennis-vote-*.sql'
+      - '.github/workflows/tennis-vote-backend.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sql:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local_test_only
+          POSTGRES_DB: tennis_vote_fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      PGPASSWORD: local_test_only
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply exact synthetic fixture, candidate engine, and transaction checks
+        run: |
+          psql -h 127.0.0.1 -U postgres -d tennis_vote_fixture -v ON_ERROR_STOP=1 -f tests/tennis-vote-fixture.sql -f docs/tennis-vote-engine-review.sql -f tests/tennis-vote-engine-smoke.sql
