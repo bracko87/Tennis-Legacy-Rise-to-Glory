@@ -1,0 +1,80 @@
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Check, Clock3, ExternalLink, ThumbsUp, X } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { TENNIS_FACEBOOK_URL } from '../../lib/communityLinks'
+import { VOTE_SITES, DAILY_PROVIDERS } from '../../lib/tennisVoteSites.mjs'
+import { initialSimulation, loadSimulation, storageKey, reconcile, startVote, confirmVote, isDone, startedAt, WAIT, RATING_INTERVAL } from '../../lib/tennisVoteSimulation.mjs'
+import { tennisVoteCopy } from '../../i18n/tennisVoteCopy.mjs'
+import '../../styles/tennis-vote-preview.css'
+
+declare const __TL_VOTE_PREVIEW__: boolean
+export function isTennisVotePreview() {
+  return typeof __TL_VOTE_PREVIEW__ !== 'undefined' && __TL_VOTE_PREVIEW__ &&
+    typeof window !== 'undefined' && ['localhost','127.0.0.1','[::1]'].includes(window.location.hostname)
+}
+
+export default function TennisVotePreview({accountId,guest}:{accountId:string;guest:boolean}) {
+  const { i18n } = useTranslation()
+  const lang = (i18n.resolvedLanguage || 'en').split('-')[0] as keyof typeof tennisVoteCopy
+  const c = tennisVoteCopy[lang] || tennisVoteCopy.en
+  const [now,setNow] = useState(Date.now)
+  const [sim,setSim] = useState(()=>loadSimulation(window.localStorage,accountId,Date.now()))
+  const [open,setOpen] = useState(false)
+  const [openLinks,setOpenLinks] = useState(false)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  useEffect(()=>{
+    try { window.localStorage.setItem(storageKey(accountId),JSON.stringify(sim)) } catch {}
+  },[accountId,sim])
+  useEffect(()=>{
+    if(!open)return
+    const node=dialog.current
+    node?.showModal()
+    const timer=window.setInterval(()=>{const t=Date.now();setNow(t);setSim(s=>reconcile(s,t))},1000)
+    return ()=>{window.clearInterval(timer);if(node?.open)node.close()}
+  },[open])
+  function show(){
+    const t=Date.now();setNow(t);setSim(s=>reconcile(s,t));setOpen(true)
+  }
+  function start(site:typeof VOTE_SITES[number]){
+    const t=Date.now(), next=startVote(sim,site.id,t)
+    if(guest||site.role==='disabled'||next===sim||startedAt(next,site.id)===null)return
+    if(openLinks)window.open(site.url,'_blank','noopener,noreferrer')
+    setNow(t);setSim(s=>startVote(s,site.id,t))
+  }
+  function claim(id:string){
+    if(guest)return
+    const t=Date.now();setNow(t);setSim(s=>confirmVote(s,id,t))
+  }
+  const done=DAILY_PROVIDERS.filter(p=>isDone(sim,p,now)).length
+  return <>
+    <button ref={trigger} type="button" className="tlg-v4-header-action tlg-vote-trigger" onClick={show} aria-label={c.title} title={c.title} aria-haspopup="dialog"><ThumbsUp size={17}/><span>{c.title}</span></button>
+    {open&&createPortal(<dialog ref={dialog} className="tlg-vote-dialog" aria-labelledby="tlg-vote-title" onClose={()=>{setOpen(false);trigger.current?.focus()}}>
+      <header className="tlg-vote-heading"><span className="tlg-vote-mark"><ThumbsUp size={25}/></span><div><h2 id="tlg-vote-title">{c.title}</h2><p>{c.subtitle}</p></div><button autoFocus type="button" className="tlg-vote-close" aria-label={c.close} onClick={()=>dialog.current?.close()}><X size={21}/></button></header>
+      <div className="tlg-vote-body">
+        <section className="tlg-vote-card">
+          <h3>{c.heading}</h3><p>{c.rules}</p><p className="tlg-vote-preview-note" role="status">{c.preview}</p>
+          {guest?<p>{c.guest}</p>:!sim.accepted?<div className="tlg-vote-consent"><p>{c.consent}</p><button type="button" className="tlg-vote-start" onClick={()=>setSim(s=>({...s,accepted:true}))}>{c.accept}</button></div>:<p className="tlg-vote-accepted">{c.accepted}</p>}
+          <div className="tlg-vote-stats">{[[c.wallet,sim.wallet+' Coins'],[c.pending,sim.pendingCoins+' Coins'],[c.daily,done+' / '+DAILY_PROVIDERS.length],[c.premium,sim.limitedPremiumDays+' '+c.days]].map(([label,value])=><div key={label}><small>{label}</small><strong>{value}</strong></div>)}</div>
+          <h3>{c.week} · {sim.cycle} / 7</h3>
+          <div className="tlg-vote-days">{[1,2,3,4,5,6,7].map(day=><div key={day} className={sim.cycle>=day?'is-done':''}>{c.day} {day}<strong>{day===2||day===4?'+3':day===7?'+4':'—'}</strong></div>)}</div>
+          <p>{c.weekly}</p><h3>{c.monthly} · {sim.streak} / 30</h3>
+          <progress value={sim.streak} max={30} aria-label={c.monthly}/><p>{c.total}</p><p>{c.secured}: {sim.monthlyPaid} Coins</p>
+          {!guest&&<div className="tlg-vote-test-controls"><label><input type="checkbox" checked={openLinks} onChange={e=>setOpenLinks(e.target.checked)}/>{c.openLinks}</label><button type="button" onClick={()=>setSim(s=>({...initialSimulation(),accepted:s.accepted}))}>{c.reset}</button></div>}
+        </section>
+        <a className="tlg-vote-card tlg-vote-facebook" href={TENNIS_FACEBOOK_URL} target="_blank" rel="noopener noreferrer"><span className="tlg-vote-facebook-icon">f</span><div><strong>{c.facebook}</strong><p>{c.facebookNote}</p></div><ExternalLink size={17}/></a>
+        <div className="tlg-vote-sites">{VOTE_SITES.map(site=>{
+          const completed=isDone(sim,site.id,now),t=startedAt(sim,site.id),remaining=t===null?0:Math.max(0,Math.ceil((t+WAIT-now)/1000))
+          const disabled=site.role==='disabled'
+          return <article className={'tlg-vote-row'+(disabled?' is-disabled':'')} key={site.id}>
+            <span className="tlg-vote-site-icon"><img alt="" src={'https://www.google.com/s2/favicons?sz=64&domain='+encodeURIComponent(new URL(site.url).hostname)} onError={e=>{e.currentTarget.style.display='none'}}/><span aria-hidden="true">{site.name.slice(0,2)}</span></span>
+            <div className="tlg-vote-site-name"><strong>{site.name}</strong><small>{disabled?c.disabled:site.role==='optional'?c.optional:c.self}</small></div>
+            <div className="tlg-vote-interval"><Clock3 size={15}/><span>{site.role==='daily'?c.dailyLimit:c.cooldown}</span></div>
+            <div className="tlg-vote-action">{disabled?<button disabled type="button">{c.disabled}</button>:guest?<a className="tlg-vote-start" href={site.url} target="_blank" rel="noopener noreferrer">{c.start}<ExternalLink size={14}/></a>:completed?<div className="tlg-vote-completed" role="status"><span className="tlg-vote-check"><Check size={26} strokeWidth={3}/></span><div><strong>{c.thanks}</strong><small>{site.role==='optional'?c.next+' '+new Date(sim.optional.confirmedAt+RATING_INTERVAL).toLocaleDateString(i18n.language):c.tomorrow}</small></div></div>:t!==null?<button type="button" disabled={remaining>0} className={remaining?'tlg-vote-start':'tlg-vote-confirm'} onClick={()=>claim(site.id)}>{remaining?remaining+'s':<><Check size={17}/>{openLinks?c.confirm:c.localConfirm}</>}</button>:<button type="button" className="tlg-vote-start" disabled={!sim.accepted} onClick={()=>start(site)}>{c.start}<ExternalLink size={14}/></button>}</div>
+          </article>
+        })}</div>
+      </div>
+    </dialog>,document.body)}
+  </>
+}
