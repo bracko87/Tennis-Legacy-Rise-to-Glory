@@ -5,6 +5,13 @@ on:
     paths:
       - 'docs/tennis-vote-*-review.sql'
       - 'tests/tennis-vote-*.sql'
+      - 'tests/tennisVote*.test.mjs'
+      - 'supabase/functions/tennis-vote-claim/**'
+      - 'src/components/layout/TennisVotePreview.tsx'
+      - 'src/components/layout/GameHeader.tsx'
+      - 'src/components/admin/TennisVoteAdminPanel.tsx'
+      - 'src/pages/manager/AdminSystemHealth.tsx'
+      - 'src/i18n/tennisVoteLiveCopy.ts'
       - 'tests/premiumWelcomeTutorialPriority.test.mjs'
       - 'src/hooks/useCommerce.ts'
       - 'src/pages/manager/ProPackages.tsx'
@@ -49,5 +56,5 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - run: node --test tests/tennisVoteSimulation.test.mjs tests/premiumWelcomeTutorialPriority.test.mjs tests/premiumTrialLaunchDeferral.test.mjs
+      - run: node --test tests/tennisVoteEndpoint.test.mjs tests/tennisVoteSimulation.test.mjs tests/premiumWelcomeTutorialPriority.test.mjs tests/premiumTrialLaunchDeferral.test.mjs
       - run: npm run build
