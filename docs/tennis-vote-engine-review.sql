@@ -115,7 +115,7 @@ begin
    insert into public.tennis_vote_accounts_v1(user_id) values(p_user) on conflict do nothing;
  end if;
  select * into a from public.tennis_vote_accounts_v1 where user_id=p_user for update;
- if not found then return jsonb_build_object('status','ok','enrolled',false); end if;
+ if not found then return jsonb_build_object('status','ok','enrolled',false,'serverNow',v_now,'enabledProviders',coalesce((select jsonb_agg(provider order by provider) from public.tennis_vote_providers_v1 where enabled),'[]'::jsonb)); end if;
  if a.suspended then return jsonb_build_object('status','suspended','enrolled',true); end if;
  if a.last_completed<v_day-1 then
    update public.tennis_vote_accounts_v1 set cycle=0,streak=0,pending_coins=0,monthly_paid=0,last_completed=null
@@ -138,7 +138,7 @@ begin
        on conflict(user_id,provider) do update set token=gen_random_uuid(),started_at=excluded.started_at,claimed_at=null
        returning * into i;
      end if;
-     return jsonb_build_object('status','started','token',i.token,'claim_after',i.started_at+interval '30 seconds','expires_at',i.started_at+interval '30 minutes');
+     return jsonb_build_object('status','started','serverNow',v_now,'token',i.token,'claim_after',i.started_at+interval '30 seconds','expires_at',i.started_at+interval '30 minutes');
    end if;
    if p_confirmed is not true or p_token is null or i.token is distinct from p_token or i.claimed_at is not null then
      return jsonb_build_object('status','invalid_intent');
@@ -183,7 +183,7 @@ begin
    end if;
    v_result:='self_confirmed';
  end if;
- return jsonb_build_object('status',v_result,'enrolled',true,'cycle',a.cycle,'streak',a.streak,
+ return jsonb_build_object('status',v_result,'enrolled',true,'serverNow',v_now,'enabledProviders',coalesce((select jsonb_agg(provider order by provider) from public.tennis_vote_providers_v1 where enabled),'[]'::jsonb),'cycle',a.cycle,'streak',a.streak,
    'pendingCoins',a.pending_coins,'monthlyPaid',a.monthly_paid,'lastCompleted',a.last_completed,'paid',v_paid,
    'completed',coalesce((select jsonb_agg(provider order by provider) from public.tennis_vote_events_v1 where user_id=p_user and vote_day=v_day),'[]'::jsonb),
    'pendingIntents',coalesce((select jsonb_agg(jsonb_build_object('provider',provider,'token',token,'claim_after',started_at+interval '30 seconds','expires_at',started_at+interval '30 minutes')) from public.tennis_vote_intents_v1
