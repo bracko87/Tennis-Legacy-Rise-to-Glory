@@ -1,5 +1,5 @@
 // Real Auth/PostgREST and exact handler on disposable Supabase; Chromium mounts actual React UI.
-// Node hosts the handler for this test; the Deno runtime deployment wrapper is not exercised.
+// By default Node hosts the handler; TVC_EDGE_RUNTIME=1 exercises the actual local Deno wrapper.
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {createServer} from 'node:http';
@@ -18,6 +18,7 @@ const sandbox=resolve('.tennis-vote-auth-sandbox');
 if(!(await readFile(join(sandbox,'supabase/config.toml'),'utf8')).includes('project_id = "tennis_vote_auth_sandbox"'))throw Error('Wrong sandbox');
 const raw=execFileSync('supabase',['status','-o','env'],{cwd:sandbox,encoding:'utf8',stdio:['ignore','pipe','pipe']});
 const {origin,key}=parseStatus(raw);
+const realEdge=process.env.TVC_EDGE_RUNTIME==='1';
 const service=raw.split('\n').map(l=>l.trim()).find(l=>l.startsWith('SERVICE_ROLE_KEY='))?.slice('SERVICE_ROLE_KEY='.length).replace(/^["']|["']$/g,'');
 if(!service||JSON.parse(Buffer.from(service.split('.')[1],'base64url').toString('utf8')).role!=='service_role')throw Error('Missing local service JWT');
 const options={auth:{persistSession:false,autoRefreshToken:false},global:{fetch:(input,init)=>{if(new URL(typeof input==='string'?input:input.url).origin!==origin)throw Error('Nonlocal backend');return fetch(input,{...init,redirect:'error'})}}};
@@ -36,10 +37,25 @@ async function account(){
  const c=client(),s=await c.auth.signInWithPassword({email,password});if(s.error)throw Error('Local login failed');
  return {id,email,password,token:s.data.session.access_token,c};
 }
-async function request(token,body){const r=await handler(new Request('http://127.0.0.1:8002/functions/v1/tennis-vote-claim',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)}));return {http:r.status,...await r.json()}}
+async function request(token,body){
+ const req=new Request(origin+'/functions/v1/tennis-vote-claim',{method:'POST',headers:{Authorization:'Bearer '+token,apikey:key,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const r=realEdge?await fetch(req,{redirect:'error',signal:AbortSignal.timeout(20000)}):await handler(req);
+ return {http:r.status,...await r.json()};
+}
+async function waitForRealEdge(token){
+ if(!realEdge)return;
+ for(let i=0;i<30;i++){
+  try{const r=await request(token,{action:'status'});if(r.http===200&&r.status==='disabled')return;}catch{}
+  await new Promise(resolve=>setTimeout(resolve,2000));
+ }
+ throw Error('Actual local Edge Function never returned authenticated disabled status');
+}
 const dir=await mkdtemp(join(tmpdir(),'tvc-browser-'));let browser,server;
 try{
+ // Each pass uses new synthetic accounts; reset the fixture-only rollout to test fail-closed behavior.
+ sql("update public.tennis_vote_rollout_v1 set enabled=false; update public.tennis_vote_providers_v1 set enabled=false;");
  const a=await account(),b=await account();
+ await waitForRealEdge(a.token);
  assert.equal((await request(a.token,{action:'enroll',confirmed:true})).status,'disabled');
  assert.equal((await request('invalid',{action:'status'})).http,401);
  const guest=await client().auth.signInAnonymously();assert.ok(guest.data.session);assert.equal((await request(guest.data.session.access_token,{action:'status'})).http,403);
@@ -68,7 +84,7 @@ try{
  const ctx=await browser.newContext({serviceWorkers:'block'});
  await ctx.route('**/*',async route=>{
   const u=new URL(route.request().url());
-  if(u.origin===origin&&u.pathname==='/functions/v1/tennis-vote-claim'){
+  if(!realEdge&&u.origin===origin&&u.pathname==='/functions/v1/tennis-vote-claim'){
    const rq=route.request(),headers=await rq.allHeaders();headers.origin=base;
    const reply=await handler(new Request(rq.url(),{method:rq.method(),headers,body:rq.postData()??undefined}));
    return route.fulfill({status:reply.status,headers:Object.fromEntries(reply.headers),body:await reply.text()});
@@ -101,5 +117,6 @@ try{
  assert.equal((await request(a.token,{action:'status'})).status,'suspended');
  assert.equal((await request(b.token,{action:'admin_suspend',target:a.id,suspended:false,reason:'CI restore'})).changed,true);
  console.log('PASS real JWT administrator suspension and restoration');
+ console.log(realEdge?'PASS exact Deno Edge wrapper via local Supabase gateway':'PASS Node-hosted exact handler baseline');
 }catch(e){console.error('FAIL TVC disposable acceptance:',String(e.message).replace(/eyJ[A-Za-z0-9._-]+/g,'[redacted]').replace(/https?:\/\/\S+/g,'[url]'));process.exitCode=1}
 finally{if(browser)await browser.close();if(server)await new Promise(r=>server.close(r));await rm(dir,{recursive:true,force:true})}

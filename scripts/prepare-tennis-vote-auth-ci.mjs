@@ -33,4 +33,8 @@ const dir=path.join(target,'supabase','migrations');fs.mkdirSync(dir,{recursive:
 fs.writeFileSync(path.join(target,'supabase','config.toml'),config);
 fs.writeFileSync(path.join(dir,'20261213000000_fixture.sql'),[base,premium,notices,original,extra].join('\n'));
 fs.writeFileSync(path.join(dir,'20261213000001_vote.sql'),read('docs/tennis-vote-release-candidate.sql'));
-console.log('Prepared isolated actual Auth and candidate SQL fixture');
+const functionDir=path.join(target,'supabase','functions','tennis-vote-claim');
+fs.mkdirSync(functionDir,{recursive:true});
+for(const name of ['index.ts','handler.mjs'])fs.copyFileSync(path.join('supabase','functions','tennis-vote-claim',name),path.join(functionDir,name));
+fs.writeFileSync(path.join(target,'supabase','.env.tvc-local'),'TENNIS_VOTE_ALLOW_LOCAL=true\n');
+console.log('Prepared isolated actual Auth, candidate SQL fixture and exact Edge Function source');
