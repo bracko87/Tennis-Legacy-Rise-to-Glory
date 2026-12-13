@@ -60,6 +60,8 @@ const esbuildOpts = {
   // esbuild substitutes these at compile time, without browser-exposed secrets.
   define: {
     __TL_VOTE_PREVIEW__: JSON.stringify(!isProd),
+    // Do not call the earned Premium API before the verified backend rollout.
+    __TL_VOTE_REWARDS__: JSON.stringify(false),
     __TL_GAME_VERSION__: JSON.stringify(gameVersion.version),
     __TL_GAME_VERSION_LABEL__: JSON.stringify(gameVersion.label),
     __TL_GAME_BUILD_COMMIT__: JSON.stringify(gameVersion.commit),
