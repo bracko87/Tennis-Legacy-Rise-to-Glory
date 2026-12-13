@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'experiments/project-ace-live-candidate/sql/**'
+      - 'supabase/migrations/**'
       - '.github/workflows/ace-full-schema-review.yml'
   workflow_dispatch:
 
@@ -26,6 +27,11 @@ jobs:
           test "$(grep -E '^project_id = ' supabase/config.toml)" = 'project_id = "tennis_legacy_local"'
           # CLI 2.95.4 predates the local_smtp rename. Adapt only the disposable checkout.
           sed -i 's/^\[local_smtp\]$/[inbucket]/' supabase/config.toml
+          # Only the disposable checkout receives this synthetic test-data prerequisite.
+          # The original versioned SQL remains unchanged; do not treat fixture replay as clean replay.
+          fixture=supabase/migrations/20260903152930_ace_ci_historical_fixture.sql
+          test ! -e "$fixture"
+          { printf "%s\n" "SET LOCAL ace.local_historical_replay = 'fixture-ci-only';"; cat experiments/project-ace-live-candidate/tests/historical-palm-replay-fixture.sql; } > "$fixture"
           supabase start
       - name: Install disabled candidate only if local schema matches original fingerprints
         env:
