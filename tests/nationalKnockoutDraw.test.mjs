@@ -19,3 +19,26 @@ for (const capacity of [8, 16, 32]) {
 test('invalid knockout capacity is rejected', () => {
   for (const capacity of [0,1,3,6,NaN]) assert.throws(() => nationalKnockoutSeedOrder(capacity), RangeError)
 })
+
+test('all incomplete 32-team draws require exactly entrants minus one played ties', () => {
+  for (let count = 0; count <= 32; count++) {
+    let row = nationalKnockoutSeedOrder(32).map(seed => seed <= count ? seed : null)
+    let played = 0
+    let finalists = null
+    for (let round = 1; round <= 5; round++) {
+      const next = []
+      for (let i=0; i<row.length; i+=2) {
+        const [left,right] = row.slice(i,i+2)
+        if (left !== null && right !== null) {
+          played++
+          if (round === 5) finalists = [left,right]
+        }
+        next.push(left === null ? right : right === null ? left : Math.min(left,right))
+      }
+      row = next
+    }
+    assert.equal(played, Math.max(0,count-1))
+    assert.equal(row[0], count ? 1 : null)
+    if (count >= 2) assert.deepEqual(finalists.sort((a,b)=>a-b), [1,2])
+  }
+})
