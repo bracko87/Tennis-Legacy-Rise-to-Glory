@@ -1,5 +1,6 @@
 -- Disposable fixture for exact original source; all writes rolled back.
 begin;
+alter table public.billing_transactions add column created_at timestamptz default now();
 alter table public.players add column country_code text default 'DE', add column home_city text default 'Test City', add column world text default 'test', add column moderation_status text default 'approved', add column created_at timestamptz default now();
 alter table control_center_private.tennis_premium_launch_control_v1 add column scheduled_at timestamptz default now()-interval '10 days';
 update control_center_private.tennis_premium_launch_control_v1 set unpaused_at=now()-interval '10 days';
@@ -650,4 +651,22 @@ do $$ declare v jsonb;begin
  if v->>'show_expired'<>'true' or public.has_active_premium_v1() then raise exception 'original expiry changed %',v; end if;
  if (select count(*) from public.user_notifications where notification_code='premium.trial.expired')<>1 then raise exception 'original notice missing'; end if;
 end $$;
+-- Final integrated candidate: verify the private history and cursor exist and
+-- the generated maintenance/reconciliation paths work, not only individual files.
+do $integrated$
+begin
+ if to_regclass('tennis_vote_private.trial_coverage_events_v1') is null
+ or to_regclass('tennis_vote_private.membership_coverage_events_v1') is null
+ or to_regprocedure('tennis_vote_private.prune_coverage_history_v1(integer)') is null then raise exception 'consolidated history components missing';end if;
+ if has_table_privilege('authenticated','tennis_vote_private.trial_coverage_events_v1','SELECT')
+ or has_table_privilege('authenticated','tennis_vote_private.membership_coverage_events_v1','SELECT')
+ or has_function_privilege('authenticated','tennis_vote_private.prune_coverage_history_v1(integer)','EXECUTE') then raise exception 'coverage history access leaked';end if;
+ if not exists(select 1 from public.tennis_vote_premium_awards_v1 where user_id='00000000-0000-4000-8000-000000000004' and remaining_seconds=864000 and active_since is not null and accounted_through is not null) then raise exception 'integrated trial handoff lost earned time';end if;
+end
+$integrated$;
+set local role service_role;
+select public.tennis_vote_maintenance_v1(200);
+select tennis_vote_private.prune_coverage_history_v1(200);
+reset role;
+
 rollback;

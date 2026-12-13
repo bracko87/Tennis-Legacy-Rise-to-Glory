@@ -6,6 +6,9 @@ BEGIN
  IF (SELECT md5(prosrc) FROM pg_proc WHERE oid=to_regprocedure('public.has_active_premium_v1()')) IS DISTINCT FROM '96ce8479fdb929d54509fa4d775bfe26' THEN
   RAISE EXCEPTION 'TVC source drift: has_active_premium_v1()';
  END IF;
+ IF NOT EXISTS (SELECT 1 FROM control_center_private.tennis_premium_launch_control_v1 WHERE id AND unpaused_at IS NOT NULL) THEN
+  RAISE EXCEPTION 'TVC requires the original welcome-trial launch gate to be open';
+ END IF;
  IF to_regnamespace('tennis_vote_private') IS NOT NULL OR to_regclass('public.tennis_vote_rollout_v1') IS NOT NULL THEN
   RAISE EXCEPTION 'TVC candidate already installed or partial installation detected';
  END IF;
@@ -1252,6 +1255,444 @@ begin
 end;
 $function$;
 -- END docs/tennis-vote-premium-direct-access-review.sql
+
+-- BEGIN docs/tennis-vote-membership-coverage-review.sql
+-- TVC-007 paid-coverage journal prototype, disposable testing only.
+-- NOT included in the release candidate yet. No billing/Stripe function changes.
+-- Observed transition time is the database clock at the successful row change.
+-- The writer deliberately never acquires the voting advisory lock or touches wallets/awards.
+create table tennis_vote_private.membership_coverage_events_v1 (
+ event_id bigint generated always as identity primary key,
+ user_id uuid not null references auth.users(id) on delete cascade,
+ observed_at timestamptz not null default clock_timestamp(),
+ covers boolean not null,
+ covered_until timestamptz,
+ check(covers or covered_until is null)
+);
+alter table tennis_vote_private.membership_coverage_events_v1 enable row level security;
+revoke all on tennis_vote_private.membership_coverage_events_v1 from public,anon,authenticated,service_role;
+revoke all on sequence tennis_vote_private.membership_coverage_events_v1_event_id_seq from public,anon,authenticated,service_role;
+create index tennis_vote_membership_coverage_lookup_v1 on tennis_vote_private.membership_coverage_events_v1(user_id,observed_at,event_id);
+
+-- Start observing current entitlements at installation, never infer an old
+-- activation time from started_at/current_period_start (which can be stale).
+insert into tennis_vote_private.membership_coverage_events_v1(user_id,covers,covered_until)
+ select user_id,true,current_period_end from public.premium_memberships
+ where plan_code='premium' and status='active'
+ and (current_period_end is null or current_period_end>clock_timestamp());
+
+create function tennis_vote_private.record_membership_coverage_v1()
+returns trigger language plpgsql security definer set search_path='' as $record$
+declare
+ old_covers boolean:=false;
+ new_covers boolean:=false;
+ old_end timestamptz;
+ new_end timestamptz;
+ u uuid;
+begin
+ if tg_op<>'INSERT' then
+   old_covers:=coalesce(old.plan_code='premium' and old.status='active',false);
+   if old_covers then old_end:=old.current_period_end;end if;
+ end if;
+ if tg_op<>'DELETE' then
+   new_covers:=coalesce(new.plan_code='premium' and new.status='active',false);
+   if new_covers then new_end:=new.current_period_end;end if;
+   u:=new.user_id;
+ else
+   u:=old.user_id;
+ end if;
+ -- A change of owner is not part of the production membership contract.
+ -- Still record the old owner's termination defensively without mutating billing.
+ if tg_op='UPDATE' and old.user_id is distinct from new.user_id then
+   if old_covers and exists(select 1 from auth.users where id=old.user_id) then
+     insert into tennis_vote_private.membership_coverage_events_v1(user_id,covers)
+     values(old.user_id,false);
+   end if;
+   old_covers:=false;old_end:=null;
+ end if;
+ if old_covers is not distinct from new_covers and old_end is not distinct from new_end then
+   return null;
+ end if;
+ -- Cascading account erasure must not recreate coverage history.
+ if not exists(select 1 from auth.users where id=u) then return null;end if;
+ insert into tennis_vote_private.membership_coverage_events_v1(user_id,covers,covered_until)
+ values(u,new_covers,new_end);
+ return null;
+end
+$record$;
+revoke all on function tennis_vote_private.record_membership_coverage_v1() from public,anon,authenticated,service_role;
+create trigger tennis_vote_membership_coverage_v1
+ after insert or update of user_id,plan_code,status,current_period_end or delete
+ on public.premium_memberships for each row
+ execute function tennis_vote_private.record_membership_coverage_v1();
+
+-- A private read-only helper calculates the disjoint paid/referral coverage
+-- inside a requested window, including a complete on/off cycle between cron runs.
+-- Rows are ordered by timestamp and identity, so multiple same-time events
+-- cannot double count; finite periods end even when no cancellation arrives.
+create function tennis_vote_private.membership_covered_seconds_v1(p_user uuid,p_from timestamptz,p_to timestamptz)
+returns numeric language sql stable security definer set search_path='' as $coverage$
+ with ordered as (
+  select observed_at,covers,covered_until,
+   lead(observed_at) over(order by observed_at,event_id) next_at
+  from tennis_vote_private.membership_coverage_events_v1
+  where user_id=p_user and observed_at<=p_to
+ ), clipped as (
+  select greatest(p_from,observed_at) lo,
+   least(p_to,coalesce(next_at,p_to),coalesce(covered_until,p_to)) hi
+  from ordered where covers
+ )
+ select case when p_user is null or p_from is null or p_to is null or p_to<=p_from then 0::numeric
+ else coalesce((select sum(extract(epoch from hi-lo)) from clipped where hi>lo),0::numeric) end;
+$coverage$;
+revoke all on function tennis_vote_private.membership_covered_seconds_v1(uuid,timestamptz,timestamptz) from public,anon,authenticated;
+grant execute on function tennis_vote_private.membership_covered_seconds_v1(uuid,timestamptz,timestamptz) to service_role;
+-- Do not wire into sync_premium until reconciliation has a proved commit-race
+-- strategy, trial overlap union, expiry recovery, cleanup and concurrent tests.
+-- END docs/tennis-vote-membership-coverage-review.sql
+
+-- BEGIN docs/tennis-vote-premium-reconciliation-review.sql
+-- TVC-007 isolated reconciliation candidate, NOT in generated release SQL.
+-- Requires membership coverage journal. Before release, award creation must follow
+-- wallet settlement (the previous engine inserts the day-30 award first).
+-- No additional history writes from Stripe, no replacement of billing functions.
+create or replace function tennis_vote_private.record_membership_coverage_v1()
+returns trigger language plpgsql security definer set search_path='' as $record$
+declare
+ old_covers boolean:=false;
+ new_covers boolean:=false;
+ old_end timestamptz;
+ new_end timestamptz;
+ u uuid;
+begin
+ if tg_op<>'INSERT' then
+   old_covers:=coalesce(old.plan_code='premium' and old.status='active',false);
+   if old_covers then old_end:=old.current_period_end;end if;
+ end if;
+ if tg_op<>'DELETE' then
+   new_covers:=coalesce(new.plan_code='premium' and new.status='active',false);
+   if new_covers then new_end:=new.current_period_end;end if;
+   u:=new.user_id;
+ else
+   u:=old.user_id;
+ end if;
+ -- Serialize the history boundary with reconciliation, not with voting or wallet locks.
+ if tg_op='UPDATE' and old.user_id is distinct from new.user_id then
+   perform pg_advisory_xact_lock(hashtextextended('tennis-vote-coverage-v1:'||least(old.user_id::text,new.user_id::text),0));
+   perform pg_advisory_xact_lock(hashtextextended('tennis-vote-coverage-v1:'||greatest(old.user_id::text,new.user_id::text),0));
+ else
+   perform pg_advisory_xact_lock(hashtextextended('tennis-vote-coverage-v1:'||u::text,0));
+ end if;
+ -- A change of owner is not part of the production membership contract.
+ -- Still record the old owner's termination defensively without mutating billing.
+ if tg_op='UPDATE' and old.user_id is distinct from new.user_id then
+   if old_covers and exists(select 1 from auth.users where id=old.user_id) then
+     insert into tennis_vote_private.membership_coverage_events_v1(user_id,covers)
+     values(old.user_id,false);
+   end if;
+   old_covers:=false;old_end:=null;
+ end if;
+ if old_covers is not distinct from new_covers and old_end is not distinct from new_end then
+   return null;
+ end if;
+ -- Cascading account erasure must not recreate coverage history.
+ if not exists(select 1 from auth.users where id=u) then return null;end if;
+ insert into tennis_vote_private.membership_coverage_events_v1(user_id,covers,covered_until)
+ values(u,new_covers,new_end);
+ return null;
+end
+$record$;
+
+alter table public.tennis_vote_premium_awards_v1 add column accounted_through timestamptz;
+update public.tennis_vote_premium_awards_v1 set accounted_through=active_since where active_since is not null;
+alter table public.tennis_vote_premium_awards_v1 add constraint tennis_vote_accounting_cursor_v1
+ check((active_since is null and accounted_through is null) or
+       (active_since is not null and accounted_through is not null and accounted_through>=active_since));
+
+-- Clip both paid coverage history and the original non-reserved trial to
+-- the accounting window, union them, and count each covered instant once.
+-- The trial row and first paid invoice date are existing authoritative data;
+-- historical trial rewrites / invoice commit races are a separate acceptance gate.
+create function tennis_vote_private.covered_seconds_v1(p_user uuid,p_from timestamptz,p_to timestamptz)
+returns numeric language sql stable security definer set search_path='' as $union$
+ with ordered as (
+  select observed_at,covers,covered_until,lead(observed_at) over(order by observed_at,event_id) next_at
+  from tennis_vote_private.membership_coverage_events_v1 where user_id=p_user and observed_at<=p_to
+ ), bounds as (
+  select greatest(p_from,observed_at) lo,least(p_to,coalesce(next_at,p_to),coalesce(covered_until,p_to)) hi
+  from ordered where covers
+  union all
+  select greatest(p_from,t.started_at),least(p_to,t.expires_at,coalesce((
+    select min(b.created_at) from public.billing_transactions b where b.user_id=p_user
+      and b.kind='premium_invoice' and b.status='paid'
+  ),p_to))
+  from public.tennis_premium_trials_v1 t where t.user_id=p_user and not t.reserved_for_launch
+ ), merged as (
+  select range_agg(case when hi>lo then tstzrange(lo,hi,'[)') else null end) ranges from bounds
+ )
+ select case when p_user is null or p_from is null or p_to is null or p_to<=p_from then 0::numeric
+ else coalesce((select sum(extract(epoch from upper(r)-lower(r))) from merged cross join lateral unnest(ranges) r),0::numeric) end;
+$union$;
+revoke all on function tennis_vote_private.covered_seconds_v1(uuid,timestamptz,timestamptz) from public,anon,authenticated;
+grant execute on function tennis_vote_private.covered_seconds_v1(uuid,timestamptz,timestamptz) to service_role;
+
+-- Only the committed paid-history writer and this reconciliation take the
+-- coverage lock. Reconciliation never waits on either advisory lock.
+-- This candidate is not yet a replacement for the release's award trigger.
+create or replace function tennis_vote_private.sync_premium(p_user uuid)
+returns void language plpgsql security invoker set search_path='' as $sync$
+declare
+ v_now timestamptz; v_block timestamptz; v_left numeric(15,6);
+ a public.tennis_vote_premium_awards_v1%rowtype;
+begin
+ if p_user is null then return;end if;
+ if not pg_try_advisory_xact_lock(hashtextextended('tennis-vote-v1:'||p_user::text,0)) then return;end if;
+ if not pg_try_advisory_xact_lock(hashtextextended('tennis-vote-coverage-v1:'||p_user::text,0)) then return;end if;
+ v_now:=clock_timestamp();
+ if not tennis_vote_private.is_eligible(p_user) then return;end if;
+ v_block:=tennis_vote_private.premium_block_start(p_user,v_now);
+ select * into a from public.tennis_vote_premium_awards_v1
+  where user_id=p_user and active_since is not null for update;
+ if found then
+   v_left:=greatest(0,a.remaining_seconds-greatest(0,extract(epoch from v_now-a.accounted_through)
+      -tennis_vote_private.covered_seconds_v1(p_user,a.accounted_through,v_now)));
+   if v_left=0 or v_block is not null then
+     update public.tennis_vote_premium_awards_v1 set remaining_seconds=v_left,
+       active_since=null,accounted_through=null,finished_at=case when v_left=0 then v_now else null end
+       where user_id=p_user and earned_on=a.earned_on;
+   else
+     -- Keep the activation identity unchanged: a reconciliation is not a new
+     -- award and must not emit a duplicate Premium-activated notice.
+     update public.tennis_vote_premium_awards_v1 set remaining_seconds=v_left,accounted_through=v_now
+       where user_id=p_user and earned_on=a.earned_on;
+     return;
+   end if;
+ end if;
+ if v_block is not null then return;end if;
+ select * into a from public.tennis_vote_premium_awards_v1 where user_id=p_user
+  and finished_at is null and active_since is null order by earned_on limit 1 for update;
+ if found then
+   update public.tennis_vote_premium_awards_v1 set active_since=v_now,accounted_through=v_now
+    where user_id=p_user and earned_on=a.earned_on;
+ end if;
+end
+$sync$;
+create or replace function tennis_vote_private.has_earned_premium(p_user uuid)
+returns boolean language sql stable security invoker set search_path='' as $access$
+ select exists(select 1 from public.tennis_vote_premium_awards_v1 a
+   where a.user_id=p_user and a.active_since is not null and a.active_since<=clock_timestamp()
+   and a.accounted_through+make_interval(secs=>a.remaining_seconds::double precision)>clock_timestamp());
+$access$;
+
+create or replace function public.get_my_tennis_vote_premium_v1()
+returns jsonb language sql stable security invoker set search_path='' as $status$
+ select jsonb_build_object(
+   'active',coalesce(bool_or(a.active_since<=clock_timestamp() and
+       a.accounted_through+make_interval(secs=>a.remaining_seconds::double precision)>clock_timestamp()),false),
+   'started_at',max(a.active_since) filter(where a.accounted_through+make_interval(secs=>a.remaining_seconds::double precision)>clock_timestamp()),
+   'expires_at',max(a.accounted_through+make_interval(secs=>a.remaining_seconds::double precision)) filter(where a.active_since is not null and a.accounted_through+make_interval(secs=>a.remaining_seconds::double precision)>clock_timestamp()),
+   'queued_seconds',coalesce(sum(a.remaining_seconds) filter(where a.active_since is null and a.finished_at is null),0)
+ ) from public.tennis_vote_premium_awards_v1 a where a.user_id=(select auth.uid());
+$status$;
+
+-- Reconcile even if an entire paid cycle ended between two runs.
+-- A skipped/busy account does not wait on a billing transaction.
+create or replace function public.tennis_vote_premium_maintenance_v1(p_limit integer default 200)
+returns integer language plpgsql security invoker set search_path='' as $maint$
+declare u uuid; v_count integer:=0; v_now timestamptz:=clock_timestamp();
+begin
+ for u in select distinct a.user_id from public.tennis_vote_premium_awards_v1 a
+ where a.finished_at is null and tennis_vote_private.is_eligible(a.user_id)
+ and ((a.active_since is not null and (
+    a.accounted_through+make_interval(secs=>a.remaining_seconds::double precision)<=v_now
+    or tennis_vote_private.premium_block_start(a.user_id,v_now) is not null
+    or tennis_vote_private.covered_seconds_v1(a.user_id,a.accounted_through,v_now)>0))
+  or (a.active_since is null and tennis_vote_private.premium_block_start(a.user_id,v_now) is null
+    and not exists(select 1 from public.tennis_vote_premium_awards_v1 current
+      where current.user_id=a.user_id and current.active_since is not null)))
+ order by a.user_id limit greatest(1,least(coalesce(p_limit,200),500))
+ loop
+   if pg_try_advisory_xact_lock(hashtextextended('tennis-vote-v1:'||u::text,0))
+      and pg_try_advisory_xact_lock(hashtextextended('tennis-vote-coverage-v1:'||u::text,0)) then
+     perform tennis_vote_private.sync_premium(u);v_count:=v_count+1;
+   end if;
+ end loop;
+ return v_count;
+end
+$maint$;
+-- END docs/tennis-vote-premium-reconciliation-review.sql
+
+-- BEGIN docs/tennis-vote-trial-coverage-review.sql
+-- TVC-007 trial history and retention review candidate. Disposable fixtures only.
+-- Requires membership coverage and cursor reconciliation prototypes.
+-- No changes to original billing, referral or trial functions.
+create table tennis_vote_private.trial_coverage_events_v1 (
+ event_id bigint generated always as identity primary key,
+ user_id uuid not null references auth.users(id) on delete cascade,
+ observed_at timestamptz not null default clock_timestamp(),
+ covers boolean not null,
+ covered_until timestamptz,
+ check(covers or covered_until is null)
+);
+alter table tennis_vote_private.trial_coverage_events_v1 enable row level security;
+revoke all on tennis_vote_private.trial_coverage_events_v1 from public,anon,authenticated,service_role;
+revoke all on sequence tennis_vote_private.trial_coverage_events_v1_event_id_seq from public,anon,authenticated,service_role;
+create index tennis_vote_trial_coverage_lookup_v1 on tennis_vote_private.trial_coverage_events_v1(user_id,observed_at,event_id);
+
+-- Store the effective entitlement as observed at a serialized write boundary.
+-- Never reinterpret older coverage using a newly edited trial date or a
+-- subsequently inserted invoice whose created_at predates its transaction.
+create function tennis_vote_private.snapshot_trial_coverage_v1(p_user uuid)
+returns void language plpgsql security definer set search_path='' as $snapshot$
+declare v_now timestamptz; v_covers boolean:=false; v_until timestamptz;
+ prior tennis_vote_private.trial_coverage_events_v1%rowtype;
+begin
+ if p_user is null then return;end if;
+ perform pg_advisory_xact_lock(hashtextextended('tennis-vote-coverage-v1:'||p_user::text,0));
+ if not exists(select 1 from auth.users where id=p_user) then return;end if;
+ v_now:=clock_timestamp();
+ select true,case when t.reserved_for_launch then null else t.expires_at end
+ into v_covers,v_until
+ from public.tennis_premium_trials_v1 t
+ where t.user_id=p_user
+ and not exists(select 1 from public.billing_transactions b where b.user_id=p_user
+   and b.kind='premium_invoice' and b.status='paid')
+ and ((t.reserved_for_launch and exists(select 1 from control_center_private.tennis_premium_launch_control_v1 c where c.id and c.unpaused_at is null))
+ or (not t.reserved_for_launch and t.expires_at>v_now));
+ v_covers:=coalesce(v_covers,false);
+ select * into prior from tennis_vote_private.trial_coverage_events_v1
+ where user_id=p_user order by observed_at desc,event_id desc limit 1;
+ if found and prior.covers is not distinct from v_covers and prior.covered_until is not distinct from v_until then return;end if;
+ if not found and not v_covers then return;end if;
+ insert into tennis_vote_private.trial_coverage_events_v1(user_id,observed_at,covers,covered_until)
+ values(p_user,v_now,v_covers,v_until);
+end
+$snapshot$;
+revoke all on function tennis_vote_private.snapshot_trial_coverage_v1(uuid) from public,anon,authenticated,service_role;
+
+create function tennis_vote_private.record_trial_coverage_v1()
+returns trigger language plpgsql security definer set search_path='' as $trial$
+begin
+ if tg_op='UPDATE' and old.user_id is distinct from new.user_id then
+   -- Lock affected identities in a deterministic order.
+   perform tennis_vote_private.snapshot_trial_coverage_v1(least(old.user_id,new.user_id));
+   perform tennis_vote_private.snapshot_trial_coverage_v1(greatest(old.user_id,new.user_id));
+ elsif tg_op='DELETE' then
+   perform tennis_vote_private.snapshot_trial_coverage_v1(old.user_id);
+ else
+   perform tennis_vote_private.snapshot_trial_coverage_v1(new.user_id);
+ end if;
+ return null;
+end
+$trial$;
+revoke all on function tennis_vote_private.record_trial_coverage_v1() from public,anon,authenticated,service_role;
+create trigger tennis_vote_trial_coverage_v1 after insert or update of user_id,started_at,expires_at,reserved_for_launch or delete
+ on public.tennis_premium_trials_v1 for each row execute function tennis_vote_private.record_trial_coverage_v1();
+
+-- A paid invoice is an independent condition of trial access. Defer the
+-- observation to transaction completion: Stripe writes its wallet and
+-- membership before this boundary. Do not lock coverage at invoice insertion.
+-- Existing writers must never force this constraint trigger to IMMEDIATE.
+create function tennis_vote_private.record_invoice_trial_coverage_v1()
+returns trigger language plpgsql security definer set search_path='' as $invoice$
+declare old_user uuid; new_user uuid;
+begin
+ if tg_op<>'INSERT' then
+  if old.kind='premium_invoice' and old.status='paid' then old_user:=old.user_id;end if;
+ end if;
+ if tg_op<>'DELETE' then
+  if new.kind='premium_invoice' and new.status='paid' then new_user:=new.user_id;end if;
+ end if;
+ if old_user is not null and new_user is not null and old_user<>new_user then
+  perform tennis_vote_private.snapshot_trial_coverage_v1(least(old_user,new_user));
+  perform tennis_vote_private.snapshot_trial_coverage_v1(greatest(old_user,new_user));
+ elsif coalesce(old_user,new_user) is not null then
+  perform tennis_vote_private.snapshot_trial_coverage_v1(coalesce(old_user,new_user));
+ end if;
+ return null;
+end
+$invoice$;
+revoke all on function tennis_vote_private.record_invoice_trial_coverage_v1() from public,anon,authenticated,service_role;
+create constraint trigger tennis_vote_invoice_trial_coverage_v1
+ after insert or update or delete on public.billing_transactions
+ deferrable initially deferred for each row execute function tennis_vote_private.record_invoice_trial_coverage_v1();
+
+-- Seed only existing trial state; earned awards begin after initial installation.
+-- The launch gate must be verified open before this candidate is integrated:
+-- a future global gate change without per-trial writes needs a separate journal.
+do $seed$
+declare u uuid;
+begin
+ for u in select user_id from public.tennis_premium_trials_v1 order by user_id loop
+  perform tennis_vote_private.snapshot_trial_coverage_v1(u);
+ end loop;
+end
+$seed$;
+
+create or replace function tennis_vote_private.covered_seconds_v1(p_user uuid,p_from timestamptz,p_to timestamptz)
+returns numeric language sql stable security definer set search_path='' as $union$
+ with events as (
+  select 1 stream,event_id,observed_at,covers,covered_until
+  from tennis_vote_private.membership_coverage_events_v1 where user_id=p_user and observed_at<=p_to
+  union all
+  select 2 stream,event_id,observed_at,covers,covered_until
+  from tennis_vote_private.trial_coverage_events_v1 where user_id=p_user and observed_at<=p_to
+ ), ordered as (
+  select *,lead(observed_at) over(partition by stream order by observed_at,event_id) next_at from events
+ ), bounds as (
+  select greatest(p_from,observed_at) lo,least(p_to,coalesce(next_at,p_to),coalesce(covered_until,p_to)) hi
+  from ordered where covers
+ ), merged as (
+  select range_agg(case when hi>lo then tstzrange(lo,hi,'[)') else null end) ranges from bounds
+ )
+ select case when p_user is null or p_from is null or p_to is null or p_to<=p_from then 0::numeric
+ else coalesce((select sum(extract(epoch from upper(r)-lower(r))) from merged cross join lateral unnest(ranges) r),0::numeric) end;
+$union$;
+
+-- Retain the most recent event at/before the oldest unreconciled award cursor
+-- for EACH stream. Never remove events after that boundary. Queued awards
+-- have no history dependency until they activate. Preserve a recent one-day
+-- buffer for operational diagnostics. Process bounded batches; never wait on
+-- either voting or coverage locks. No user-facing access to private history.
+create function tennis_vote_private.prune_coverage_history_v1(p_limit integer default 200)
+returns integer language plpgsql security definer set search_path='' as $prune$
+declare u uuid; cutoff timestamptz; n integer; total integer:=0;
+begin
+ for u in
+  with cursors as (
+   select user_id,min(accounted_through) boundary from public.tennis_vote_premium_awards_v1
+   where active_since is not null group by user_id
+  ), old_events as (
+   select e.user_id,1 stream from tennis_vote_private.membership_coverage_events_v1 e left join cursors c on c.user_id=e.user_id
+   where e.observed_at<least(clock_timestamp()-interval '1 day',coalesce(c.boundary,clock_timestamp()))
+   union all
+   select e.user_id,2 stream from tennis_vote_private.trial_coverage_events_v1 e left join cursors c on c.user_id=e.user_id
+   where e.observed_at<least(clock_timestamp()-interval '1 day',coalesce(c.boundary,clock_timestamp()))
+  )
+  select distinct user_id from old_events group by user_id,stream having count(*)>1
+  order by user_id limit greatest(1,least(coalesce(p_limit,200),500))
+ loop
+  if not pg_try_advisory_xact_lock(hashtextextended('tennis-vote-v1:'||u::text,0)) then continue;end if;
+  if not pg_try_advisory_xact_lock(hashtextextended('tennis-vote-coverage-v1:'||u::text,0)) then continue;end if;
+  select least(clock_timestamp()-interval '1 day',coalesce(min(accounted_through),clock_timestamp()))
+  into cutoff from public.tennis_vote_premium_awards_v1 where user_id=u and active_since is not null;
+  delete from tennis_vote_private.membership_coverage_events_v1 e
+   where e.user_id=u and e.observed_at<cutoff and e.event_id<>(select event_id
+    from tennis_vote_private.membership_coverage_events_v1 where user_id=u and observed_at<cutoff order by observed_at desc,event_id desc limit 1);
+  get diagnostics n=row_count;total:=total+n;
+  delete from tennis_vote_private.trial_coverage_events_v1 e
+   where e.user_id=u and e.observed_at<cutoff and e.event_id<>(select event_id
+    from tennis_vote_private.trial_coverage_events_v1 where user_id=u and observed_at<cutoff order by observed_at desc,event_id desc limit 1);
+  get diagnostics n=row_count;total:=total+n;
+ end loop;
+ return total;
+end
+$prune$;
+revoke all on function tennis_vote_private.prune_coverage_history_v1(integer) from public,anon,authenticated;
+grant execute on function tennis_vote_private.prune_coverage_history_v1(integer) to service_role;
+-- Still review-only. Prove deferred invoice ordering, rollback and concurrent
+-- trial/billing mutations before incorporating in release SQL or scheduling cleanup.
+-- END docs/tennis-vote-trial-coverage-review.sql
 
 -- Fail closed: verify initial installed state before the enclosing transaction commits.
 DO $postflight$
