@@ -670,6 +670,5 @@ select tennis_vote_private.prune_coverage_history_v1(200);
 reset role;
 
 -- Verification foundation is exercised against the integrated accounting candidate.
-\ir ../docs/tennis-vote-verified-receipts-review.sql
 \ir tennis-vote-verified-receipts-smoke.sql
 rollback;

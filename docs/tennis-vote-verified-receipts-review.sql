@@ -207,3 +207,43 @@ begin
 end
 $fn$;
 
+-- Do not reset streaks while verification is unconfigured; retain earned access and prune history safely.
+create or replace function public.tennis_vote_maintenance_v1(p_limit integer default 200)
+returns jsonb language plpgsql security invoker set search_path='' as $maint$
+declare u uuid; d date:=(clock_timestamp() at time zone 'UTC')::date;
+ lim integer:=greatest(1,least(coalesce(p_limit,200),500)); reset_count integer:=0; reminder_count integer:=0;
+ premium_count integer; history_count integer; notice_result jsonb; n integer;
+begin
+ if not pg_try_advisory_xact_lock(hashtextextended('tennis-vote-maintenance-v1',0)) then return jsonb_build_object('status','busy');end if;
+ perform 1 from public.tennis_vote_rollout_v1 where id for share;
+ perform 1 from public.tennis_vote_providers_v1 order by provider for share;
+ if exists(select 1 from public.tennis_vote_rollout_v1 where enabled)
+ and (select count(*) from public.tennis_vote_providers_v1 where required)=6
+ and not exists(select 1 from public.tennis_vote_providers_v1 where required and (not enabled or not verification_ready)) then
+  for u in select user_id from public.tennis_vote_accounts_v1 where not suspended and last_completed<d-1 order by last_completed,user_id limit lim
+  loop
+   if pg_try_advisory_xact_lock(hashtextextended('tennis-vote-v1:'||u::text,0)) then
+    update public.tennis_vote_accounts_v1 set cycle=0,streak=0,pending_coins=0,monthly_paid=0,last_completed=null
+    where user_id=u and not suspended and last_completed<d-1;
+    get diagnostics n=row_count; reset_count:=reset_count+n;
+   end if;
+  end loop;
+  if extract(hour from clock_timestamp() at time zone 'UTC')>=21 then
+   for u in select a.user_id from public.tennis_vote_accounts_v1 a where not a.suspended and a.streak>0 and a.last_completed=d-1
+    and not exists(select 1 from public.tennis_vote_notice_outbox_v1 o where o.user_id=a.user_id and o.event_key='tennis-vote:v1:reminder:'||d::text)
+    order by a.user_id limit lim
+   loop
+    if pg_try_advisory_xact_lock(hashtextextended('tennis-vote-v1:'||u::text,0)) then
+     if exists(select 1 from public.tennis_vote_accounts_v1 where user_id=u and not suspended and streak>0 and last_completed=d-1) then
+      perform tennis_vote_private.queue_notice(u,'reminder',d::text); reminder_count:=reminder_count+1;
+     end if;
+    end if;
+   end loop;
+  end if;
+ end if;
+ -- Earned Premium and committed notifications continue even when new votes are disabled.
+ premium_count:=public.tennis_vote_premium_maintenance_v1(lim);
+ history_count:=tennis_vote_private.prune_coverage_history_v1(lim);
+ notice_result:=public.tennis_vote_flush_notices_v1(lim);
+ return jsonb_build_object('status','ok','reset',reset_count,'reminders',reminder_count,'premium',premium_count,'coveragePruned',history_count,'notices',notice_result);
+end $maint$;
