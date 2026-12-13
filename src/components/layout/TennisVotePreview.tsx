@@ -21,7 +21,6 @@ export default function TennisVotePreview({accountId,guest}:{accountId:string;gu
   const [now,setNow] = useState(Date.now)
   const [sim,setSim] = useState(()=>loadSimulation(window.localStorage,accountId,Date.now()))
   const [open,setOpen] = useState(false)
-  const [openLinks,setOpenLinks] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   useEffect(()=>{
@@ -37,10 +36,11 @@ export default function TennisVotePreview({accountId,guest}:{accountId:string;gu
   function show(){
     const t=Date.now();setNow(t);setSim(s=>reconcile(s,t));setOpen(true)
   }
-  function start(site:typeof VOTE_SITES[number]){
+  function start(site:typeof VOTE_SITES[number], event: {preventDefault:()=>void}){
     const t=Date.now(), next=startVote(sim,site.id,t)
-    if(guest||site.role==='disabled'||next===sim||startedAt(next,site.id)===null)return
-    if(openLinks)window.open(site.url,'_blank','noopener,noreferrer')
+    if(guest||site.role==='disabled'||next===sim||startedAt(next,site.id)===null){event.preventDefault();return}
+    // Native anchor navigation opens the actual Tennis link on this click.
+    // Only the confirmation and reward accounting are simulated.
     setNow(t);setSim(s=>startVote(s,site.id,t))
   }
   function claim(id:string){
@@ -61,7 +61,7 @@ export default function TennisVotePreview({accountId,guest}:{accountId:string;gu
           <div className="tlg-vote-days">{[1,2,3,4,5,6,7].map(day=><div key={day} className={sim.cycle>=day?'is-done':''}>{c.day} {day}<strong>{day===2||day===4?'+3':day===7?'+4':'—'}</strong></div>)}</div>
           <p>{c.weekly}</p><h3>{c.monthly} · {sim.streak} / 30</h3>
           <progress value={sim.streak} max={30} aria-label={c.monthly}/><p>{c.total}</p><p>{c.secured}: {sim.monthlyPaid} Coins</p>
-          {!guest&&<div className="tlg-vote-test-controls"><label><input type="checkbox" checked={openLinks} onChange={e=>setOpenLinks(e.target.checked)}/>{c.openLinks}</label><button type="button" onClick={()=>setSim(s=>({...initialSimulation(),accepted:s.accepted}))}>{c.reset}</button></div>}
+          {!guest&&<div className="tlg-vote-test-controls"><button type="button" onClick={()=>setSim(s=>({...initialSimulation(),accepted:s.accepted}))}>{c.reset}</button></div>}
         </section>
         <a className="tlg-vote-card tlg-vote-facebook" href={TENNIS_FACEBOOK_URL} target="_blank" rel="noopener noreferrer"><span className="tlg-vote-facebook-icon">f</span><div><strong>{c.facebook}</strong><p>{c.facebookNote}</p></div><ExternalLink size={17}/></a>
         <div className="tlg-vote-sites">{VOTE_SITES.map(site=>{
@@ -71,7 +71,7 @@ export default function TennisVotePreview({accountId,guest}:{accountId:string;gu
             <span className="tlg-vote-site-icon"><img alt="" src={'https://www.google.com/s2/favicons?sz=64&domain='+encodeURIComponent(new URL(site.url).hostname)} onError={e=>{e.currentTarget.style.display='none'}}/><span aria-hidden="true">{site.name.slice(0,2)}</span></span>
             <div className="tlg-vote-site-name"><strong>{site.name}</strong><small>{disabled?c.disabled:site.role==='optional'?c.optional:c.self}</small></div>
             <div className="tlg-vote-interval"><Clock3 size={15}/><span>{site.role==='daily'?c.dailyLimit:c.cooldown}</span></div>
-            <div className="tlg-vote-action">{disabled?<button disabled type="button">{c.disabled}</button>:guest?<a className="tlg-vote-start" href={site.url} target="_blank" rel="noopener noreferrer">{c.start}<ExternalLink size={14}/></a>:completed?<div className="tlg-vote-completed" role="status"><span className="tlg-vote-check"><Check size={26} strokeWidth={3}/></span><div><strong>{c.thanks}</strong><small>{site.role==='optional'?c.next+' '+new Date(sim.optional.confirmedAt+RATING_INTERVAL).toLocaleDateString(i18n.language):c.tomorrow}</small></div></div>:t!==null?<button type="button" disabled={remaining>0} className={remaining?'tlg-vote-start':'tlg-vote-confirm'} onClick={()=>claim(site.id)}>{remaining?remaining+'s':<><Check size={17}/>{openLinks?c.confirm:c.localConfirm}</>}</button>:<button type="button" className="tlg-vote-start" disabled={!sim.accepted} onClick={()=>start(site)}>{c.start}<ExternalLink size={14}/></button>}</div>
+            <div className="tlg-vote-action">{disabled?<button disabled type="button">{c.disabled}</button>:guest?<a className="tlg-vote-start" href={site.url} target="_blank" rel="noopener noreferrer">{c.start}<ExternalLink size={14}/></a>:completed?<div className="tlg-vote-completed" role="status"><span className="tlg-vote-check"><Check size={26} strokeWidth={3}/></span><div><strong>{c.thanks}</strong><small>{site.role==='optional'?c.next+' '+new Date(sim.optional.confirmedAt+RATING_INTERVAL).toLocaleDateString(i18n.language):c.tomorrow}</small></div></div>:t!==null?<button type="button" disabled={remaining>0} className={remaining?'tlg-vote-start':'tlg-vote-confirm'} onClick={()=>claim(site.id)}>{remaining?remaining+'s':<><Check size={17}/>{c.confirm}</>}</button>:sim.accepted?<a className="tlg-vote-start" href={site.url} target="_blank" rel="noopener noreferrer" onClick={e=>start(site,e)}>{c.start}<ExternalLink size={14}/></a>:<button type="button" className="tlg-vote-start" disabled>{c.start}<ExternalLink size={14}/></button>}</div>
           </article>
         })}</div>
       </div>
