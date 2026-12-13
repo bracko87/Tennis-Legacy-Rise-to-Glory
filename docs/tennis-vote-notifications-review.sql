@@ -118,6 +118,8 @@ begin
   execute format('grant select,insert,update on public.%I to service_role',t);
  end loop;
 end $acl$;
+-- Audit entries are append-only for the service role.
+revoke update on public.tennis_vote_admin_audit_v1 from service_role;
 create function tennis_vote_private.queue_notice(p_user uuid,p_code text,p_key text)
 returns void language sql security invoker set search_path='' as $queue$
  insert into public.tennis_vote_notice_outbox_v1(user_id,code,event_key)
@@ -173,6 +175,15 @@ begin
    limit greatest(1,least(coalesce(p_limit,200),500)) for update skip locked
  loop
   begin
+   -- Do not deliver a stale reminder after a completed day or a suspension.
+   if n.code='reminder' and not exists(select 1 from public.tennis_vote_accounts_v1 a
+     where a.user_id=n.user_id and not a.suspended and a.streak>0
+     and a.last_completed=(now() at time zone 'UTC')::date-1
+     and n.event_key='tennis-vote:v1:reminder:'||(now() at time zone 'UTC')::date::text) then
+    update public.tennis_vote_notice_outbox_v1 set delivered_at=now(),last_error=null where user_id=n.user_id and event_key=n.event_key;
+    delivered:=delivered+1;
+    continue;
+   end if;
    select locale into lang from public.user_language_preferences where user_id=n.user_id;
    select * into c from public.tennis_vote_notice_copy_v1 where code=n.code and locale=coalesce(lang,'en');
    if not found then select * into strict c from public.tennis_vote_notice_copy_v1 where code=n.code and locale='en'; end if;
