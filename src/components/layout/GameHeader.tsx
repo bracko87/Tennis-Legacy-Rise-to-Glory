@@ -18,7 +18,7 @@ import useUnreadNotificationCount from '../../hooks/useUnreadNotificationCount'
 import { useLocalization } from '../../i18n/LocalizationProvider'
 import { supabase } from '../../lib/supabase'
 import CountryFlag from '../common/CountryFlag'
-import TennisVotePreview, { isTennisVotePreview } from './TennisVotePreview'
+import TennisVotePreview, { isTennisVotePreview, tennisVoteLiveEnabled } from './TennisVotePreview'
 
 export interface GameHeaderProps {
   title: string
@@ -208,7 +208,7 @@ export default function GameHeader({
           </button>
         )}
 
-        {user?.id && isTennisVotePreview() && <TennisVotePreview key={user.id} accountId={user.id} guest={Boolean(user.is_anonymous)} />}
+        {user?.id && (isTennisVotePreview() || tennisVoteLiveEnabled) && <TennisVotePreview key={user.id} accountId={user.id} guest={Boolean(user.is_anonymous)} />}
 
         {isPremium && (
           <button
