@@ -61,6 +61,8 @@ jobs:
         run: psql -h 127.0.0.1 -U postgres -d tennis_vote_fixture -v ON_ERROR_STOP=1 -f tests/tennis-vote-membership-coverage-smoke.sql
       - name: Premium coverage reconciliation prototype (isolated rollback)
         run: psql -h 127.0.0.1 -U postgres -d tennis_vote_fixture -v ON_ERROR_STOP=1 -f tests/tennis-vote-premium-reconciliation-smoke.sql
+      - name: Welcome trial history and safe retention prototype (isolated rollback)
+        run: psql -h 127.0.0.1 -U postgres -d tennis_vote_fixture -v ON_ERROR_STOP=1 -f tests/tennis-vote-trial-coverage-smoke.sql
       - name: Concurrent duplicate claim and wallet settlement
         run: bash tests/tennis-vote-concurrency.sh
       - name: Concurrent billing and day-30 Premium reward prototype
