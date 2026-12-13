@@ -6,6 +6,7 @@ on:
       - 'docs/tennis-vote-*-review.sql'
       - 'docs/tennis-vote-release-candidate.sql'
       - 'scripts/tennis-vote-release-candidate.mjs'
+      - 'scripts/tennis-vote-build-guard.mjs'
       - 'tests/tennis-vote-*.sql'
       - 'tests/tennis-vote-concurrency.sh'
       - 'tests/tennisVote*.test.mjs'
@@ -68,5 +69,5 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - run: node --test tests/tennisVoteEndpoint.test.mjs tests/tennisVoteSimulation.test.mjs tests/premiumWelcomeTutorialPriority.test.mjs tests/premiumTrialLaunchDeferral.test.mjs
+      - run: node --test tests/tennisVoteBuildGuard.test.mjs tests/tennisVoteEndpoint.test.mjs tests/tennisVoteSimulation.test.mjs tests/premiumWelcomeTutorialPriority.test.mjs tests/premiumTrialLaunchDeferral.test.mjs
       - run: npm run build

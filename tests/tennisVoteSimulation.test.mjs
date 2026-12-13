@@ -77,7 +77,7 @@ test('production disabled; preview never invokes backend commerce',()=>{
  assert.match(ui,/\['localhost','127.0.0.1','\[::1\]'\]/)
  assert.match(header,/isTennisVotePreview\(\).*key=\{user.id\}/)
  assert.doesNotMatch(ui.slice(ui.indexOf('function LocalVote('),ui.indexOf('function LiveVote(')),/supabase|\.rpc\(|functions.invoke|useCommerce/)
- assert.match(build,/__TL_VOTE_REWARDS__: JSON.stringify\(false\)/)
+ assert.match(build,/__TL_VOTE_REWARDS__: JSON.stringify\(voteLocal\)/)
  assert.match(ui,/useState\(false\)/)
  assert.doesNotMatch(ui,/openLinks|localConfirm/)
  assert.match(ui,/href=\{site.url\} target="_blank" rel="noopener noreferrer" onClick=\{e=>start\(site,e\)\}/)
