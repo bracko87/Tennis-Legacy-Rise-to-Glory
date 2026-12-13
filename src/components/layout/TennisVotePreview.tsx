@@ -107,7 +107,7 @@ function LiveVote({accountId,guest}:{accountId:string;guest:boolean}) {
   const request=useCallback(async(body:Record<string,unknown>)=>{
     const {data:session}=await supabase.auth.getSession()
     if(session.session?.user.id!==accountId)throw new Error('Session changed')
-    const {data,error}=await supabase.functions.invoke('tennis-vote-claim',{body})
+    const {data,error}=await supabase.functions.invoke('tennis-vote-claim',{body,headers:{Authorization:'Bearer '+session.session.access_token}})
     if(error||!data||typeof data.status!=='string')throw new Error('Unavailable')
     if(data.serverNow){offset.current=Date.parse(data.serverNow)-Date.now();setNow(Date.now()+offset.current)}
     return data
