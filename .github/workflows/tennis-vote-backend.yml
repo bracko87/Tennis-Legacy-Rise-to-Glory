@@ -10,6 +10,7 @@ on:
       - 'tests/tennis-vote-*.sql'
       - 'tests/tennis-vote-concurrency.sh'
       - 'tests/tennis-vote-premium-concurrency.sh'
+      - 'tests/tennis-vote-trial-concurrency.sh'
       - 'tests/tennisVote*.test.mjs'
       - 'supabase/functions/tennis-vote-claim/**'
       - 'src/components/layout/TennisVotePreview.tsx'
@@ -67,6 +68,8 @@ jobs:
         run: bash tests/tennis-vote-concurrency.sh
       - name: Concurrent billing and day-30 Premium reward prototype
         run: bash tests/tennis-vote-premium-concurrency.sh
+      - name: Concurrent first paid invoice and trial accounting prototype
+        run: bash tests/tennis-vote-trial-concurrency.sh
   frontend:
     runs-on: ubuntu-latest
     steps:

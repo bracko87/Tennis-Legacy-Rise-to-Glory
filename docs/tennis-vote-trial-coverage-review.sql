@@ -134,10 +134,15 @@ returns integer language plpgsql security definer set search_path='' as $prune$
 declare u uuid; cutoff timestamptz; n integer; total integer:=0;
 begin
  for u in
-  with old_events as (
-   select user_id,1 stream from tennis_vote_private.membership_coverage_events_v1 where observed_at<clock_timestamp()-interval '1 day'
+  with cursors as (
+   select user_id,min(accounted_through) boundary from public.tennis_vote_premium_awards_v1
+   where active_since is not null group by user_id
+  ), old_events as (
+   select e.user_id,1 stream from tennis_vote_private.membership_coverage_events_v1 e left join cursors c on c.user_id=e.user_id
+   where e.observed_at<least(clock_timestamp()-interval '1 day',coalesce(c.boundary,clock_timestamp()))
    union all
-   select user_id,2 stream from tennis_vote_private.trial_coverage_events_v1 where observed_at<clock_timestamp()-interval '1 day'
+   select e.user_id,2 stream from tennis_vote_private.trial_coverage_events_v1 e left join cursors c on c.user_id=e.user_id
+   where e.observed_at<least(clock_timestamp()-interval '1 day',coalesce(c.boundary,clock_timestamp()))
   )
   select distinct user_id from old_events group by user_id,stream having count(*)>1
   order by user_id limit greatest(1,least(coalesce(p_limit,200),500))
