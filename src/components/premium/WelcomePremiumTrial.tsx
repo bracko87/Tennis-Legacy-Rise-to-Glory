@@ -21,7 +21,7 @@ export default function WelcomePremiumTrial({
   const { t } = useTranslation()
   const { formatRealDate } = useLocalization()
   const navigate = useNavigate()
-  const { trial, isPaidPremium, loading, refresh } = useCommerce()
+  const { trial, isPaidPremium, isVotePremium, loading, refresh } = useCommerce()
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -32,7 +32,7 @@ export default function WelcomePremiumTrial({
 
   // A single commerce snapshot determines both the dialog and tutorial gate.
   // Layout effect publishes before the browser paints, including late refreshes.
-  const showNotice = !isPaidPremium && Boolean(trial?.show_welcome || trial?.show_expired)
+  const showNotice = !isPaidPremium && !isVotePremium && Boolean(trial?.show_welcome || trial?.show_expired)
   useLayoutEffect(() => {
     onBlockingChange(loading || showNotice || busy)
   }, [loading, showNotice, busy, onBlockingChange])
