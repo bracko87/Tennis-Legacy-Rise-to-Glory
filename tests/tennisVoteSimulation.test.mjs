@@ -69,7 +69,7 @@ test('all eight languages contain complete preview copy',()=>{
   assert.ok(Object.values(copy).every(v=>typeof v==='string'&&v.trim().length))
  }
 })
-test('production defaults off; preview never invokes backend commerce',()=>{
+test('production includes the real adapter; preview never invokes backend commerce',()=>{
  const ui=readFileSync(new URL('../src/components/layout/TennisVotePreview.tsx',import.meta.url),'utf8')
  const build=readFileSync(new URL('../scripts/build.mjs',import.meta.url),'utf8')
  const header=readFileSync(new URL('../src/components/layout/GameHeader.tsx',import.meta.url),'utf8')

@@ -1,7 +1,7 @@
 name: Tennis vote engine disposable SQL (no deploy)
 on:
   push:
-    branches: [feat/tennis-vote-backend]
+    branches: [feat/tennis-vote-backend, fix/tennis-vote-production-drop]
     paths:
       - 'docs/tennis-vote-*-review.sql'
       - 'docs/tennis-vote-release-candidate.sql'
@@ -83,7 +83,11 @@ jobs:
       - run: npm ci
       - run: node --test tests/tennisVoteBuildGuard.test.mjs tests/tennisVoteEndpoint.test.mjs tests/tennisVoteSimulation.test.mjs tests/premiumWelcomeTutorialPriority.test.mjs tests/premiumTrialLaunchDeferral.test.mjs
       - run: npm run build
-      - name: Compile explicit production voting adapter (no deployment)
+      - name: Verify ordinary uploadable dist includes the voting interface
+        run: node -e "const f=require('./dist/voting-release.json'); if(f.interfaceIncluded!==true || f.rewardsControlledByServer!==true) process.exit(1); console.log(f)"
+      - name: Compile emergency UI opt-out (no deployment)
         env:
-          TL_VOTE_RELEASE: '1'
-        run: npm run build
+          TL_VOTE_RELEASE: '0'
+        run: |
+          npm run build
+          node -e "if(require('./dist/voting-release.json').interfaceIncluded!==false) process.exit(1)"

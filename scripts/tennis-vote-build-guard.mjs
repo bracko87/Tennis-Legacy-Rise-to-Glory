@@ -11,12 +11,14 @@ export function tennisVoteLocalEnabled({production,requested,url,key}) {
  return true;
 }
 
-// Separate explicit release switch. This only exposes the real UI/API adapter;
-// it cannot turn on enrollment or rewards in the database.
+// The installed production adapter ships with every normal production build.
+// The database independently controls enrollment, confirmations and payouts.
+// Explicit 0 is an emergency UI-only opt-out. Local simulation stays isolated.
 export function tennisVoteReleaseEnabled({production,requested,localRequested,url,key}) {
- if (!requested) return false;
- if (requested!=='1'||!production||localRequested||url!=='https://cwfznmroiqcyhfkfcrow.supabase.co'||typeof key!=='string'||!/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)) {
-  throw Error('Tennis vote release requires the explicit production switch and locked public backend');
+ if (requested==='0') return false;
+ if (!production&&!requested) return false;
+ if ((requested&&requested!=='1')||!production||localRequested||url!=='https://cwfznmroiqcyhfkfcrow.supabase.co'||typeof key!=='string'||!/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)) {
+  throw Error('Tennis vote release requires the locked public production backend');
  }
  return true;
 }

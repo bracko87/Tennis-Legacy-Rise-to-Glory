@@ -8,10 +8,12 @@ test('production and remote backends refuse adapter activation',()=>{for(const o
 test('JWT must be anonymous, never service role',()=>{const token=role=>'eyJ.'+Buffer.from(JSON.stringify({role})).toString('base64url')+'.x';assert.equal(enabled({...local,key:token('anon')}),true);assert.throws(()=>enabled({...local,key:token('service_role')}))});
 
 const prod={production:true,requested:'1',url:'https://cwfznmroiqcyhfkfcrow.supabase.co',key:'sb_publishable_test'};
-test('production adapter stays off unless explicitly requested',()=>{
- assert.equal(release({...prod,requested:undefined}),false);
- assert.equal(release({...prod,requested:''}),false);
+test('ordinary production builds include the installed adapter; explicit opt-out only',()=>{
+ assert.equal(release({...prod,requested:undefined}),true);
+ assert.equal(release({...prod,requested:''}),true);
  assert.equal(release(prod),true);
+ assert.equal(release({...prod,requested:'0'}),false);
+ assert.equal(release({...prod,production:false,requested:undefined}),false);
 });
 test('release cannot use local, remote alternate, or secret backend configurations',()=>{
  for(const patch of [{production:false},{localRequested:'1'},{requested:'true'},{url:'http://127.0.0.1:54341'},{url:'https://other.supabase.co'},{url:prod.url+'/path'},{key:'sb_secret_test'},{key:'eyJ.fake.secret'},{key:''}])assert.throws(()=>release({...prod,...patch}));
