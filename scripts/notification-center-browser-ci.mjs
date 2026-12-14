@@ -11,8 +11,10 @@ const {chromium}=require('/tmp/tvc-browser-tools/node_modules/playwright')
 let server,browser
 try{
  await build({entryPoints:['tests/browser/notification-center-harness.tsx'],outfile:join(dir,'app.js'),bundle:true,format:'iife',jsx:'automatic',define:{__TL_VOTE_REWARDS__:'true',__TL_VOTE_PREVIEW__:'false'},loader:{'.css':'css'},logLevel:'warning',plugins:[{name:'isolated-fixture',setup(b){
-  b.onResolve({filter:/(AuthContext|useCommerce|useGuestTrialDisplay|useUnreadNotificationCount|LocalizationProvider|supabase)$/},()=>({path:resolve('tests/browser/notification-center-fixture.ts')}));
+  b.onResolve({filter:/(AuthContext|useCommerce|useGuestTrialDisplay|useUnreadNotificationCount|useGameClock|LocalizationProvider|supabase)$/},()=>({path:resolve('tests/browser/notification-center-fixture.ts')}));
   b.onResolve({filter:/GameLayout$/},()=>({path:resolve('tests/browser/notification-center-layout.tsx')}));
+  b.onResolve({filter:/(SeasonTransitionNotice|Season2Week1PreRegistration|RealWorldTennisNews)$/},()=>({path:'ignored-overview-extras',namespace:'fixture-null'}));
+  b.onLoad({filter:/.*/,namespace:'fixture-null'},()=>({contents:'export default function Placeholder(){return null}',loader:'js'}));
  }}]})
  server=createServer(async(req,res)=>{try{
   const path=new URL(req.url,'http://127.0.0.1').pathname
@@ -61,6 +63,11 @@ try{
  const tournament=page.locator('.tlg-notification-item').filter({hasText:'Main Draw accepted'})
  await tournament.locator('.tlg-notification-title-button').click()
  await tournament.locator('.tlg-notification-detail-actions').getByRole('button',{name:'Open preparation',exact:true}).waitFor()
+ const typography=await tournament.evaluate(el=>{
+  const selectors=['.tlg-notification-detail-copy > p','.tlg-notification-original p','.tlg-notification-next p','.tlg-notification-detail-grid dd','.tlg-notification-detail-grid dt','.tlg-notification-detail h4'];
+  return selectors.map(s=>{const node=el.querySelector(s);if(!node)throw Error('Missing typography sample '+s);const c=getComputedStyle(node);return [c.fontFamily,c.fontSize,c.lineHeight,c.color]})
+ })
+ assert.ok(typography.every(v=>JSON.stringify(v)===JSON.stringify(typography[1])),'all expanded notification text matches original event typography')
  await tournament.getByRole('button',{name:'Open preparation',exact:true}).click()
  await page.waitForURL(base+'/game/schedule?competition=20000000-0000-4000-8000-000000000002&prepare=1')
  await page.getByRole('link',{name:'Return to notifications'}).click()
@@ -78,6 +85,28 @@ try{
  await page.reload()
  await page.locator('.tlg-notification-item').first().locator('.tlg-notification-title-button').click()
  await page.getByRole('button',{name:'Abstimmungs-Challenge öffnen',exact:true}).waitFor()
+ await page.evaluate(()=>localStorage.setItem('tlg:locale','en'))
+ await page.setViewportSize({width:1440,height:1000})
+ await page.goto(base+'/game/overview-design-test')
+ const career=page.locator('.tlg-career-preview'),ranking=page.locator('.tlg-overview-ranking-protection'),next=page.locator('.tlg-overview-next-card-refined'),result=page.locator('.tlg-overview-result-card-refined')
+ await career.getByText('Zrenjanin,', {exact:false}).waitFor()
+ assert.equal(await career.locator('.tlg-career-facts.compact>div').count(),3)
+ assert.equal(await career.locator('a').getAttribute('href'),'/game/private-life')
+ const expand=ranking.locator('.tlg-overview-ranking-protection-toggle')
+ await expand.waitFor();assert.equal(await expand.getAttribute('aria-expanded'),'false')
+ await expand.click();await ranking.getByText('Fixture Ranking Tournament',{exact:true}).waitFor();assert.equal(await expand.getAttribute('aria-expanded'),'true')
+ await expand.click();await ranking.locator('.tlg-overview-ranking-protection-list').waitFor({state:'detached'})
+ await next.locator('.tlg-overview-tournament-facts-grid').getByText('$40,600',{exact:true}).waitFor()
+ await next.locator('.tlg-overview-live-countdown-value').getByText(/^00:06:00$/).waitFor()
+ assert.equal(await next.locator('.tlg-overview-upcoming-match-box').getAttribute('href'),'/game/tournaments/20000000-0000-4000-8000-000000000002/doubles')
+ assert.deepEqual(await next.locator('.tlg-overview-next-actions>a').evaluateAll(nodes=>nodes.map(a=>a.getAttribute('href'))),['/game/schedule','/game/calendar','/game/tournaments/20000000-0000-4000-8000-000000000002/doubles'])
+ await result.getByText('3-6',{exact:true}).waitFor();await result.getByText('2-6',{exact:true}).waitFor()
+ assert.equal(await result.locator('.tlg-overview-latest-match-link').getAttribute('href'),'/game/tournaments/20000000-0000-4000-8000-000000000002?match=30000000-0000-4000-8000-000000000003')
+ assert.equal(await result.locator('.opponent a').getAttribute('href'),'/game/players/40000000-0000-4000-8000-000000000004')
+ await page.setViewportSize({width:390,height:844})
+ const nextBounds=await next.boundingBox(),resultBounds=await result.boundingBox()
+ assert.ok(resultBounds.y>=nextBounds.y+nextBounds.height,'overview cards stack on mobile')
+ for(const card of [career,ranking,next,result])assert.ok(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+2),'no highlighted card overflows on mobile')
  assert.deepEqual(errors,[])
  console.log('PASS actual notification page, read/filter behavior, desktop/mobile layout, actual voting dialog, election and preparation destinations, unsafe legacy notice, dismiss, German UI; isolated fixture only')
 }finally{if(browser)await browser.close();if(server)await new Promise(r=>server.close(r));await rm(dir,{recursive:true,force:true})}
