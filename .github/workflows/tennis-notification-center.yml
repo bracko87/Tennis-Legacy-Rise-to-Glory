@@ -1,7 +1,7 @@
 name: Tennis notification action center acceptance (no deploy)
 on:
   push:
-    branches: [feat/notification-action-center, main]
+    branches: [feat/notification-action-center, fix/notification-expanded-actions-only, main]
     paths:
       - 'src/pages/manager/Notifications.tsx'
       - 'src/lib/notificationActionModel.mjs'

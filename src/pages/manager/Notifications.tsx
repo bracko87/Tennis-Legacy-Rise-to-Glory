@@ -544,7 +544,6 @@ export default function NotificationsPage() {
                 to: action.to, primary: action.primary,
                 label: copy.labels[action.key] || t(`notifications.actions.${action.key}`),
               }))
-              const primaryAction = actions[0]
               const originalMessage = notification.message?.trim()
               const richerSource = originalMessage && originalMessage !== display.message.trim() && originalMessage.length > display.message.trim().length + 12
               const guidance = copy.guidance[model.guidance] || copy.guidance.review
@@ -569,7 +568,6 @@ export default function NotificationsPage() {
                     </div>
                   </div>
                   <div className="tlg-notification-row-actions">
-                    {!expanded && primaryAction && <button type="button" className="tlg-notification-quick-action" onClick={() => void openAction(notification, primaryAction)}>{primaryAction.label}<ArrowRight size={15}/></button>}
                     <button type="button" className="tlg-notification-expand" aria-label={expanded ? t('notifications.collapse') : t('notifications.openDetails')} aria-expanded={expanded} aria-controls={expanded ? detailId : undefined} onClick={() => void toggleNotification(notification)}>
                       <span>{expanded ? t('common.hide') : t('common.details')}</span>
                       {expanded ? <ChevronDown size={15}/> : <ChevronRight size={15}/>}
