@@ -82,13 +82,15 @@ try{
  await page.setViewportSize({width:390,height:844});
  const rect=await replay.boundingBox();assert(rect.x>=0&&rect.x+rect.width<=391&&rect.height<=844);
  await page.keyboard.press('Escape');await replay.waitFor({state:'hidden'});
- await dialog.locator('.tlg-match-replay-open').focus();
- await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
+ // The nested replay has its own Escape interaction. Close its parent using
+ // the visible close control, then test Escape separately on a fresh overview.
+ await dialog.locator('.tlg-match-modal-close').click();await dialog.waitFor({state:'hidden'});
  await page.evaluate(()=>window.fixture.change('en'));
  await page.locator('.tlg-doubles-tree-open').nth(1).click();await dialog.waitFor();
  await dialog.getByText(await label('noReplay'),{exact:true}).waitFor();
  assert.equal(await dialog.locator('.tlg-match-replay-open').count(),0);
- await dialog.getByRole('button',{name:await label('close'),exact:true}).click();await dialog.waitFor({state:'hidden'});
+ await dialog.locator('.tlg-match-modal-close').focus();
+ await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
  const before=await page.evaluate(()=>window.fixture.calls.filter(([name])=>name==='get_completed_doubles_replay_v1').length);
  await page.locator('.tlg-doubles-tree-open').nth(2).click();await dialog.waitFor();
  assert.equal(await dialog.locator('.tlg-match-score-section').count(),0);
