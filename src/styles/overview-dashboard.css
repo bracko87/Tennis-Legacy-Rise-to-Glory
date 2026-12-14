@@ -887,3 +887,10 @@ a.tlg-tour-result-link:focus-visible { outline: 2px solid #1979b4; outline-offse
 .tlg-overview-next-card-refined a:focus-visible,.tlg-overview-result-card-refined a:focus-visible,.tlg-overview-ranking-protection button:focus-visible{outline:2px solid #0871c5;outline-offset:-2px}
 @media(max-width:760px){.tlg-overview-next-dashboard-text-only{grid-template-columns:minmax(0,1fr)}.tlg-overview-next-dashboard-text-only .tlg-overview-next-opponent-card{border-left:0;border-top:1px solid #e4ecf2}.tlg-overview-next-dashboard-text-only.is-single .tlg-overview-next-opponent-card{border-top:0}.tlg-overview-next-card-refined .tlg-overview-next-actions .tlg-overview-next-tournament-link{margin-left:0}.tlg-overview-ranking-protection-list .points,.tlg-overview-ranking-protection-list .expires{border-left:0;padding-left:0}}
 @media(max-width:520px){.tlg-overview-ranking-protection-head{padding:14px 16px 14px 19px;grid-template-columns:minmax(0,1fr)}.tlg-overview-ranking-protection-toggle{justify-self:start}.tlg-overview-next-dashboard-text-only .tlg-overview-next-tournament-summary,.tlg-overview-next-dashboard-text-only .tlg-overview-next-opponent-card,.tlg-overview-result-card-refined .tlg-overview-result-layout-text-only{padding:12px 14px}.tlg-overview-next-card-refined .tlg-overview-next-actions{padding:10px 14px}.tlg-overview-next-card-refined .tlg-overview-next-actions a{flex:1 1 auto}.tlg-overview-match-topline .tlg-overview-live-countdown{margin-left:0;align-items:flex-start;text-align:left}}
+
+/* Individual flags for the two doubles opponents; preserve the approved type scale. */
+.tlg-overview-doubles-opponents{align-items:flex-start}
+.tlg-overview-doubles-player-list{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
+.tlg-overview-doubles-player-list .tlg-overview-doubles-player{display:inline-flex;align-items:center;gap:5px;max-width:100%;min-width:0}
+.tlg-overview-doubles-player-list .tlg-overview-doubles-player strong{min-width:0;overflow-wrap:anywhere}
+.tlg-overview-doubles-player-list .tlg-overview-doubles-separator{flex-shrink:0}

@@ -101,6 +101,13 @@ try{
  await next.locator('.tlg-overview-tournament-facts-grid').getByText('$40,600',{exact:true}).waitFor()
  await next.locator('.tlg-overview-live-countdown-value').getByText(/^00:06:00$/).waitFor()
  assert.equal(await next.locator('.tlg-overview-match-topline .tlg-overview-live-countdown').count(),1,'countdown is in the match header')
+ const opponents=next.locator('.tlg-overview-doubles-player')
+ assert.equal(await opponents.count(),2)
+ for(const [index,name,code] of [[0,'Opponent A','XK'],[1,'Opponent B','MY']]){
+  const item=opponents.nth(index)
+  await item.getByText(name,{exact:true}).waitFor()
+  await item.locator('img[alt="'+code+'"],[role="img"][title="'+code+'"]').waitFor()
+ }
  const tournamentBounds=await next.locator('.tlg-overview-next-tournament-summary').boundingBox(),fixtureBounds=await next.locator('.tlg-overview-next-opponent-card').boundingBox()
  assert.ok(Math.abs(tournamentBounds.x+tournamentBounds.width-fixtureBounds.x)<2,'desktop event workspace uses a shared divider')
  assert.equal(await next.locator('.tlg-overview-next-tournament-summary').evaluate(el=>getComputedStyle(el).borderTopWidth),'0px')

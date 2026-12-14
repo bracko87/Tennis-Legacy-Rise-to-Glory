@@ -103,6 +103,7 @@ type NextMatch = {
   court_number?: number | null
   partner_name?: string | null
   opponent_team_name?: string | null
+  opponent_players?: { id: string; name: string; country_code: string | null }[] | null
   match_id: string
   competition_id: string
   tournament_name: string
@@ -671,7 +672,7 @@ function NextTournamentCard({ tournament, match }: { tournament: NextTournament;
                       <div className="tlg-overview-upcoming-match-opponent">
                         {doublesMatch ? <>
                           {match.partner_name && <small>{t('tournamentDoublesPage.partner')}: {match.partner_name}</small>}
-                          <div className="opponent"><span>{t('overviewPage.versus')}</span><strong>{match.opponent_team_name || '—'}</strong></div>
+                          <div className="opponent tlg-overview-doubles-opponents"><span>{t('overviewPage.versus')}</span>{match.opponent_players?.length === 2 ? <div className="tlg-overview-doubles-player-list">{match.opponent_players.map((opponent,index) => <span className="tlg-overview-doubles-player" key={opponent.id}>{index > 0 && <span className="tlg-overview-doubles-separator" aria-hidden="true">/</span>}<CountryFlag countryCode={opponent.country_code} width={22} height={15} /><strong>{opponent.name}</strong></span>)}</div> : <strong>{match.opponent_team_name || '—'}</strong>}</div>
                         </> : <div className="opponent"><span>{t('overviewPage.versus')}</span><CountryFlag countryCode={match.opponent_country_code} width={22} height={15} /><strong>{match.opponent_first_name} {match.opponent_last_name}</strong></div>}
                         <small>{t('overviewPage.tournamentDay')}: {t('overviewPage.week', { week: match.season_week })} · {t('overviewPage.day', { day: match.day })}{matchDateLabel && ` · ${matchDateLabel}`}{matchTime && ` · ${matchTime}`}{courtLabel && ` · ${courtLabel}`}</small>
                       </div>
