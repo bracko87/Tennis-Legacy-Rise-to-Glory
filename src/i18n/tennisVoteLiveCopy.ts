@@ -8,7 +8,10 @@ const labels:Record<string,string[]>={
     "Coins received!",
     "Your voting reward has been added to your wallet.",
     "Balance after credit",
-    "OK"
+    "OK",
+    "Optional vote · no reward",
+    "Browser Game Radar is operated by the game owner. Only confirm genuine votes permitted by the site; other voting links are voluntary unless marked as required.",
+    "Required for rewards"
   ],
   "de": [
     "Challenge wird geladen…",
@@ -19,7 +22,10 @@ const labels:Record<string,string[]>={
     "Coins erhalten!",
     "Deine Abstimmungsbelohnung wurde deinem Guthaben gutgeschrieben.",
     "Guthaben nach Gutschrift",
-    "OK"
+    "OK",
+    "Optionale Stimme · keine Belohnung",
+    "Browser Game Radar wird vom Spielbetreiber betrieben. Bestätige nur tatsächlich abgegebene, erlaubte Stimmen. Andere Links sind freiwillig, sofern sie nicht als erforderlich gekennzeichnet sind.",
+    "Für Belohnungen erforderlich"
   ],
   "es": [
     "Cargando desafío…",
@@ -30,7 +36,10 @@ const labels:Record<string,string[]>={
     "¡Coins recibidas!",
     "Tu recompensa de votación se ha añadido a tu saldo.",
     "Saldo tras el abono",
-    "Aceptar"
+    "Aceptar",
+    "Voto opcional · sin recompensa",
+    "Browser Game Radar pertenece al propietario del juego. Confirma solo votos reales permitidos por el sitio; los demás enlaces son voluntarios salvo que se indiquen como obligatorios.",
+    "Obligatorio para las recompensas"
   ],
   "fr": [
     "Chargement du défi…",
@@ -41,7 +50,10 @@ const labels:Record<string,string[]>={
     "Coins reçues !",
     "Ta récompense de vote a été créditée sur ton portefeuille.",
     "Solde après crédit",
-    "OK"
+    "OK",
+    "Vote facultatif · sans récompense",
+    "Browser Game Radar est exploité par le propriétaire du jeu. Confirme uniquement les votes réels autorisés ; les autres liens sont facultatifs sauf indication contraire.",
+    "Requis pour les récompenses"
   ],
   "it": [
     "Caricamento sfida…",
@@ -52,7 +64,10 @@ const labels:Record<string,string[]>={
     "Coins ricevute!",
     "Il premio di voto è stato accreditato sul tuo saldo.",
     "Saldo dopo l'accredito",
-    "OK"
+    "OK",
+    "Voto facoltativo · nessun premio",
+    "Browser Game Radar è gestito dal proprietario del gioco. Conferma solo voti reali consentiti dal sito; gli altri link sono facoltativi se non indicati come obbligatori.",
+    "Richiesto per i premi"
   ],
   "pt": [
     "Carregando desafio…",
@@ -63,7 +78,10 @@ const labels:Record<string,string[]>={
     "Coins recebidas!",
     "A recompensa de votação foi creditada na sua carteira.",
     "Saldo após o crédito",
-    "OK"
+    "OK",
+    "Voto opcional · sem recompensa",
+    "Browser Game Radar é operado pelo proprietário do jogo. Confirme apenas votos reais permitidos pelo site; os outros links são opcionais, salvo indicação de obrigatoriedade.",
+    "Obrigatório para recompensas"
   ],
   "ru": [
     "Загрузка испытания…",
@@ -74,7 +92,10 @@ const labels:Record<string,string[]>={
     "Монеты получены!",
     "Награда за голосование зачислена в ваш кошелёк.",
     "Баланс после зачисления",
-    "ОК"
+    "ОК",
+    "Необязательный голос · без награды",
+    "Browser Game Radar управляется владельцем игры. Подтверждайте только реальные разрешённые голоса; остальные ссылки добровольны, если не отмечены как обязательные.",
+    "Требуется для наград"
   ],
   "sr": [
     "Učitavanje izazova…",
@@ -85,7 +106,10 @@ const labels:Record<string,string[]>={
     "Coins primljeni!",
     "Nagrada za glasanje je uplaćena u tvoj novčanik.",
     "Stanje nakon uplate",
-    "U redu"
+    "U redu",
+    "Opcioni glas · bez nagrade",
+    "Browser Game Radar vodi vlasnik igre. Potvrdi samo stvarno date glasove koje sajt dozvoljava; drugi linkovi su dobrovoljni osim ako su označeni kao obavezni.",
+    "Obavezno za nagrade"
   ]
 }
 export const tennisVoteLiveCopy=(locale:string)=>labels[locale]||labels.en

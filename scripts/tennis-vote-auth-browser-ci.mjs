@@ -53,10 +53,11 @@ async function waitForRealEdge(token){
  }
  throw Error('Actual local Edge Function did not stabilize on authenticated disabled status');
 }
+const fixtureProviders=['browsergameradar'];
 const dir=await mkdtemp(join(tmpdir(),'tvc-browser-'));let browser,server;
 try{
  // Each pass uses new synthetic accounts; reset the fixture-only rollout to test fail-closed behavior.
- sql("update public.tennis_vote_rollout_v1 set enabled=false; update public.tennis_vote_providers_v1 set enabled=false,self_claim_allowed=false;");
+ sql("update public.tennis_vote_rollout_v1 set enabled=false; update public.tennis_vote_providers_v1 set enabled=false,self_claim_allowed=false,required=(provider='browsergameradar');");
  const a=await account(),b=await account();
  await waitForRealEdge(a.token);
  assert.equal((await request(a.token,{action:'enroll',confirmed:true})).status,'disabled');
@@ -65,15 +66,16 @@ try{
  assert.equal((await request(a.token,{action:'admin_status',target:b.id})).http,403);
  const denied=await a.c.rpc('tennis_vote_action_v1',{p_user:b.id,p_action:'enroll',p_confirmed:true});assert.ok(denied.error);
  sql("update public.tennis_vote_rollout_v1 set enabled=true; update public.tennis_vote_providers_v1 set enabled=true,self_claim_allowed=true,policy_evidence='CI synthetic fixture only' where required;");
- assert.equal((await request(a.token,{action:'enroll',confirmed:true})).enrolled,true);
+ const enrollment=await request(a.token,{action:'enroll',confirmed:true});assert.equal(enrollment.enrolled,true);assert.deepEqual(enrollment.requiredProviders,fixtureProviders);assert.equal((await request(a.token,{action:'start',provider:'webgamejp'})).status,'provider_disabled');
  assert.equal((await request(b.token,{action:'enroll',confirmed:true})).enrolled,true);
- const started=await request(a.token,{action:'start',provider:DAILY_PROVIDERS[0]});assert.equal(started.status,'started');
- assert.equal((await request(a.token,{action:'claim',provider:DAILY_PROVIDERS[0],token:started.token,confirmed:true})).status,'too_early');
- assert.equal((await request(b.token,{action:'claim',provider:DAILY_PROVIDERS[0],token:started.token,confirmed:true})).status,'invalid_intent');
+ const started=await request(a.token,{action:'start',provider:fixtureProviders[0]});assert.equal(started.status,'started');
+ assert.equal((await request(a.token,{action:'claim',provider:fixtureProviders[0],token:started.token,confirmed:true})).status,'too_early');
+ assert.equal((await request(b.token,{action:'claim',provider:fixtureProviders[0],token:started.token,confirmed:true})).status,'invalid_intent');
  console.log('PASS real JWT, guest/non-admin denial, service-only RPC, account isolation and early confirmation');
  // CI-only synthetic milestone; no provider HTTP requests.
+ sql("delete from public.tennis_vote_intents_v1 where user_id='"+a.id+"';");
  sql("update public.tennis_vote_accounts_v1 set cycle=6,streak=6,pending_coins=6,last_completed=(now() at time zone 'UTC')::date-1 where user_id='"+a.id+"';");
- for(const provider of DAILY_PROVIDERS.slice(0,-1)){
+ for(const provider of fixtureProviders.slice(0,-1)){
   const s=await request(a.token,{action:'start',provider});
   sql("update public.tennis_vote_intents_v1 set started_at=clock_timestamp()-interval '31 seconds' where token='"+s.token+"';");
   assert.equal((await request(a.token,{action:'claim',provider,token:s.token,confirmed:true})).status,'self_confirmed');
@@ -102,6 +104,10 @@ try{
  assert.equal(await page.getByTestId('account').innerText(),a.id);
  await page.getByRole('button',{name:'Vote for us'}).click();
  const last=page.locator('.tlg-vote-row').filter({hasText:'Browser Game Radar'});
+ await page.getByText('0 / 1',{exact:true}).waitFor();
+ const optional=page.locator('.tlg-vote-row').filter({hasText:'WebGameJp'});
+ await optional.getByText('Optional vote · no reward',{exact:true}).waitFor();
+ await optional.getByRole('link',{name:'Start vote'}).waitFor();
  await last.getByRole('link',{name:'Start vote'}).click();
  await last.getByRole('button',{name:/\d+s/}).waitFor();
  // Reload must restore pending intent from real SQL, not local simulation.
@@ -127,7 +133,7 @@ try{
  assert.equal(await popup.count(),0);
  console.log('PASS committed wallet receipt popup, matching ledger, reload recovery, acknowledgment and no repeat');
  const wallet=await a.c.from('user_wallets').select('coins_balance').eq('user_id',a.id).single();assert.equal(wallet.data.coins_balance,10);
- assert.equal((await request(a.token,{action:'claim',provider:DAILY_PROVIDERS.at(-1),token:randomUUID(),confirmed:true})).status,'duplicate');
+ assert.equal((await request(a.token,{action:'claim',provider:fixtureProviders.at(-1),token:randomUUID(),confirmed:true})).status,'duplicate');
  console.log('PASS actual React dialog, server countdown after reload, claim, persisted confirmation and wallet refresh');
  // Admin action uses an actual registered admin identity.
  sql("insert into public.app_admins(user_id,email,role) values('"+b.id+"','"+b.email+"','admin');");

@@ -33,6 +33,7 @@ const dir=path.join(target,'supabase','migrations');fs.mkdirSync(dir,{recursive:
 fs.writeFileSync(path.join(target,'supabase','config.toml'),config);
 fs.writeFileSync(path.join(dir,'20261213000000_fixture.sql'),[base,premium,notices,original,extra].join('\n'));
 fs.writeFileSync(path.join(dir,'20261213000001_vote.sql'),read('docs/tennis-vote-release-candidate.sql'));
+fs.writeFileSync(path.join(dir,'20261213000002_roster.sql'),read('docs/tennis-vote-configured-roster-review.sql'));
 const functionDir=path.join(target,'supabase','functions','tennis-vote-claim');
 fs.mkdirSync(functionDir,{recursive:true});
 for(const name of ['index.ts','handler.mjs'])fs.copyFileSync(path.join('supabase','functions','tennis-vote-claim',name),path.join(functionDir,name));
