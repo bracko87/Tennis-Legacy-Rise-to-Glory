@@ -1,0 +1,39 @@
+name: Tennis notification action center acceptance (no deploy)
+on:
+  push:
+    branches: [feat/notification-action-center, main]
+    paths:
+      - 'src/pages/manager/Notifications.tsx'
+      - 'src/lib/notificationActionModel.mjs'
+      - 'src/i18n/notificationCenterCopy.mjs'
+      - 'src/styles/notification-center.css'
+      - 'src/components/layout/GameHeader.tsx'
+      - 'src/components/layout/TennisVotePreview.tsx'
+      - 'tests/notificationActionCenter.test.mjs'
+      - 'tests/browser/notification-center-*.ts*'
+      - 'scripts/notification-center-browser-ci.mjs'
+      - '.github/workflows/tennis-notification-center.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  notification-center:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: node --test tests/notificationActionCenter.test.mjs
+      - name: Install pinned Chromium test tools
+        run: |
+          npm install --prefix /tmp/tvc-browser-tools --no-audit --no-fund --save-exact playwright@1.56.1
+          /tmp/tvc-browser-tools/node_modules/.bin/playwright install --with-deps chromium
+      - name: Actual notification UI and destination acceptance with isolated fixture
+        run: node scripts/notification-center-browser-ci.mjs
+      - run: npm run build
