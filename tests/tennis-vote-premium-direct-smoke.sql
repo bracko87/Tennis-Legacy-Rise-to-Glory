@@ -610,6 +610,7 @@ revoke all on function public.ensure_private_life_starter_home_v1(uuid),public.p
 grant execute on function public.ensure_private_life_starter_home_v1(uuid),public.process_premium_tournament_watch_openings_v1(),public.process_private_life_running_costs_to_current_v1() to service_role;
 -- Apply the exact generated release candidate atomically on a clean disposable schema.
 \ir ../docs/tennis-vote-release-candidate.sql
+\ir tennis-vote-configured-roster-smoke.sql
 DO $acl$ BEGIN
  IF has_function_privilege('authenticated','public.ensure_private_life_starter_home_v1(uuid)','EXECUTE') OR has_function_privilege('authenticated','public.process_premium_tournament_watch_openings_v1()','EXECUTE') OR has_function_privilege('authenticated','public.process_private_life_running_costs_to_current_v1()','EXECUTE') THEN RAISE EXCEPTION 'existing ACL changed'; END IF;
 END $acl$;
