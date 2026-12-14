@@ -58,7 +58,7 @@ const dir=await mkdtemp(join(tmpdir(),'tvc-browser-'));let browser,server;
 try{
  // Each pass uses new synthetic accounts; reset the fixture-only rollout to test fail-closed behavior.
  sql("update public.tennis_vote_rollout_v1 set enabled=false; update public.tennis_vote_providers_v1 set enabled=false,self_claim_allowed=false,required=(provider='browsergameradar');");
- const a=await account(),b=await account();
+ const a=await account(),b=await account(),consentUser=await account();
  await waitForRealEdge(a.token);
  assert.equal((await request(a.token,{action:'enroll',confirmed:true})).status,'disabled');
  assert.equal((await request('invalid',{action:'status'})).http,401);
@@ -66,7 +66,7 @@ try{
  assert.equal((await request(a.token,{action:'admin_status',target:b.id})).http,403);
  const denied=await a.c.rpc('tennis_vote_action_v1',{p_user:b.id,p_action:'enroll',p_confirmed:true});assert.ok(denied.error);
  sql("update public.tennis_vote_rollout_v1 set enabled=true; update public.tennis_vote_providers_v1 set enabled=true,self_claim_allowed=true,policy_evidence='CI synthetic fixture only' where required;");
- const enrollment=await request(a.token,{action:'enroll',confirmed:true});assert.equal(enrollment.enrolled,true);assert.deepEqual(enrollment.requiredProviders,fixtureProviders);assert.equal((await request(a.token,{action:'start',provider:'webgamejp'})).status,'provider_disabled');
+ const enrollment=await request(a.token,{action:'enroll',confirmed:true});assert.equal(enrollment.enrolled,true);assert.deepEqual(enrollment.requiredProviders,fixtureProviders);assert.equal(enrollment.trackedProviders.length,7);assert.equal((await request(a.token,{action:'start',provider:'webgamecharts'})).status,'provider_disabled');
  assert.equal((await request(b.token,{action:'enroll',confirmed:true})).enrolled,true);
  const started=await request(a.token,{action:'start',provider:fixtureProviders[0]});assert.equal(started.status,'started');
  assert.equal((await request(a.token,{action:'claim',provider:fixtureProviders[0],token:started.token,confirmed:true})).status,'too_early');
@@ -97,6 +97,27 @@ try{
   if(u.origin===origin||u.origin===base)return route.continue();
   return route.abort();
  });
+ // A fresh user must see and be able to activate the prominent consent button.
+ const consentCtx=await browser.newContext({serviceWorkers:'block'});
+ await consentCtx.route('**/*',async route=>{
+  const u=new URL(route.request().url());
+  if(!realEdge&&u.origin===origin&&u.pathname==='/functions/v1/tennis-vote-claim'){
+   const rq=route.request(),headers=await rq.allHeaders();headers.origin=base;
+   const reply=await handler(new Request(rq.url(),{method:rq.method(),headers,body:rq.postData()??undefined}));
+   return route.fulfill({status:reply.status,headers:Object.fromEntries(reply.headers),body:await reply.text()});
+  }
+  if(u.origin===origin||u.origin===base)return route.continue();
+  return route.abort();
+ });
+ const fresh=await consentCtx.newPage();fresh.setDefaultTimeout(45000);await fresh.goto(base);
+ await fresh.getByLabel('Email',{exact:true}).fill(consentUser.email);await fresh.getByLabel('Password',{exact:true}).fill(consentUser.password);
+ await fresh.getByRole('button',{name:'Sign in'}).click();await fresh.getByTestId('account').waitFor();
+ await fresh.getByRole('button',{name:'Vote for us'}).click();
+ const accept=fresh.getByRole('button',{name:'I accept — activate challenge'});
+ await accept.waitFor();assert.ok((await accept.boundingBox()).height>=44);
+ await accept.click();await fresh.getByText('Participation rules accepted · Challenge active',{exact:true}).waitFor();
+ assert.equal((await request(consentUser.token,{action:'status'})).enrolled,true);
+ await consentCtx.close();
  const page=await ctx.newPage();page.setDefaultTimeout(45000);
  await page.goto(base);
  await page.getByLabel('Email',{exact:true}).fill(a.email);await page.getByLabel('Password',{exact:true}).fill(a.password);
@@ -106,8 +127,29 @@ try{
  const last=page.locator('.tlg-vote-row').filter({hasText:'Browser Game Radar'});
  await page.getByText('0 / 1',{exact:true}).waitFor();
  const optional=page.locator('.tlg-vote-row').filter({hasText:'WebGameJp'});
- await optional.getByText('Optional vote · no reward',{exact:true}).waitFor();
- await optional.getByRole('link',{name:'Start vote'}).waitFor();
+ await optional.getByText(/Optional vote · no reward/).waitFor();
+ assert.equal(await optional.locator('.tlg-vote-custom-icon svg').count(),1);
+ assert.equal(await last.locator('.tlg-vote-custom-icon svg').count(),1);
+ // Exercise the same live row controls for all six voluntary activities.
+ for(const name of ['WebGameJp','Vote4Us','OnlineSportManagers','BrowserGamesTop','BrowserMMORPG','Arena Top100']){
+  const row=page.locator('.tlg-vote-row').filter({hasText:name});
+  await row.getByRole('link',{name:'Start vote'}).click();
+  await row.getByRole('button',{name:/\\d+s/}).waitFor();
+  // Disposable fixture advances only the server intent; no live ballots.
+  // Leave the first voluntary countdown at real duration to test elapsed time.
+  if(name!=='WebGameJp'){
+   sql("update public.tennis_vote_intents_v1 set started_at=clock_timestamp()-interval '31 seconds' where user_id='"+a.id+"' and claimed_at is null;");
+   await page.getByRole('button',{name:'Refresh',exact:true}).click();
+  }
+  await row.getByRole('button',{name:'Confirm completed vote'}).waitFor({timeout:45000});
+  await row.getByRole('button',{name:'Confirm completed vote'}).click();
+  await row.getByText('Thank you for voting!').waitFor();
+  assert.equal((await request(a.token,{action:'status'})).streak,6);
+  assert.equal((await request(a.token,{action:'status'})).rewardReceipts.length,0);
+ }
+ await page.getByText(/Activity checklist: 6 \/ 7/).waitFor();
+ await page.reload();await page.getByRole('button',{name:'Vote for us'}).click();
+ await optional.getByText('Thank you for voting!').waitFor();
  await last.getByRole('link',{name:'Start vote'}).click();
  await last.getByRole('button',{name:/\d+s/}).waitFor();
  // Reload must restore pending intent from real SQL, not local simulation.
@@ -127,6 +169,9 @@ try{
  await popup.getByText('+10 Coins',{exact:true}).waitFor();
  await popup.getByRole('button',{name:'OK'}).click();await popup.waitFor({state:'hidden'});
  await last.getByText('Thank you for voting!').waitFor();
+ await page.getByText('Reward day completed!',{exact:true}).waitFor();
+ await page.getByText('All available activities confirmed!',{exact:true}).waitFor();
+ await page.getByText(/Activity checklist: 7 \/ 7/).waitFor();
  await page.locator('.tlg-vote-stats').getByText('10 Coins',{exact:true}).waitFor();
  assert.deepEqual((await request(a.token,{action:'status'})).rewardReceipts,[]);
  await page.reload();await page.getByRole('button',{name:'Vote for us'}).click();await last.getByText('Thank you for voting!').waitFor();
