@@ -47,3 +47,11 @@ test('backend failure never returns success or exposes internal errors',async()=
  assert.equal(res.status,503)
  assert.deepEqual(await res.json(),{status:'unavailable'})
 })
+
+test('reward acknowledgment is authenticated, account scoped and token validated',async()=>{
+ const {calls,request}=fixture();
+ assert.equal((await request({action:'reward_ack',token:K,user_id:B})).status,200);
+ assert.equal(calls[0].args.p_user,A);assert.equal(calls[0].args.p_action,'reward_ack');assert.equal(calls[0].args.p_token,K);
+ assert.equal((await request({action:'reward_ack',token:'bad'})).status,400);
+ assert.equal(calls.length,1);
+});

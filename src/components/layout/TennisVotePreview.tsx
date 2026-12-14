@@ -3,7 +3,7 @@ import { supabase } from '../../lib/supabase'
 import { useCommerce } from '../../hooks/useCommerce'
 import { tennisVoteLiveCopy } from '../../i18n/tennisVoteLiveCopy'
 import { createPortal } from 'react-dom'
-import { Check, Clock3, ExternalLink, ThumbsUp, X } from 'lucide-react'
+import { Check, Clock3, Coins, ExternalLink, ThumbsUp, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { TENNIS_FACEBOOK_URL } from '../../lib/communityLinks'
 import { VOTE_SITES, DAILY_PROVIDERS } from '../../lib/tennisVoteSites.mjs'
@@ -87,6 +87,11 @@ function LocalVote({accountId,guest}:{accountId:string;guest:boolean}) {
   </>
 }
 
+type RewardReceipt={id:string;amount:number;balanceAfter:number;reference:string}
+function readRewardReceipts(value:unknown):RewardReceipt[]{
+  if(!Array.isArray(value))return []
+  return value.filter((r):r is RewardReceipt=>!!r&&typeof r.id==='string'&&typeof r.reference==='string'&&r.reference.startsWith('tennis-vote:v1:')&&Number.isSafeInteger(r.amount)&&r.amount>0&&Number.isSafeInteger(r.balanceAfter)&&r.balanceAfter>=0)
+}
 function LiveVote({accountId,guest}:{accountId:string;guest:boolean}) {
   const { i18n } = useTranslation()
   const lang = (i18n.resolvedLanguage || 'en').split('-')[0] as keyof typeof tennisVoteCopy
@@ -98,6 +103,9 @@ function LiveVote({accountId,guest}:{accountId:string;guest:boolean}) {
   const [state,setState]=useState<any>(null)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState(false)
+  const [receipts,setReceipts]=useState<RewardReceipt[]>([])
+  const rewardButton=useRef<HTMLButtonElement>(null)
+  const reward=receipts[0]
   const lock=useRef(false)
   const offset=useRef(0)
   const mounted=useRef(true)
@@ -112,17 +120,24 @@ function LiveVote({accountId,guest}:{accountId:string;guest:boolean}) {
     if(data.serverNow){offset.current=Date.parse(data.serverNow)-Date.now();setNow(Date.now()+offset.current)}
     return data
   },[accountId])
+  useEffect(()=>{if(open&&reward)rewardButton.current?.focus()},[open,reward?.id])
   const update=useCallback(async(body:Record<string,unknown>={action:'status'})=>{
     if(lock.current||guest)return
     lock.current=true;setBusy(true);setError(false)
     try{
       const data=await request(body)
       if(!mounted.current)return
+      if(Array.isArray(data.rewardReceipts))setReceipts(readRewardReceipts(data.rewardReceipts))
       if(body.action==='status'){setState(data);return}
       if(!['ok','started','self_confirmed','duplicate'].includes(data.status))setError(true)
+      if(body.action==='reward_ack')return
+      // Only a committed server receipt can trigger the success popup.
       if(data.paid>0)window.dispatchEvent(new Event('tlg-coin-balance-changed'))
       if(body.action==='claim')window.dispatchEvent(new Event('tlg-premium-status-changed'))
-      setState(await request({action:'status'}))
+      const refreshed=await request({action:'status'})
+      if(!mounted.current)return
+      setState(refreshed)
+      if(Array.isArray(refreshed.rewardReceipts))setReceipts(readRewardReceipts(refreshed.rewardReceipts))
     }catch{if(mounted.current)setError(true)}
     finally{lock.current=false;if(mounted.current)setBusy(false)}
   },[request,guest])
@@ -151,7 +166,8 @@ function LiveVote({accountId,guest}:{accountId:string;guest:boolean}) {
   function claim(id:string,token:string){void update({action:'claim',provider:id,token,confirmed:true})}
   return <>
     <button ref={trigger} type="button" className="tlg-v4-header-action tlg-vote-trigger" onClick={show} aria-label={c.title} title={c.title} aria-haspopup="dialog"><ThumbsUp size={17}/><span>{c.title}</span></button>
-    {open&&createPortal(<dialog ref={dialog} className="tlg-vote-dialog" aria-labelledby="tlg-vote-title" onClose={()=>{setOpen(false);trigger.current?.focus()}}>
+    {open&&createPortal(<dialog ref={dialog} className="tlg-vote-dialog" aria-labelledby="tlg-vote-title" onCancel={e=>{if(reward)e.preventDefault()}} onClose={()=>{setOpen(false);trigger.current?.focus()}}>
+      <div inert={!!reward}>
       <header className="tlg-vote-heading"><span className="tlg-vote-mark"><ThumbsUp size={25}/></span><div><h2 id="tlg-vote-title">{c.title}</h2><p>{c.subtitle}</p></div><button autoFocus type="button" className="tlg-vote-close" aria-label={c.close} onClick={()=>dialog.current?.close()}><X size={21}/></button></header>
       <div className="tlg-vote-body">
         <section className="tlg-vote-card">
@@ -178,6 +194,16 @@ function LiveVote({accountId,guest}:{accountId:string;guest:boolean}) {
           </article>
         })}</div>
       </div>
+      </div>
+      {reward&&<div className="tlg-vote-reward-shade"><section role="alertdialog" aria-modal="true" aria-labelledby="tlg-vote-reward-title" aria-describedby="tlg-vote-reward-description" className="tlg-vote-reward-popup">
+        <span className="tlg-vote-reward-symbol"><Coins size={29} aria-hidden="true"/></span>
+        <h2 id="tlg-vote-reward-title">{l[5]}</h2>
+        <strong className="tlg-vote-reward-amount">+{reward.amount.toLocaleString(i18n.language)} Coins</strong>
+        <p id="tlg-vote-reward-description">{l[6]}</p>
+        <div className="tlg-vote-reward-balance"><span>{l[7]}</span><strong>{reward.balanceAfter.toLocaleString(i18n.language)} Coins</strong></div>
+        {error&&<p role="alert">{l[2]}</p>}
+        <button ref={rewardButton} className="tlg-vote-confirm" type="button" disabled={busy} onClick={()=>void update({action:'reward_ack',token:reward.id})}><Check size={17}/>{l[8]}</button>
+      </section></div>}
     </dialog>,document.body)}
   </>
 }

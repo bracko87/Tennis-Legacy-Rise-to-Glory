@@ -24,3 +24,15 @@
 .tlg-vote-dialog .tlg-vote-site-name strong{font-weight:500}
 .tlg-vote-dialog .tlg-vote-heading h2,.tlg-vote-dialog .tlg-vote-card h3{font-weight:500}
 .tlg-vote-dialog .tlg-vote-action button,.tlg-vote-dialog .tlg-vote-start,.tlg-vote-dialog .tlg-vote-confirm{font-weight:400}
+
+/* Transaction receipt overlay, within the native voting dialog's top layer. */
+.tlg-vote-reward-shade{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:#07182a99;z-index:10}
+.tlg-vote-reward-popup{display:grid;justify-items:center;gap:12px;width:min(100%,390px);max-height:90dvh;overflow:auto;padding:26px 22px;background:#fff;border:1px solid #dbe3eb;border-radius:16px;box-shadow:0 12px 45px #0004;text-align:center;color:#172033}
+.tlg-vote-reward-symbol{display:grid;place-items:center;width:58px;height:58px;border-radius:50%;background:#fef3c7;color:#9a6504}
+.tlg-vote-reward-popup h2{margin:0;font-size:21px;font-weight:500}
+.tlg-vote-reward-popup .tlg-vote-reward-amount{font-size:30px;font-weight:500;color:#15803d}
+.tlg-vote-reward-popup p{margin:0;font-size:14px;line-height:1.5;color:#526477}
+.tlg-vote-reward-balance{display:grid;gap:5px;width:100%;padding:12px;background:#f5f7fa;border-radius:9px;font-size:13px}
+.tlg-vote-reward-balance strong{font-size:18px;font-weight:500}
+.tlg-vote-reward-popup button{width:100%;padding:11px 16px}
+.tlg-vote-reward-popup button:disabled{opacity:.55;cursor:not-allowed}

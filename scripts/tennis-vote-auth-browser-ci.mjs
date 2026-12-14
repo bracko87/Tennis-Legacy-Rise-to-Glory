@@ -105,8 +105,24 @@ try{
  await page.reload();await page.getByRole('button',{name:'Vote for us'}).click();
  await last.getByRole('button',{name:'Confirm completed vote'}).waitFor({timeout:45000});
  await last.getByRole('button',{name:'Confirm completed vote'}).click();
+ const popup=page.getByRole('alertdialog',{name:'Coins received!'});
+ await popup.waitFor();await popup.getByText('+10 Coins',{exact:true}).waitFor();
+ await popup.getByText('10 Coins',{exact:true}).waitFor();
+ const paidReceipt=(await request(a.token,{action:'status'})).rewardReceipts[0];
+ assert.equal(paidReceipt.amount,10);assert.equal(paidReceipt.balanceAfter,10);
+ assert.equal((await request(b.token,{action:'reward_ack',token:paidReceipt.id})).status,'invalid_receipt');
+ const ledger=sql("select count(*) from public.coin_ledger where user_id='"+a.id+"' and amount=10 and balance_after=10 and reference_id like 'tennis-vote:v1:%';");
+ assert.match(ledger,/\b1\b/);
+ // Recover a committed payment after browser reload without paying again.
+ await page.reload();await page.getByRole('button',{name:'Vote for us'}).click();await popup.waitFor();
+ await popup.getByText('+10 Coins',{exact:true}).waitFor();
+ await popup.getByRole('button',{name:'OK'}).click();await popup.waitFor({state:'hidden'});
  await last.getByText('Thank you for voting!').waitFor();
  await page.locator('.tlg-vote-stats').getByText('10 Coins',{exact:true}).waitFor();
+ assert.deepEqual((await request(a.token,{action:'status'})).rewardReceipts,[]);
+ await page.reload();await page.getByRole('button',{name:'Vote for us'}).click();await last.getByText('Thank you for voting!').waitFor();
+ assert.equal(await popup.count(),0);
+ console.log('PASS committed wallet receipt popup, matching ledger, reload recovery, acknowledgment and no repeat');
  const wallet=await a.c.from('user_wallets').select('coins_balance').eq('user_id',a.id).single();assert.equal(wallet.data.coins_balance,10);
  assert.equal((await request(a.token,{action:'claim',provider:DAILY_PROVIDERS.at(-1),token:randomUUID(),confirmed:true})).status,'duplicate');
  console.log('PASS actual React dialog, server countdown after reload, claim, persisted confirmation and wallet refresh');
