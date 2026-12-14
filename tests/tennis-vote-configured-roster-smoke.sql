@@ -25,3 +25,8 @@ $test$;
 RESET ROLE;
 ROLLBACK TO SAVEPOINT configured_roster;
 RELEASE SAVEPOINT configured_roster;
+SAVEPOINT full_checklist;
+\ir ../docs/tennis-vote-configured-roster-review.sql
+\ir tennis-vote-full-checklist-smoke.sql
+ROLLBACK TO SAVEPOINT full_checklist;
+RELEASE SAVEPOINT full_checklist;
