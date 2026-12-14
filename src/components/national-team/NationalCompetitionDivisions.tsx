@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import CountryFlag from '../common/CountryFlag'
 import { nationalCountryName } from '../../lib/nationalCountryName'
+import { nationalKnockoutSeedOrder } from '../../lib/nationalKnockoutDraw.mjs'
 import { supabase } from '../../lib/supabase'
 
 interface CompetitionOption {
@@ -212,6 +213,12 @@ function buildRoundMatches(browser: DivisionBrowser, round: BracketRound): Brack
     || (selectedCode === 'qualifier_r2' && round.code === 'qualifier_r2')
     || (selectedCode === 'final_8' && round.code === 'quarterfinal')
 
+  // Only preview an unannounced round. Official fixtures are authoritative.
+  const previewOrder = selectedFeedsRound && fixtures.length === 0
+    ? nationalKnockoutSeedOrder(round.matches * 2)
+    : null
+  const participantsBySeed = new Map(browser.participants.map(participant => [participant.seed_position, participant]))
+
   return Array.from({ length: round.matches }, (_, matchIndex) => {
     const fixture = fixtures[matchIndex]
     if (fixture) {
@@ -223,9 +230,9 @@ function buildRoundMatches(browser: DivisionBrowser, round: BracketRound): Brack
       }
     }
 
-    if (selectedFeedsRound) {
-      const first = browser.participants[matchIndex * 2]
-      const second = browser.participants[matchIndex * 2 + 1]
+    if (previewOrder) {
+      const first = participantsBySeed.get(previewOrder[matchIndex * 2])
+      const second = participantsBySeed.get(previewOrder[matchIndex * 2 + 1])
       return {
         id: `${round.code}-${matchIndex}`,
         team1: participantTeam(first),
