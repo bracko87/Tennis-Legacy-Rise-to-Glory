@@ -6,7 +6,7 @@ import {createServer} from 'node:http';
 import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
-import {randomUUID} from 'node:crypto';
+import {randomUUID,createHmac} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {createClient} from '@supabase/supabase-js';
 import * as esbuild from 'esbuild';
@@ -48,7 +48,8 @@ async function request(token,body){
  return {http:r.status,...payload};
 }
 const arenaFixtureSecret='fixture-only-arena-ci-secret-not-live';
-const arenaHandler=makePostbackHandler({arenaSecret:arenaFixtureSecret,record:async args=>{
+const radarFixtureSecret='a'.repeat(64);
+const arenaHandler=makePostbackHandler({arenaSecret:arenaFixtureSecret,radarSecret:radarFixtureSecret,record:async args=>{
  const {data,error}=await admin.rpc('tennis_vote_record_verified_v1',args);if(error)throw error;return data;
 }});
 async function arenaReceipt(token,secret=arenaFixtureSecret){
@@ -60,6 +61,13 @@ async function arenaReceipt(token,secret=arenaFixtureSecret){
  const payload=await response.json().catch(()=>({}));
  if(response.status>=500)console.error('Local postback HTTP '+response.status);
  return {http:response.status,...payload};
+}
+async function radarReceipt(token,voteId,secret=radarFixtureSecret){
+ const ts=String(Math.floor(Date.now()/1000));
+ const body=JSON.stringify({event:'vote',site:'browsergameradar.com',listing:'tennis-legacy-rise-to-glory',incentive:token,vote_id:voteId,voted_at:Number(ts),test:false});
+ const req=new Request(origin+'/functions/v1/tennis-vote-postback?provider=browsergameradar',{method:'POST',headers:{'content-type':'application/json','x-toplist-event':'vote','x-toplist-timestamp':ts,'x-toplist-signature':'sha256='+createHmac('sha256',secret).update(ts+'.'+body).digest('hex')},body});
+ const response=realEdge?await fetch(req,{redirect:'error',signal:AbortSignal.timeout(20000)}):await arenaHandler(req);
+ return {http:response.status,...await response.json().catch(()=>({}))};
 }
 async function syntheticReceipt(provider,token){
  // Only the disposable service client can insert a receipt. No provider HTTP.
@@ -144,7 +152,14 @@ try{
  const pending=await request(a.token,{action:'status'});
  const lastIntent=pending.pendingIntents.find(i=>i.provider===DAILY_PROVIDERS.at(-1));
  assert.ok(lastIntent);assert.equal(lastIntent.verified,false);
- await syntheticReceipt(lastIntent.provider,lastIntent.token);
+ // Match the exact Radar outbox wire contract, with a synthetic accepted-ballot
+ // receipt only. No external URL, vote or production secret is used.
+ const radarVoteId=randomUUID();
+ assert.equal((await radarReceipt(lastIntent.token,radarVoteId,'b'.repeat(64))).http,401);
+ assert.equal((await request(a.token,{action:'status'})).pendingIntents.find(i=>i.token===lastIntent.token).verified,false);
+ assert.deepEqual(await radarReceipt(lastIntent.token,radarVoteId),{http:200,status:'verified'});
+ assert.deepEqual(await radarReceipt(lastIntent.token,radarVoteId),{http:200,status:'duplicate'});
+ console.log('PASS signed Radar receipt, forged signature rejection and idempotent retry'+(realEdge?' through actual Deno gateway':' in Node'));
  // Reload must restore pending intent from real SQL, not local simulation.
  await page.reload();await page.getByRole('button',{name:'Vote for us'}).click();
  await last.getByRole('button',{name:'Confirm completed vote'}).waitFor({timeout:45000});

@@ -38,5 +38,5 @@ for(const slug of ['tennis-vote-claim','tennis-vote-postback']){
  fs.mkdirSync(functionDir,{recursive:true});
  for(const name of ['index.ts','handler.mjs'])fs.copyFileSync(path.join('supabase','functions',slug,name),path.join(functionDir,name));
 }
-fs.writeFileSync(path.join(target,'supabase','.env.tvc-local'),'TENNIS_VOTE_ALLOW_LOCAL=true\nTENNIS_VOTE_ARENA_SECRET=fixture-only-arena-ci-secret-not-live\n');
+fs.writeFileSync(path.join(target,'supabase','.env.tvc-local'),'TENNIS_VOTE_ALLOW_LOCAL=true\nTENNIS_VOTE_ARENA_SECRET=fixture-only-arena-ci-secret-not-live\nTENNIS_VOTE_RADAR_SECRET=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n');
 console.log('Prepared isolated actual Auth, candidate SQL fixture and exact Edge Function source');
