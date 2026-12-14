@@ -17,6 +17,7 @@ import '../../styles/legal-policy.css'
 import GameLayout from '../../components/layout/GameLayout'
 import { useAuth } from '../../auth/AuthContext'
 import { useCommerce } from '../../hooks/useCommerce'
+import { tennisVotePremiumCopy } from '../../i18n/tennisVotePremiumCopy'
 import { trainingEffectivenessLabels } from '../../lib/trainingEffectivenessI18n'
 import { tournamentPlanningLabels } from '../../lib/tournamentPlanningI18n'
 import { seasonPlanningLabels } from '../../lib/seasonPlanningI18n'
@@ -227,13 +228,17 @@ export default function ProPackagesPage() {
 
   const date = (value: string | null | undefined) => value ? formatRealDate(value, { year: 'numeric', month: 'long', day: 'numeric' }) : '—'
   const membership = commerce.membership
+  const voteCopy = tennisVotePremiumCopy(locale)
+  const earnedActive = commerce.isVotePremium
+  const queuedDays = Math.ceil((commerce.votePremium?.queued_seconds ?? 0) / 86400)
+  const earnedDetails = voteCopy[1] + ' ' + date(commerce.votePremium?.expires_at)
   const trialPendingLaunch = commerce.trial?.state === 'pending_launch'
   const prelaunchTrialCopy = premiumPrelaunchTrialCopy(locale)
   const trialStatusText = trialPendingLaunch ? prelaunchTrialCopy.status : t('premiumTrial.activeLabel')
   const trialDetailsText = trialPendingLaunch
     ? prelaunchTrialCopy.description
     : t('premiumTrial.trialEnds', { date: date(commerce.trial?.expires_at) })
-  const planName = trialPendingLaunch ? prelaunchTrialCopy.status : commerce.isTrial ? t('premiumTrial.planName') : commerce.isPaidPremium ? t('commercePage.premiumName') : t('commercePage.freeName')
+  const planName = trialPendingLaunch ? prelaunchTrialCopy.status : commerce.isTrial ? t('premiumTrial.planName') : commerce.isPaidPremium ? t('commercePage.premiumName') : earnedActive ? voteCopy[0] : t('commercePage.freeName')
   const resolvedPremiumOffers = premiumOffers.map((offer) => {
     const item = catalog.find((candidate) => candidate.code === offer.code)
     const priceCents = item?.price_eur_cents ?? offer.fallbackPriceCents
@@ -242,9 +247,9 @@ export default function ProPackagesPage() {
   })
   const mainPremiumOffer = resolvedPremiumOffers.find((offer) => offer.code === 'premium_quarterly')!
   const activeBillingMonths = membership?.billing_period_months ?? 1
-  const activeBillingAmount = membership?.billing_amount_eur_cents ?? (commerce.isPaidPremium ? membership?.monthly_price_eur_cents ?? 329 : 0)
+  const activeBillingAmount = earnedActive ? 0 : membership?.billing_amount_eur_cents ?? (commerce.isPaidPremium ? membership?.monthly_price_eur_cents ?? 329 : 0)
   const activeMonthlyEquivalent = commerce.isPaidPremium ? membership?.monthly_price_eur_cents ?? 329 : 0
-  const activeCoinsPerPayment = membership?.coins_per_payment ?? (commerce.isPaidPremium ? membership?.monthly_coin_reward ?? 30 : 0)
+  const activeCoinsPerPayment = earnedActive ? 0 : membership?.coins_per_payment ?? (commerce.isPaidPremium ? membership?.monthly_coin_reward ?? 30 : 0)
   const coinPacks: readonly CoinPack[] = fallbackCoinPacks.map((fallback) => {
     const item = catalog.find((candidate) => candidate.code === fallback.code)
     return item ? {
@@ -335,6 +340,18 @@ export default function ProPackagesPage() {
           </section>
         )}
 
+        {(earnedActive || queuedDays > 0) && (
+          <section className="tlg-commerce-preview-notice" aria-label={voteCopy[0]}>
+            <Crown size={19} aria-hidden="true" />
+            <div>
+              <h2>{voteCopy[0]}</h2>
+              {earnedActive && <p>{earnedDetails}</p>}
+              {queuedDays > 0 && <p>{voteCopy[2]}: {queuedDays}</p>}
+              <p>{voteCopy[3]}</p>
+            </div>
+          </section>
+        )}
+
         <section className="tlg-commerce-premium-card">
           <div className="tlg-commerce-premium-main">
             <div className="tlg-commerce-badges">
@@ -356,8 +373,8 @@ export default function ProPackagesPage() {
               <li><Check size={15} /> {t('commercePage.benefit4')}</li>
             </ul>
             <div className="tlg-commerce-free-rule">
-              <strong>{commerce.isTrial || trialPendingLaunch ? trialStatusText : commerce.isPaidPremium ? t('commercePage.premiumActive') : t('commercePage.freeAvailable')}</strong>
-              <span>{commerce.isTrial || trialPendingLaunch ? trialDetailsText : commerce.isPaidPremium ? t('commercePage.currentPeriodEnds', { date: date(membership?.current_period_end) }) : t('commercePage.premiumOptionalBody')}</span>
+              <strong>{commerce.isTrial || trialPendingLaunch ? trialStatusText : commerce.isPaidPremium ? t('commercePage.premiumActive') : earnedActive ? voteCopy[0] : t('commercePage.freeAvailable')}</strong>
+              <span>{commerce.isTrial || trialPendingLaunch ? trialDetailsText : commerce.isPaidPremium ? t('commercePage.currentPeriodEnds', { date: date(membership?.current_period_end) }) : earnedActive ? earnedDetails : t('commercePage.premiumOptionalBody')}</span>
             </div>
           </div>
 
@@ -489,15 +506,15 @@ export default function ProPackagesPage() {
           </div>
           <div className="tlg-commerce-membership-card">
             <MembershipStat label={t('commercePage.plan')} value={planName} />
-            <MembershipStat label={t('commercePage.status')} value={commerce.isTrial || trialPendingLaunch ? trialStatusText : membership?.status === 'active' ? t('commercePage.active') : membership?.status ?? t('commercePage.free')} />
-            <MembershipStat label={t('commercePage.started')} value={trialPendingLaunch ? '—' : date(commerce.isTrial ? commerce.trial?.started_at : membership?.started_at)} />
-            <MembershipStat label={t('commercePage.currentPeriodEndsLabel')} value={trialPendingLaunch ? '—' : date(commerce.isTrial ? commerce.trial?.expires_at : membership?.current_period_end)} />
+            <MembershipStat label={t('commercePage.status')} value={commerce.isTrial || trialPendingLaunch ? trialStatusText : earnedActive ? t('commercePage.active') : membership?.status === 'active' ? t('commercePage.active') : membership?.status ?? t('commercePage.free')} />
+            <MembershipStat label={t('commercePage.started')} value={trialPendingLaunch ? '—' : date(commerce.isTrial ? commerce.trial?.started_at : earnedActive ? commerce.votePremium?.started_at : membership?.started_at)} />
+            <MembershipStat label={t('commercePage.currentPeriodEndsLabel')} value={trialPendingLaunch ? '—' : date(commerce.isTrial ? commerce.trial?.expires_at : earnedActive ? commerce.votePremium?.expires_at : membership?.current_period_end)} />
             <MembershipStat label={t('commercePage.nextRenewal')} value={commerce.isPaidPremium && !membership?.cancel_at_period_end ? date(membership?.current_period_end) : '—'} />
-            <MembershipStat label={t('commercePage.billingPlan')} value={commerce.isTrial ? t('premiumTrial.noBillingPlan') : commerce.isPaidPremium ? activeBillingMonths === 12 ? t('commercePage.months12') : activeBillingMonths === 3 ? t('commercePage.months3') : t('commercePage.monthly') : t('commercePage.free')} />
+            <MembershipStat label={t('commercePage.billingPlan')} value={(commerce.isTrial || earnedActive) ? t('premiumTrial.noBillingPlan') : commerce.isPaidPremium ? activeBillingMonths === 12 ? t('commercePage.months12') : activeBillingMonths === 3 ? t('commercePage.months3') : t('commercePage.monthly') : t('commercePage.free')} />
             <MembershipStat label={t('commercePage.pricePerPeriod')} value={money(activeBillingAmount)} />
             <MembershipStat label={t('commercePage.monthlyEquivalent')} value={money(activeMonthlyEquivalent)} />
-            <MembershipStat label={t('commercePage.coinRewardPerPayment')} value={commerce.isTrial ? t('premiumTrial.noPaidCoins') : t('commercePage.coinsCount', { count: activeCoinsPerPayment })} />
-            <MembershipStat label={t('commercePage.cancelAtEnd')} value={commerce.isTrial ? t('premiumTrial.noAutomaticRenewal') : membership?.cancel_at_period_end ? t('commercePage.yes') : t('commercePage.no')} />
+            <MembershipStat label={t('commercePage.coinRewardPerPayment')} value={(commerce.isTrial || earnedActive) ? t('premiumTrial.noPaidCoins') : t('commercePage.coinsCount', { count: activeCoinsPerPayment })} />
+            <MembershipStat label={t('commercePage.cancelAtEnd')} value={(commerce.isTrial || earnedActive) ? t('premiumTrial.noAutomaticRenewal') : membership?.cancel_at_period_end ? t('commercePage.yes') : t('commercePage.no')} />
           </div>
         </section>
 

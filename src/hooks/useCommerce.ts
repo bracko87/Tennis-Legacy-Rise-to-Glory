@@ -37,11 +37,23 @@ export interface PremiumTrialRecord {
   show_expired?: boolean
 }
 
+export interface VotePremiumRecord {
+  active: boolean
+  started_at: string | null
+  expires_at: string | null
+  queued_seconds: number
+}
+
+declare const __TL_VOTE_REWARDS__: boolean
+const VOTE_REWARDS_ENABLED = typeof __TL_VOTE_REWARDS__ !== 'undefined' && __TL_VOTE_REWARDS__
+
 export function useCommerce() {
   const { user } = useAuth()
   const [wallet, setWallet] = useState<UserWalletRecord | null>(null)
   const [membership, setMembership] = useState<PremiumMembershipRecord | null>(null)
   const [trial, setTrial] = useState<PremiumTrialRecord | null>(null)
+  const [earned, setEarned] = useState<{userId:string;record:VotePremiumRecord}|null>(null)
+  const votePremium = earned?.userId === user?.id ? earned?.record ?? null : null
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -51,6 +63,7 @@ export function useCommerce() {
       setWallet(null)
       setMembership(null)
       setTrial(null)
+      setEarned(null)
       setLoading(false)
       setRefreshing(false)
       setError(null)
@@ -61,7 +74,7 @@ export function useCommerce() {
     else setLoading(true)
     setError(null)
 
-    const [walletResult, membershipResult, trialResult] = await Promise.all([
+    const [walletResult, membershipResult, trialResult, earnedResult] = await Promise.all([
       supabase
         .from('user_wallets')
         .select('user_id, coins_balance, lifetime_coins_earned, lifetime_coins_spent')
@@ -73,6 +86,7 @@ export function useCommerce() {
         .eq('user_id', user.id)
         .maybeSingle(),
       supabase.rpc('get_my_tennis_premium_trial_v1', { p_action: 'status' }),
+      VOTE_REWARDS_ENABLED && !user.is_anonymous ? supabase.rpc('get_my_tennis_vote_premium_v1') : Promise.resolve({data:null,error:null}),
     ])
 
     if (walletResult.error || membershipResult.error) {
@@ -83,6 +97,8 @@ export function useCommerce() {
     setWallet((walletResult.data ?? null) as UserWalletRecord | null)
     setMembership((membershipResult.data ?? null) as PremiumMembershipRecord | null)
     if (!trialResult.error) setTrial((trialResult.data ?? null) as PremiumTrialRecord | null)
+    if (!earnedResult.error && earnedResult.data) setEarned({userId:user.id,record:earnedResult.data as VotePremiumRecord})
+    else if (!VOTE_REWARDS_ENABLED || user.is_anonymous) setEarned(null)
     if (background) setRefreshing(false)
     else setLoading(false)
   }, [user])
@@ -116,7 +132,9 @@ export function useCommerce() {
       && Boolean(trial.expires_at && new Date(trial.expires_at).getTime() > Date.now())
     )
   )
-  const isPremium = isPaidPremium || isTrial
+  const isVotePremium = !isPaidPremium && !isTrial && votePremium?.active === true &&
+    Boolean(votePremium.expires_at && new Date(votePremium.expires_at).getTime() > Date.now())
+  const isPremium = isPaidPremium || isTrial || isVotePremium
 
   // Trial expiry must lock features without waiting for another page reload.
   useEffect(() => {
@@ -126,6 +144,14 @@ export function useCommerce() {
     const timer = window.setTimeout(() => { void refresh() }, Math.min(remaining + 250, 2_147_483_647))
     return () => window.clearTimeout(timer)
   }, [trial?.state, trial?.expires_at, refresh])
+
+  useEffect(() => {
+    if (!votePremium?.active || !votePremium.expires_at) return
+    const remaining = new Date(votePremium.expires_at).getTime() - Date.now()
+    if (remaining <= 0) return
+    const timer = window.setTimeout(() => { void refresh() }, Math.min(remaining + 250, 2_147_483_647))
+    return () => window.clearTimeout(timer)
+  }, [votePremium?.active, votePremium?.expires_at, refresh])
 
   useEffect(() => {
     if (!user?.id) return
@@ -142,6 +168,8 @@ export function useCommerce() {
     trial,
     isTrial,
     isPaidPremium,
+    isVotePremium,
+    votePremium,
     coins: wallet?.coins_balance ?? 0,
     isPremium,
     loading,

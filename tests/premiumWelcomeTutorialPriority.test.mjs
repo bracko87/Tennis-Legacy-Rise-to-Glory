@@ -12,7 +12,7 @@ test('one career-scoped Premium notice owns the tutorial gate', () => {
   assert.match(provider, /<WelcomePremiumTrial\s+key=\{noticeScope\}/)
   assert.match(provider, /noticeState\?\.scope !== noticeScope/)
   assert.match(notice, /onBlockingChange\(loading \|\| showNotice \|\| busy\)/)
-  assert.match(notice, /const showNotice = !isPaidPremium && Boolean\(trial\?\.show_welcome \|\| trial\?\.show_expired\)/)
+  assert.match(notice, /const showNotice = !isPaidPremium && !isVotePremium && Boolean\(trial\?\.show_welcome \|\| trial\?\.show_expired\)/)
 })
 test('tutorial launch, route changes, targets and resume wait for the Premium notice', () => {
   assert.match(provider, /if \(premiumNoticeBlocking \|\| !inGame\) return/)

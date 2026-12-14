@@ -1,0 +1,50 @@
+name: Tennis vote real local Auth and browser acceptance (no deploy)
+on:
+  push:
+    branches: [feat/tennis-vote-backend]
+    paths:
+      - 'scripts/prepare-tennis-vote-auth-ci.mjs'
+      - 'scripts/tennis-vote-auth-browser-ci.mjs'
+      - 'tests/browser/tennis-vote-harness.tsx'
+      - 'docs/tennis-vote-release-candidate.sql'
+      - 'supabase/functions/tennis-vote-claim/**'
+      - 'src/components/layout/TennisVotePreview.tsx'
+      - 'src/hooks/useCommerce.ts'
+      - '.github/workflows/tennis-vote-real-auth.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  local-auth-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.108.0
+      - run: npm ci
+      - run: node scripts/prepare-tennis-vote-auth-ci.mjs
+      - name: Start isolated local Supabase
+        working-directory: .tennis-vote-auth-sandbox
+        run: |
+          supabase start -x realtime,imgproxy,postgres-meta,studio,logflare,vector,supavisor >/tmp/tvc-start.log 2>&1 || { tail -n 25 /tmp/tvc-start.log | sed -E 's/(eyJ[a-zA-Z0-9._-]+|sb_(secret|publishable)_[a-zA-Z0-9_-]+)/[redacted]/g'; exit 1; }
+      - name: Install pinned Chromium test tools
+        run: |
+          npm install --prefix /tmp/tvc-browser-tools --no-audit --no-fund --save-exact playwright@1.56.1
+          /tmp/tvc-browser-tools/node_modules/.bin/playwright install --with-deps chromium
+      - name: Baseline real Auth and Chromium via exact Node handler
+        run: node scripts/tennis-vote-auth-browser-ci.mjs
+      - name: Repeat actual browser and API acceptance through local Deno Edge runtime
+        run: |
+          (cd .tennis-vote-auth-sandbox && supabase functions serve tennis-vote-claim --env-file supabase/.env.tvc-local >/tmp/tvc-edge.log 2>&1) &
+          edge_pid=$!
+          trap 'kill "$edge_pid" 2>/dev/null || true' EXIT
+          TVC_EDGE_RUNTIME=1 node scripts/tennis-vote-auth-browser-ci.mjs || { tail -n 25 /tmp/tvc-edge.log | sed -E 's/(eyJ[a-zA-Z0-9._-]+|sb_(secret|publishable)_[a-zA-Z0-9_-]+)/[redacted]/g'; exit 1; }
+      - name: Stop disposable containers
+        if: always()
+        working-directory: .tennis-vote-auth-sandbox
+        run: supabase stop --no-backup

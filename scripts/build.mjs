@@ -1,5 +1,6 @@
 import * as esbuild from 'esbuild'
 import { cp, writeFile } from 'node:fs/promises'
+import { tennisVoteLocalEnabled, tennisVoteReleaseEnabled } from './tennis-vote-build-guard.mjs'
 import { resolveGameVersion } from './game-version.mjs'
 import { rimraf } from 'rimraf'
 import stylePlugin from 'esbuild-style-plugin'
@@ -22,8 +23,12 @@ if (isProd && (configuredUrl || configuredKey)) {
 if (!isProd && !configuredUrl) {
   console.warn('LOCALHOST NOTICE: Connecting to the existing LIVE Supabase project. Test purchases, travel and finance actions here will affect live game records. Use npm run dev:private-life only when you intentionally want the isolated local database.')
 }
+const voteLocal = tennisVoteLocalEnabled({production:isProd,requested:process.env.TL_VOTE_LOCAL_TEST,url:configuredUrl,key:configuredKey})
 const browserBackendUrl = configuredUrl || 'https://cwfznmroiqcyhfkfcrow.supabase.co'
 const browserBackendKey = configuredKey || 'sb_publishable_FpDi8rEB6r1Ai49UMS_R2Q__UAGburi'
+
+const voteRelease = tennisVoteReleaseEnabled({production:isProd,requested:process.env.TL_VOTE_RELEASE,localRequested:process.env.TL_VOTE_LOCAL_TEST,url:browserBackendUrl,key:browserBackendKey})
+if (voteRelease) console.log('Tennis Voting Challenge: production adapter included; server rollout remains independently controlled.')
 
 await rimraf('dist')
 
@@ -60,6 +65,8 @@ const esbuildOpts = {
   // esbuild substitutes these at compile time, without browser-exposed secrets.
   define: {
     __TL_VOTE_PREVIEW__: JSON.stringify(!isProd),
+    // Local isolation or explicit release; the database independently gates all new rewards.
+    __TL_VOTE_REWARDS__: JSON.stringify(voteLocal || voteRelease),
     __TL_GAME_VERSION__: JSON.stringify(gameVersion.version),
     __TL_GAME_VERSION_LABEL__: JSON.stringify(gameVersion.label),
     __TL_GAME_BUILD_COMMIT__: JSON.stringify(gameVersion.commit),

@@ -1,0 +1,89 @@
+name: Tennis vote engine disposable SQL (no deploy)
+on:
+  push:
+    branches: [feat/tennis-vote-backend]
+    paths:
+      - 'docs/tennis-vote-*-review.sql'
+      - 'docs/tennis-vote-release-candidate.sql'
+      - 'scripts/tennis-vote-release-candidate.mjs'
+      - 'scripts/tennis-vote-build-guard.mjs'
+      - 'tests/tennis-vote-*.sql'
+      - 'tests/tennis-vote-concurrency.sh'
+      - 'tests/tennis-vote-premium-concurrency.sh'
+      - 'tests/tennis-vote-trial-concurrency.sh'
+      - 'tests/tennisVote*.test.mjs'
+      - 'supabase/functions/tennis-vote-claim/**'
+      - 'src/components/layout/TennisVotePreview.tsx'
+      - 'src/components/layout/GameHeader.tsx'
+      - 'src/components/admin/TennisVoteAdminPanel.tsx'
+      - 'src/pages/manager/AdminSystemHealth.tsx'
+      - 'src/i18n/tennisVoteLiveCopy.ts'
+      - 'tests/premiumWelcomeTutorialPriority.test.mjs'
+      - 'src/hooks/useCommerce.ts'
+      - 'src/pages/manager/ProPackages.tsx'
+      - 'src/i18n/tennisVotePremiumCopy.ts'
+      - 'src/components/premium/WelcomePremiumTrial.tsx'
+      - 'scripts/build.mjs'
+      - '.github/workflows/tennis-vote-backend.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sql:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local_test_only
+          POSTGRES_DB: tennis_vote_fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      PGPASSWORD: local_test_only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/tennis-vote-release-candidate.mjs
+      - name: Set up clean disposable base schema
+        run: psql -h 127.0.0.1 -U postgres -d tennis_vote_fixture -v ON_ERROR_STOP=1 -f tests/tennis-vote-fixture.sql -f tests/tennis-vote-premium-fixture.sql -f tests/tennis-vote-notifications-fixture.sql
+      - name: Atomic generated release candidate and exact production Premium functions
+        run: psql -h 127.0.0.1 -U postgres -d tennis_vote_fixture -v ON_ERROR_STOP=1 -f tests/tennis-vote-premium-direct-smoke.sql
+      - name: Apply synthetic engine and run full transaction checks
+        run: psql -h 127.0.0.1 -U postgres -d tennis_vote_fixture -v ON_ERROR_STOP=1 -f docs/tennis-vote-engine-review.sql -f docs/tennis-vote-premium-review.sql -f docs/tennis-vote-premium-access-review.sql -f docs/tennis-vote-notifications-review.sql -f tests/tennis-vote-engine-smoke.sql -f tests/tennis-vote-premium-smoke.sql -f tests/tennis-vote-notifications-smoke.sql
+      - name: Paid and referral coverage journal prototype (isolated rollback)
+        run: psql -h 127.0.0.1 -U postgres -d tennis_vote_fixture -v ON_ERROR_STOP=1 -f tests/tennis-vote-membership-coverage-smoke.sql
+      - name: Premium coverage reconciliation prototype (isolated rollback)
+        run: psql -h 127.0.0.1 -U postgres -d tennis_vote_fixture -v ON_ERROR_STOP=1 -f tests/tennis-vote-premium-reconciliation-smoke.sql
+      - name: Welcome trial history and safe retention prototype (isolated rollback)
+        run: psql -h 127.0.0.1 -U postgres -d tennis_vote_fixture -v ON_ERROR_STOP=1 -f tests/tennis-vote-trial-coverage-smoke.sql
+      - name: Concurrent duplicate claim and wallet settlement
+        run: bash tests/tennis-vote-concurrency.sh
+      - name: Concurrent billing and day-30 Premium reward prototype
+        run: bash tests/tennis-vote-premium-concurrency.sh
+      - name: Concurrent first paid invoice and trial accounting prototype
+        run: bash tests/tennis-vote-trial-concurrency.sh
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: node --test tests/tennisVoteBuildGuard.test.mjs tests/tennisVoteEndpoint.test.mjs tests/tennisVoteSimulation.test.mjs tests/premiumWelcomeTutorialPriority.test.mjs tests/premiumTrialLaunchDeferral.test.mjs
+      - run: npm run build
+      - name: Compile explicit production voting adapter (no deployment)
+        env:
+          TL_VOTE_RELEASE: '1'
+        run: npm run build

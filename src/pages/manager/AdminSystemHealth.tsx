@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 
 import GameLayout from '../../components/layout/GameLayout'
+import TennisVoteAdminPanel from '../../components/admin/TennisVoteAdminPanel'
 import AdminSeasonMigrationPanel from '../../components/manager/AdminSeasonMigrationPanel'
 import { supabase } from '../../lib/supabase'
 import '../../styles/admin-system-health.css'
@@ -811,7 +812,7 @@ export default function AdminSystemHealthPage() {
               </div>
             )}
 
-            {tab === 'season' && <AdminSeasonMigrationPanel />}
+            {tab === 'season' && <><AdminSeasonMigrationPanel /><TennisVoteAdminPanel /></>}
 
             {tab === 'incidents' && (
               <div className="tlg-system-health-incidents">
