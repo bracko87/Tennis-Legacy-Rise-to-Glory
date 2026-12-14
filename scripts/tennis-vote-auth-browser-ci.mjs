@@ -40,15 +40,18 @@ async function account(){
 async function request(token,body){
  const req=new Request(origin+'/functions/v1/tennis-vote-claim',{method:'POST',headers:{Authorization:'Bearer '+token,apikey:key,'Content-Type':'application/json'},body:JSON.stringify(body)});
  const r=realEdge?await fetch(req,{redirect:'error',signal:AbortSignal.timeout(20000)}):await handler(req);
- return {http:r.status,...await r.json()};
+ const payload=await r.json().catch(()=>({}));
+ if(r.status>=500)console.error('Local claim HTTP '+r.status+' during '+body.action+(body.provider?' / '+body.provider:''));
+ return {http:r.status,...payload};
 }
 async function waitForRealEdge(token){
  if(!realEdge)return;
- for(let i=0;i<30;i++){
-  try{const r=await request(token,{action:'status'});if(r.http===200&&r.status==='disabled')return;}catch{}
+ let consecutive=0;
+ for(let i=0;i<45;i++){
+  try{const r=await request(token,{action:'status'});if(r.http===200&&r.status==='disabled'){if(++consecutive>=5){console.log('PASS local claim Edge worker ready (five consecutive probes)');return;}}else consecutive=0;}catch{consecutive=0}
   await new Promise(resolve=>setTimeout(resolve,2000));
  }
- throw Error('Actual local Edge Function never returned authenticated disabled status');
+ throw Error('Actual local Edge Function did not stabilize on authenticated disabled status');
 }
 const dir=await mkdtemp(join(tmpdir(),'tvc-browser-'));let browser,server;
 try{

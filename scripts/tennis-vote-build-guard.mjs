@@ -10,3 +10,13 @@ export function tennisVoteLocalEnabled({production,requested,url,key}) {
  } else if(!key.startsWith('sb_publishable_'))throw Error('Only local publishable keys may enter a browser build');
  return true;
 }
+
+// Separate explicit release switch. This only exposes the real UI/API adapter;
+// it cannot turn on enrollment or rewards in the database.
+export function tennisVoteReleaseEnabled({production,requested,localRequested,url,key}) {
+ if (!requested) return false;
+ if (requested!=='1'||!production||localRequested||url!=='https://cwfznmroiqcyhfkfcrow.supabase.co'||typeof key!=='string'||!/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)) {
+  throw Error('Tennis vote release requires the explicit production switch and locked public backend');
+ }
+ return true;
+}
