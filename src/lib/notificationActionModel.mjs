@@ -29,8 +29,11 @@ export function notificationActionModel(notification){
  const code=String(notification.notification_code??'')
  const p=notification.payload??{}
  const stored=safeNotificationRoute(p.action_url)??safeNotificationRoute(notification.route)
- const id=UUID.test(p.competition_id??'')?p.competition_id:null
- const match=UUID.test(p.match_id??'')?p.match_id:null
+ const storedUrl=stored?new URL(stored,'https://notification.invalid'):null
+ const storedId=storedUrl?.pathname.startsWith('/game/tournaments/')?storedUrl.pathname.split('/')[3]:storedUrl?.searchParams.get('competition')
+ const id=UUID.test(p.competition_id??'')?p.competition_id:UUID.test(storedId??'')?storedId:null
+ const storedMatch=storedUrl?.searchParams.get('match')
+ const match=UUID.test(p.match_id??'')?p.match_id:UUID.test(storedMatch??'')?storedMatch:null
  const tournament=id?'/game/tournaments/'+id:null
  const doubles=tournament?tournament+'/doubles':null
  const prep=id?'/game/schedule?competition='+id+'&prepare=1':'/game/schedule'
