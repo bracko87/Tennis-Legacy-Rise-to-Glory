@@ -82,6 +82,7 @@ try{
  await page.setViewportSize({width:390,height:844});
  const rect=await replay.boundingBox();assert(rect.x>=0&&rect.x+rect.width<=391&&rect.height<=844);
  await page.keyboard.press('Escape');await replay.waitFor({state:'hidden'});
+ await dialog.locator('.tlg-match-replay-open').focus();
  await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
  await page.evaluate(()=>window.fixture.change('en'));
  await page.locator('.tlg-doubles-tree-open').nth(1).click();await dialog.waitFor();
