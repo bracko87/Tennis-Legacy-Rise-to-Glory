@@ -7,7 +7,7 @@
  */
 
 import type { FormEvent } from 'react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import {
   ArrowLeft,
@@ -17,6 +17,7 @@ import {
   EyeOff,
   LockKeyhole,
   Mail,
+  RefreshCw,
   ShieldCheck,
   UserRound,
 } from 'lucide-react'
@@ -39,10 +40,13 @@ interface FormStatus {
 }
 
 type RegisterStep = 1 | 2
+type RegistrationStage = RegisterStep | 3
+const VERIFICATION_RESEND_DELAY_MS = 60_000
 
-const REGISTER_STEPS: Array<{ id: RegisterStep; title: string; subtitle: string }> = [
-  { id: 1, title: 'Account Details', subtitle: 'Username & email' },
-  { id: 2, title: 'Secure Your Account', subtitle: 'Password & optional gift' },
+const REGISTER_STEPS: Array<{ id: RegistrationStage; title: string; subtitle: string }> = [
+  { id: 1, title: 'Account', subtitle: 'Username & email' },
+  { id: 2, title: 'Security', subtitle: 'Your password' },
+  { id: 3, title: 'Verification', subtitle: 'Confirm your email' },
 ]
 
 export default function RegisterPage() {
@@ -64,6 +68,8 @@ export default function RegisterPage() {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [status, setStatus] = useState<FormStatus | null>(null)
   const [registrationComplete, setRegistrationComplete] = useState(false)
+  const [verificationEmail, setVerificationEmail] = useState('')
+  const [resendAvailableAt, setResendAvailableAt] = useState(0)
   const [inviteEmail, setInviteEmail] = useState<string | null>(null)
   const [inviteBonusCoins, setInviteBonusCoins] = useState<number | null>(null)
   const [inviteLoading, setInviteLoading] = useState(false)
@@ -71,6 +77,8 @@ export default function RegisterPage() {
   const [attemptedStep, setAttemptedStep] = useState<RegisterStep | null>(null)
 
   const inviteToken = searchParams.get('invite')?.trim() ?? ''
+  const registrationStage: RegistrationStage = registrationComplete ? 3 : registerStep
+  const showGoogleOption = registerStep === 1 && googleAvailable && !inviteToken && !getStoredReferralCode()
 
   useEffect(() => {
     let active = true
@@ -225,11 +233,12 @@ export default function RegisterPage() {
     }
 
     setConfirmOpen(false)
+    setVerificationEmail(normalizedEmail)
+    setResendAvailableAt(Date.now() + VERIFICATION_RESEND_DELAY_MS)
+    setPassword('')
+    setConfirmPassword('')
+    setStatus(null)
     setRegistrationComplete(true)
-    setStatus({
-      type: 'success',
-      message: 'Account created. Check your inbox and confirm your email. After verification, Tennis Legacy will take you to Create Your Player.',
-    })
   }
 
   async function handleGoogleRegister() {
@@ -278,30 +287,19 @@ export default function RegisterPage() {
         <section className="tlg-auth-form-column">
           <div className="tlg-auth-card tlg-auth-register-card">
             <div className="tlg-auth-card-heading">
-              <span className="tlg-auth-card-icon"><UserRound size={21} /></span>
-              <div><h2>Create your free account</h2></div>
+              <span className="tlg-auth-card-icon">{registrationComplete ? <Mail size={21} /> : registerStep === 2 ? <LockKeyhole size={21} /> : <UserRound size={21} />}</span>
+              <div><h2>{registrationComplete ? 'Check your email' : registerStep === 2 ? 'Secure your account' : 'Create your free account'}</h2></div>
             </div>
 
-            <p className="tlg-auth-card-description">{registrationComplete ? 'Your account is ready for email verification.' : googleAvailable && !inviteToken && !getStoredReferralCode() ? 'Choose Google or email to get started.' : 'Enter your details to get started.'}</p>
+            <p className="tlg-auth-card-description">{registrationComplete ? 'One last step before your tennis career begins.' : registerStep === 2 ? 'Choose a password to protect your account.' : showGoogleOption ? 'Choose Google or email to get started.' : 'Enter your details to get started.'}</p>
+
+            <RegistrationProgress stage={registrationStage} />
 
             {registrationComplete ? (
-              <div className="tlg-auth-verification-panel" role="status">
-                <span className="tlg-auth-verification-icon"><Mail size={24} /></span>
-                <span className="tlg-auth-eyebrow">Email verification</span>
-                <h3>Check your email</h3>
-                <p>
-                  We sent a verification link to <strong>{email.trim().toLowerCase()}</strong>.
-                  Open it to verify your account. Tennis Legacy will then take you directly to <strong>Create Your Player</strong>.
-                </p>
-                <div className="tlg-auth-verification-next">
-                  <span>Next</span>
-                  <strong>Create Your Player → Start Career</strong>
-                </div>
-                <Link to="/login" className="tlg-auth-inline-action">Already verified? Go to Sign In</Link>
-              </div>
+              <VerificationPanel email={verificationEmail} initialAvailableAt={resendAvailableAt} />
             ) : (
               <>
-                {googleAvailable && !inviteToken && !getStoredReferralCode() && (
+                {registerStep === 1 && googleAvailable && !inviteToken && !getStoredReferralCode() && (
                   <div className="tlg-google-oauth-option">
                     <button
                       type="button"
@@ -314,27 +312,7 @@ export default function RegisterPage() {
                     </button>
                   </div>
                 )}
-                {googleAvailable && !inviteToken && !getStoredReferralCode() && <p className="tlg-auth-divider">Or continue with email</p>}
-
-                <div className="tlg-register-stepper" aria-label={`Create account progress: Step ${registerStep} of 2`}>
-                  {REGISTER_STEPS.map((item) => {
-                    const active = item.id === registerStep
-                    const complete = item.id < registerStep
-                    return (
-                      <div
-                        key={item.id}
-                        className={`tlg-register-step ${active ? 'active' : ''} ${complete ? 'complete' : ''}`}
-                        aria-current={active ? 'step' : undefined}
-                      >
-                        <span className="tlg-register-step-number">{complete ? <Check size={14} /> : item.id}</span>
-                        <span className="tlg-register-step-copy">
-                          <strong>{item.title}</strong>
-                          <small>{item.subtitle}</small>
-                        </span>
-                      </div>
-                    )
-                  })}
-                </div>
+                {showGoogleOption && <p className="tlg-auth-divider">Or continue with email</p>}
 
                 <form className="tlg-auth-form tlg-auth-register-form tlg-auth-register-wizard" onSubmit={(event) => {
                   if (googleLoading || loading) {
@@ -419,9 +397,7 @@ export default function RegisterPage() {
 
                       {registerStep === 2 && (
                         <div className="tlg-register-step-content">
-                          <p className="tlg-register-step-intro">
-                            Set a secure password to protect your account. Birthday details are entirely optional.
-                          </p>
+                          <div className="tlg-register-account-summary"><Mail size={16} /><span>{email.trim().toLowerCase()}</span></div>
 
                           <div className="tlg-auth-form-grid">
                             <FormField
@@ -477,14 +453,14 @@ export default function RegisterPage() {
                             <PasswordRequirement passed={passwordChecks.letter} text="At least one letter" />
                             <PasswordRequirement passed={passwordChecks.number} text="At least one number" />
                           </div>
-                          <p className="tlg-auth-register-security-note">No payment details required. Email verification protects your progress; your player profile is created next.</p>
+
                           {submitted && !birthdayValid && (
                             <p role="alert" className="tlg-auth-status tlg-auth-status-information">
                               Please provide both a valid birth month and day, or clear all birthday fields to skip the gift.
                             </p>
                           )}
                           <details className="tlg-register-optional-details">
-                            <summary>Birthday gift (optional) — skip this to register faster</summary>
+                            <summary>Birthday gift (optional) · 20 Coins annually</summary>
                         <div className="tlg-register-birthday-optional">
                           <p className="tlg-register-step-intro">
                             Add your birthday only if you want to qualify for the annual 20-Coin Birthday Gift. Your birth year is optional. No date means no birthday reward.
@@ -633,6 +609,101 @@ export default function RegisterPage() {
         onCancel={() => setConfirmOpen(false)}
       />
     </div>
+  )
+}
+
+
+function RegistrationProgress({ stage }: { stage: RegistrationStage }) {
+  return (
+    <ol className="tlg-register-stepper" aria-label={`Registration progress: Step ${stage} of 3`}>
+      {REGISTER_STEPS.map((item) => {
+        const active = item.id === stage
+        const complete = item.id < stage
+        return (
+          <li key={item.id} className={`tlg-register-step ${active ? 'active' : ''} ${complete ? 'complete' : ''}`} aria-current={active ? 'step' : undefined}>
+            <span className="tlg-register-step-number">{complete ? <Check size={14} /> : item.id}</span>
+            <span className="tlg-register-step-copy">
+              <strong>{item.title}</strong>
+              <small>{item.subtitle}</small>
+            </span>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+function VerificationPanel({ email, initialAvailableAt }: { email: string; initialAvailableAt: number }) {
+  const [availableAt, setAvailableAt] = useState(initialAvailableAt)
+  const [now, setNow] = useState(Date.now)
+  const [sending, setSending] = useState(false)
+  const [feedback, setFeedback] = useState<FormStatus | null>(null)
+  const inFlight = useRef(false)
+  const secondsLeft = Math.max(0, Math.ceil((availableAt - now) / 1000))
+
+  useEffect(() => {
+    if (secondsLeft === 0) return
+    const timer = window.setInterval(() => setNow(Date.now()), 250)
+    return () => window.clearInterval(timer)
+  }, [secondsLeft === 0])
+
+  async function resendVerification() {
+    if (!email || inFlight.current || Date.now() < availableAt) return
+    inFlight.current = true
+    setSending(true)
+    setFeedback(null)
+    const deadline = Date.now() + VERIFICATION_RESEND_DELAY_MS
+    setAvailableAt(deadline)
+    setNow(Date.now())
+    try {
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email,
+        options: { emailRedirectTo: `${window.location.origin}/create-player` },
+      })
+      if (error) {
+        const rateLimited = error.status === 429 || /rate|too many|seconds/i.test(error.message)
+        setFeedback({
+          type: 'error',
+          message: rateLimited
+            ? 'Too many requests. Please wait before trying again.'
+            : 'We could not resend the email. Please try again or sign in if you have already verified your account.',
+        })
+        return
+      }
+      setFeedback({ type: 'success', message: 'Verification email requested again. Check your inbox and spam folder.' })
+    } catch {
+      setFeedback({ type: 'error', message: 'Connection interrupted. Please try again when the countdown ends.' })
+    } finally {
+      inFlight.current = false
+      setSending(false)
+    }
+  }
+
+  return (
+    <section className="tlg-register-verification" aria-label="Email verification">
+      <div className="tlg-register-verification-address">
+        <Mail size={21} aria-hidden="true" />
+        <div><span>Verification email</span><strong>{email}</strong></div>
+      </div>
+      <p>Open the confirmation link in your inbox to activate your account and create your tennis player.</p>
+      <div className="tlg-register-verification-help">
+        <h3>Didn't receive the email?</h3>
+        <p>Check your spam or junk folder. If it is not there, request a new verification email below.</p>
+        <AppButton type="button" variant="primary" size="large" fullWidth
+          loading={sending} disabled={sending || secondsLeft > 0 || !email}
+          leftIcon={<RefreshCw size={17} />} onClick={() => void resendVerification()}>
+          {sending ? 'Requesting email…' : secondsLeft > 0 ? `Resend in ${secondsLeft}s` : 'Resend verification email'}
+        </AppButton>
+        {feedback && (
+          <div className={`tlg-auth-status tlg-register-feedback ${feedback.type === 'success' ? 'tlg-auth-status-success' : 'tlg-auth-status-information'}`} role={feedback.type === 'error' ? 'alert' : 'status'}>
+            <span>{feedback.message}</span>
+          </div>
+        )}
+      </div>
+      <Link to="/login" className="tlg-register-verified-link">Already verified? Sign in <ArrowRight size={17} /></Link>
+      <div className="tlg-register-verification-next"><Check size={18} /><span>Next: Create your tennis player and start your career.</span></div>
+    </section>
   )
 }
 
