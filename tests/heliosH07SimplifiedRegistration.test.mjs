@@ -8,8 +8,9 @@ const checklist = read('HELIOS_CHECKLIST.md')
 
 test('H07: registration requires only two visible steps while preserving strong login credentials',()=>{
   assert.match(registration,/type RegisterStep = 1 \| 2/)
-  assert.match(registration,/Step \{registerStep\} of 2/)
-  assert.match(registration,/\(registerStep \/ 2\) \* 100/)
+  assert.match(registration,/Step \$\{registerStep\} of 2/)
+  assert.match(registration,/aria-current=\{active \? 'step' : undefined\}/)
+  assert.match(css,/\.tlg-auth-register-page \.tlg-register-stepper\s*\{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/)
   assert.doesNotMatch(registration,/registerStep === 3/)
   assert.match(registration,/passwordChecks\.length && passwordChecks\.letter && passwordChecks\.number/)
   assert.match(registration,/password === confirmPassword/)
@@ -36,4 +37,14 @@ test('H07: email verification, invitations, account-to-player flow and delivery 
   assert.match(registration,/No payment details required/)
   assert.match(checklist,/\*\*H07\*\*/)
   assert.match(checklist,/mobile and authenticated new-signup browser testing/)
+})
+
+test('Registration refresh keeps the two steps compact and exposes feedback in both', () => {
+  assert.match(registration, /tlg-register-wizard-nav-first/)
+  assert.match(registration, /if \(registerStep === 1\) \{\s*event\.preventDefault\(\)\s*goToNextRegistrationStep\(\)/)
+  assert.match(registration, /tlg-register-feedback/)
+  assert.match(css, /\.tlg-auth-register-page \.tlg-register-wizard-stage-body\s*\{\s*min-height: 0;/)
+  assert.match(css, /\.tlg-auth-register-page \.tlg-register-wizard-nav-first\s*\{\s*grid-template-columns: 1fr;/)
+  assert.ok(registration.indexOf('id="birth-day"') < registration.indexOf('id="birth-month"'))
+  assert.ok(registration.indexOf('id="birth-month"') < registration.indexOf('id="birth-year"'))
 })
