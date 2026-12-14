@@ -32,7 +32,8 @@ async function signedVote(req,{secret,listing,now,record,response,provider='webg
  const radar=provider==='browsergameradar';
  const next=radar?(Math.floor(voted/86400000)+1)*86400000:v.next_vote_at*1000;
  if(!Number.isSafeInteger(v.voted_at)||(!radar&&!Number.isSafeInteger(v.next_vote_at))||voted>t+300000||voted<t-1800000||next<voted||next<t-300000||next>t+7*86400000)return response(400,{status:'invalid_request'});
- if(radar&&(!UUID.test(v.vote_id)||Math.floor(voted/86400000)!==Math.floor(t/86400000)))return response(200,{status:'ignored'});
+ if(radar&&!UUID.test(v.vote_id))return response(400,{status:'invalid_request'});
+ if(radar&&Math.floor(voted/86400000)!==Math.floor(t/86400000))return response(200,{status:'ignored'});
  return receiptResponse(await record({p_provider:provider,p_token:v.incentive,p_next_vote_at:new Date(next).toISOString(),p_external_event_id:v.vote_id}),response);
 }
 function receiptResponse(result,response){
