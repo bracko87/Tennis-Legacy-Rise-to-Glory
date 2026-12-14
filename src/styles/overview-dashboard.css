@@ -894,3 +894,9 @@ a.tlg-tour-result-link:focus-visible { outline: 2px solid #1979b4; outline-offse
 .tlg-overview-doubles-player-list .tlg-overview-doubles-player{display:inline-flex;align-items:center;gap:5px;max-width:100%;min-width:0}
 .tlg-overview-doubles-player-list .tlg-overview-doubles-player strong{min-width:0;overflow-wrap:anywhere}
 .tlg-overview-doubles-player-list .tlg-overview-doubles-separator{flex-shrink:0}
+
+/* Latest match aggregate, with the player-oriented score immediately before WIN/LOSS. */
+.tlg-overview-result-card-refined .tlg-overview-result-outcome{display:inline-flex;align-items:center;gap:7px;flex:0 0 auto;margin-left:auto;white-space:nowrap}
+.tlg-overview-result-card-refined .tlg-overview-result-outcome .tlg-overview-result-total{font-size:.92rem;font-weight:800;color:#17354b;font-variant-numeric:tabular-nums}
+.tlg-overview-result-card-refined .tlg-overview-result-partner{padding:9px 12px;color:#526b80;font-size:.7rem;border-top:1px solid #dce7ef}
+.tlg-overview-result-card-refined .tlg-overview-doubles-player a{overflow-wrap:anywhere;min-width:0}

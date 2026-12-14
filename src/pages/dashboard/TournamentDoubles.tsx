@@ -13,7 +13,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { readCompletedDoublesScore } from '../../lib/doublesCompletedScore.mjs'
 import { readDoublesReplay } from '../../lib/doublesReplay.mjs'
 import { useTranslation, type TFunction } from 'react-i18next'
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 
 import { useAuth } from '../../auth/AuthContext'
 import { useLocalization } from '../../i18n/LocalizationProvider'
@@ -639,7 +639,7 @@ function DoublesHistoricalReplay({ match, replay, identities, onClose, contextLa
   return <Dialog.Root open onOpenChange={open=>{if(!open)onClose()}}>
     <Dialog.Portal>
       <Dialog.Overlay className="tlg-doubles-replay-overlay" />
-      <Dialog.Content className="tlg-replay-modal tlg-doubles-replay-dialog">
+      <Dialog.Content className="tlg-replay-modal tlg-doubles-replay-dialog" onCloseAutoFocus={event=>{event.preventDefault();document.querySelector<HTMLButtonElement>('.tlg-doubles-overview-dialog .tlg-match-replay-open')?.focus()}}>
         <Dialog.Close asChild><button type="button" className="tlg-replay-close" aria-label={t('tournamentDoublesPage.matchDetails.close',{defaultValue:'Close'})}>×</button></Dialog.Close>
         <header className="tlg-replay-head"><div><span>{t('tournamentDoublesPage.matchDetails.historical',{defaultValue:'Historical replay · pre-calculated match'})}</span><Dialog.Title>{t('tournamentDoublesPage.matchDetails.replay',{defaultValue:'Match replay'})}</Dialog.Title><Dialog.Description>{contextLabel??match.round_label} · {doublesScheduleLabel(match,t)}</Dialog.Description></div><strong>{position===length?t('tournamentPage.match.finalResult',{defaultValue:'Final result'}):t('tournamentDoublesPage.matchDetails.replay',{defaultValue:'Replay'})}</strong></header>
         {!watching ? <div className="tlg-replay-completed-wrap">
@@ -807,9 +807,19 @@ export default function TournamentDoublesPage() {
   const [hub, setHub] = useState<DoublesHub | null>(null)
   const [detail, setDetail] = useState<TournamentDetailRow | null>(null)
   const [draw, setDraw] = useState<DoublesDrawMatch[]>([])
-  const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const matchFromUrl = searchParams.get('match')
+  const [selectedMatchId, setSelectedMatchId] = useState<string | null>(matchFromUrl)
   const selectedMatch = draw.find(match => match.match_id === selectedMatchId)
-  useEffect(() => { setSelectedMatchId(null) }, [competitionId])
+  useEffect(() => { setSelectedMatchId(matchFromUrl) }, [competitionId, matchFromUrl])
+  const closeSelectedMatch = () => {
+    setSelectedMatchId(null)
+    if (matchFromUrl) setSearchParams(prev => {
+      const next = new URLSearchParams(prev)
+      next.delete('match')
+      return next
+    }, { replace: true })
+  }
   const [loading, setLoading] = useState(true)
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -1347,7 +1357,7 @@ export default function TournamentDoublesPage() {
           <DoublesPublishedDrawTree matches={draw.filter(m=>m.round_number<101)} teams={hub.teams} currentPlayerId={player?.id ?? null} onOpenMatch={setSelectedMatchId} />
         </>)}
 
-        <DoublesMatchDetails match={selectedMatch} draw={draw} contextLabel={tournament.name} onClose={() => setSelectedMatchId(null)} />
+        <DoublesMatchDetails match={selectedMatch} draw={draw} contextLabel={tournament.name} onClose={closeSelectedMatch} />
 
         {core.draw_published && activeOwnDrawMatch && player?.id && (
           <section className="tlg-detail-panel tlg-doubles-own-tactic-panel">
