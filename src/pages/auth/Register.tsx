@@ -8,7 +8,7 @@
 
 import type { FormEvent } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import {
   ArrowLeft,
   ArrowRight,
@@ -42,6 +42,22 @@ interface FormStatus {
 type RegisterStep = 1 | 2
 type RegistrationStage = RegisterStep | 3
 const VERIFICATION_RESEND_DELAY_MS = 60_000
+const VERIFICATION_STATE_MAX_AGE_MS = 24 * 60 * 60 * 1000
+
+interface PendingVerification {
+  email: string
+  createdAt: number
+  availableAt: number
+}
+
+function readPendingVerification(state: unknown): PendingVerification | null {
+  const pending = (state as { pendingVerification?: PendingVerification } | null)?.pendingVerification
+  if (!pending || typeof pending.email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(pending.email)) return null
+  if (!Number.isFinite(pending.createdAt) || !Number.isFinite(pending.availableAt)) return null
+  const now = Date.now()
+  if (pending.createdAt > now || now - pending.createdAt > VERIFICATION_STATE_MAX_AGE_MS) return null
+  return pending
+}
 
 const REGISTER_STEPS: Array<{ id: RegistrationStage; title: string; subtitle: string }> = [
   { id: 1, title: 'Account', subtitle: 'Username & email' },
@@ -51,6 +67,8 @@ const REGISTER_STEPS: Array<{ id: RegistrationStage; title: string; subtitle: st
 
 export default function RegisterPage() {
   const navigate = useNavigate()
+  const location = useLocation()
+  const [restoredVerification] = useState(() => readPendingVerification(location.state))
   const googleAvailable = useGoogleSignInAvailability()
   const [searchParams] = useSearchParams()
   const [username, setUsername] = useState('')
@@ -67,9 +85,10 @@ export default function RegisterPage() {
   const [googleLoading, setGoogleLoading] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [status, setStatus] = useState<FormStatus | null>(null)
-  const [registrationComplete, setRegistrationComplete] = useState(false)
-  const [verificationEmail, setVerificationEmail] = useState('')
-  const [resendAvailableAt, setResendAvailableAt] = useState(0)
+  const [registrationComplete, setRegistrationComplete] = useState(Boolean(restoredVerification))
+  const [verificationEmail, setVerificationEmail] = useState(restoredVerification?.email ?? '')
+  const [resendAvailableAt, setResendAvailableAt] = useState(restoredVerification?.availableAt ?? 0)
+  const [verificationCreatedAt, setVerificationCreatedAt] = useState(restoredVerification?.createdAt ?? 0)
   const [inviteEmail, setInviteEmail] = useState<string | null>(null)
   const [inviteBonusCoins, setInviteBonusCoins] = useState<number | null>(null)
   const [inviteLoading, setInviteLoading] = useState(false)
@@ -233,12 +252,40 @@ export default function RegisterPage() {
     }
 
     setConfirmOpen(false)
+    const createdAt = Date.now()
+    const availableAt = createdAt + VERIFICATION_RESEND_DELAY_MS
     setVerificationEmail(normalizedEmail)
-    setResendAvailableAt(Date.now() + VERIFICATION_RESEND_DELAY_MS)
+    setVerificationCreatedAt(createdAt)
+    setResendAvailableAt(availableAt)
+    navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: { pendingVerification: { email: normalizedEmail, createdAt, availableAt } } })
     setPassword('')
     setConfirmPassword('')
     setStatus(null)
     setRegistrationComplete(true)
+  }
+
+  function persistResendDeadline(availableAt: number) {
+    setResendAvailableAt(availableAt)
+    navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: { pendingVerification: { email: verificationEmail, createdAt: verificationCreatedAt, availableAt } } })
+  }
+
+  function startNewRegistration() {
+    navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: null })
+    setRegistrationComplete(false)
+    setVerificationEmail('')
+    setVerificationCreatedAt(0)
+    setResendAvailableAt(0)
+    setUsername('')
+    setEmail(inviteEmail ?? '')
+    setPassword('')
+    setConfirmPassword('')
+    setDay('')
+    setMonth('')
+    setYear('')
+    setSubmitted(false)
+    setAttemptedStep(null)
+    setStatus(null)
+    setRegisterStep(1)
   }
 
   async function handleGoogleRegister() {
@@ -296,7 +343,7 @@ export default function RegisterPage() {
             <RegistrationProgress stage={registrationStage} />
 
             {registrationComplete ? (
-              <VerificationPanel email={verificationEmail} initialAvailableAt={resendAvailableAt} />
+              <VerificationPanel email={verificationEmail} initialAvailableAt={resendAvailableAt} onResendDeadline={persistResendDeadline} onStartNew={startNewRegistration} />
             ) : (
               <>
                 {registerStep === 1 && googleAvailable && !inviteToken && !getStoredReferralCode() && (
@@ -633,7 +680,7 @@ function RegistrationProgress({ stage }: { stage: RegistrationStage }) {
   )
 }
 
-function VerificationPanel({ email, initialAvailableAt }: { email: string; initialAvailableAt: number }) {
+function VerificationPanel({ email, initialAvailableAt, onResendDeadline, onStartNew }: { email: string; initialAvailableAt: number; onResendDeadline: (availableAt: number) => void; onStartNew: () => void }) {
   const [availableAt, setAvailableAt] = useState(initialAvailableAt)
   const [now, setNow] = useState(Date.now)
   const [sending, setSending] = useState(false)
@@ -655,6 +702,7 @@ function VerificationPanel({ email, initialAvailableAt }: { email: string; initi
     const deadline = Date.now() + VERIFICATION_RESEND_DELAY_MS
     setAvailableAt(deadline)
     setNow(Date.now())
+    onResendDeadline(deadline)
     try {
       const { error } = await supabase.auth.resend({
         type: 'signup',
@@ -702,6 +750,7 @@ function VerificationPanel({ email, initialAvailableAt }: { email: string; initi
         )}
       </div>
       <Link to="/login" className="tlg-register-verified-link">Already verified? Sign in <ArrowRight size={17} /></Link>
+      <button type="button" className="tlg-register-restart" onClick={onStartNew} disabled={sending}>Wrong email address? Start a new registration</button>
       <div className="tlg-register-verification-next"><Check size={18} /><span>Next: Create your tennis player and start your career.</span></div>
     </section>
   )
