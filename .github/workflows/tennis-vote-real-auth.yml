@@ -1,12 +1,13 @@
 name: Tennis vote real local Auth and browser acceptance (no deploy)
 on:
   push:
-    branches: [feat/tennis-vote-backend]
+    branches: [feat/tennis-vote-backend, fix/tennis-vote-configured-roster]
     paths:
       - 'scripts/prepare-tennis-vote-auth-ci.mjs'
       - 'scripts/tennis-vote-auth-browser-ci.mjs'
       - 'tests/browser/tennis-vote-harness.tsx'
       - 'docs/tennis-vote-release-candidate.sql'
+      - 'docs/tennis-vote-configured-roster-review.sql'
       - 'supabase/functions/tennis-vote-claim/**'
       - 'src/components/layout/TennisVotePreview.tsx'
       - 'src/hooks/useCommerce.ts'
