@@ -3107,3 +3107,143 @@
     grid-template-columns: 1fr;
   }
 }
+
+
+/* Unified registration journey: account, security and verification. */
+.tlg-auth-register-page .tlg-register-stepper {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  list-style: none;
+  padding: 0;
+  margin: 22px 0 0;
+}
+.tlg-auth-register-page .tlg-register-step {
+  min-height: 60px;
+  padding: 8px;
+  gap: 7px;
+}
+.tlg-auth-register-page .tlg-register-step-copy strong {
+  font-size: .75rem;
+}
+.tlg-auth-register-page .tlg-register-step-copy small {
+  font-size: .62rem;
+}
+.tlg-auth-register-page .tlg-register-account-summary,
+.tlg-auth-register-page .tlg-register-verification-address {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(135, 190, 238, .2);
+  border-radius: 10px;
+  background: rgba(5, 17, 31, .48);
+  color: #dceaf5;
+  font-size: .88rem;
+}
+.tlg-auth-register-page .tlg-register-account-summary svg,
+.tlg-auth-register-page .tlg-register-verification-address svg {
+  color: #8ed1ff;
+  flex: 0 0 auto;
+}
+.tlg-auth-register-page .tlg-register-account-summary span,
+.tlg-auth-register-page .tlg-register-verification-address strong {
+  overflow-wrap: anywhere;
+}
+.tlg-auth-register-page .tlg-register-verification {
+  display: grid;
+  gap: 16px;
+  margin-top: 24px;
+}
+.tlg-auth-register-page .tlg-register-verification-address {
+  padding: 16px;
+}
+.tlg-auth-register-page .tlg-register-verification-address div {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+.tlg-auth-register-page .tlg-register-verification-address span {
+  color: #a9bed1;
+  font-size: .72rem;
+}
+.tlg-auth-register-page .tlg-register-verification-address strong {
+  color: #f0f7ff;
+  font-size: .96rem;
+}
+.tlg-auth-register-page .tlg-register-verification p {
+  margin: 0;
+  color: #b6cadd;
+  font-size: .9rem;
+  line-height: 1.65;
+}
+.tlg-auth-register-page .tlg-register-verification-help {
+  display: grid;
+  gap: 12px;
+  margin-top: 4px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(135, 190, 238, .18);
+}
+.tlg-auth-register-page .tlg-register-verification-help h3 {
+  margin: 0;
+  font-size: 1rem;
+  color: #f1f8fd;
+  font-weight: 650;
+}
+.tlg-auth-register-page .tlg-register-verification-help p {
+  font-size: .85rem;
+}
+.tlg-auth-register-page .tlg-register-verification-help .tlg-register-feedback {
+  margin: 0;
+}
+.tlg-auth-register-page .tlg-register-verified-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  border: 1px solid rgba(135, 190, 238, .24);
+  border-radius: 10px;
+  text-decoration: none;
+  color: #8ed1ff;
+  font-size: .88rem;
+  font-weight: 650;
+}
+.tlg-auth-register-page .tlg-register-verified-link:hover {
+  background: rgba(135, 190, 238, .09);
+}
+.tlg-auth-register-page .tlg-register-verification-next {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #b6cadd;
+  font-size: .8rem;
+  line-height: 1.5;
+}
+.tlg-auth-register-page .tlg-register-verification-next svg {
+  color: #7bcaa3;
+  flex: 0 0 auto;
+}
+@media (max-width: 480px) {
+  .tlg-auth-register-page .tlg-register-stepper {
+    gap: 6px;
+  }
+  .tlg-auth-register-page .tlg-register-step {
+    min-height: 58px;
+    grid-template-columns: 1fr;
+    justify-items: center;
+    align-content: center;
+    gap: 5px;
+    text-align: center;
+    padding: 7px 3px;
+  }
+  .tlg-auth-register-page .tlg-register-step-copy strong {
+    font-size: .68rem;
+  }
+  .tlg-auth-register-page .tlg-register-step-copy small {
+    display: none;
+  }
+  .tlg-auth-register-page .tlg-register-step-number {
+    width: 24px;
+    height: 24px;
+  }
+}
