@@ -72,6 +72,10 @@ BEGIN
       'discipline','doubles','match_id',m.id,'competition_id',m.competition_id,
       'tournament_name',s.name,'city',s.city,'country_code',s.country_code,'round_label',m.round_label,
       'won',m.winner_team_id=my.id,'player_side',CASE WHEN m.team1_id=my.id THEN 1 ELSE 2 END,
+      -- Legacy simulations saved total sets played and the winner, but not individual set scores.
+      'match_score',CASE WHEN m.sets_played IN(2,3) THEN
+        CASE WHEN m.winner_team_id=my.id THEN '2:'||(m.sets_played-2)::text ELSE (m.sets_played-2)::text||':2' END
+      END,
       'partner_name',concat_ws(' ',partner.first_name,partner.last_name),
       'opponent_players',jsonb_build_array(
         jsonb_build_object('id',p1.id,'name',concat_ws(' ',p1.first_name,p1.last_name),'country_code',p1.country_code),
