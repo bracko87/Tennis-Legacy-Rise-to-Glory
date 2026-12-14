@@ -63,3 +63,13 @@ test('Verification is a third shared stage with safe resend and the original red
   assert.match(registration, /error\.status === 429/)
   assert.match(registration, /setVerificationEmail\(normalizedEmail\)/)
 })
+
+test('Pending verification survives refresh without retaining passwords in history', () => {
+  assert.match(registration, /readPendingVerification\(location.state\)/)
+  assert.match(registration, /state: \{ pendingVerification: \{ email: normalizedEmail, createdAt, availableAt \} \}/)
+  assert.match(registration, /state: \{ pendingVerification: \{ email: verificationEmail, createdAt: verificationCreatedAt, availableAt \} \}/)
+  assert.match(registration, /setPassword\(''\)\s*setConfirmPassword\(''\)/)
+  assert.match(registration, /VERIFICATION_STATE_MAX_AGE_MS/)
+  assert.match(registration, /replace: true, state: null/)
+  assert.match(registration, /Wrong email address\? Start a new registration/)
+})
