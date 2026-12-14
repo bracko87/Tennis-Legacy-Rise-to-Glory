@@ -560,3 +560,30 @@
 @media(max-width:900px){.tlg-notification-detail-columns{grid-template-columns:1fr;gap:18px}.tlg-notification-facts{padding:16px 0 0;border-left:0;border-top:1px solid #e1eaf1}}
 @media(max-width:700px){.tlg-notification-row-actions{grid-column:2;justify-content:flex-start}.tlg-notification-detail{padding:12px}.tlg-notification-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tlg-notification-detail-actions button{width:100%}.tlg-notification-detail-footer{justify-content:flex-end}}
 @media(max-width:360px){.tlg-notification-detail-grid{grid-template-columns:1fr}}
+
+
+/* One reading style across expanded notices, matching the original event message.
+   Titles and controls keep their semantic role; facts use the same legible body font. */
+.tlg-notification-detail{
+  --tlg-notice-reading-size:.8rem;
+  --tlg-notice-reading-color:#36566d;
+  --tlg-notice-reading-line:1.6;
+}
+.tlg-notification-detail .tlg-notification-detail-copy p,
+.tlg-notification-detail .tlg-notification-next p,
+.tlg-notification-detail .tlg-notification-original p,
+.tlg-notification-detail .tlg-notification-detail-grid dd{
+  font-family:inherit;font-size:var(--tlg-notice-reading-size);font-weight:400;
+  font-style:normal;line-height:var(--tlg-notice-reading-line);
+  color:var(--tlg-notice-reading-color);letter-spacing:normal;overflow-wrap:anywhere;
+}
+.tlg-notification-detail .tlg-notification-detail-grid dt{
+  font-family:inherit;font-size:var(--tlg-notice-reading-size);font-weight:500;
+  color:var(--tlg-notice-reading-color);line-height:var(--tlg-notice-reading-line);
+  text-transform:none;letter-spacing:normal;
+}
+.tlg-notification-detail .tlg-notification-detail-grid>div{padding:10px 12px}
+.tlg-notification-detail .tlg-notification-original>span{
+  font-family:inherit;font-size:var(--tlg-notice-reading-size);line-height:var(--tlg-notice-reading-line);color:#36566d;
+}
+.tlg-notification-detail h4{font-family:inherit;font-size:var(--tlg-notice-reading-size);line-height:var(--tlg-notice-reading-line);font-weight:600;letter-spacing:normal;color:var(--tlg-notice-reading-color)}

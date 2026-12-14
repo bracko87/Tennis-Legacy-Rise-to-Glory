@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ChevronRight, MapPin } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { supabase } from '../../lib/supabase'
@@ -22,11 +23,12 @@ export default function CareerLocationPreview() {
   <section className="tlg-career-preview">
    <div className="tlg-career-preview-heading">
     <div className="tlg-career-preview-heading-copy">
-     <h3>{c.title}</h3>
-     <p>{c.subtitle}</p>
+     <span className="tlg-career-preview-icon" aria-hidden="true"><MapPin size={23}/></span>
+     <div><h3>{c.title}</h3>
+     <p>{c.subtitle}</p></div>
     </div>
     <Link className="tlg-career-preview-travel-link" to="/game/private-life">
-     {c.selectedResidence} / {c.ownedJets}
+     {c.selectedResidence} / {c.ownedJets} <ChevronRight size={16} aria-hidden="true"/>
     </Link>
    </div>
    <LifestyleFacts data={data} compact />

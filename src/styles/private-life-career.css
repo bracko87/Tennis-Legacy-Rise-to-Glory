@@ -58,3 +58,22 @@
  .tlg-career-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
  .tlg-jet-details{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+
+/* Overview-only career location card; the full Private Life panel is untouched. */
+.tlg-career-preview{border-radius:16px;border-color:#d6e4ee;box-shadow:0 6px 22px #143f6110;padding:18px 20px;margin-bottom:16px}
+.tlg-career-preview-heading{align-items:center;gap:14px}
+.tlg-career-preview-heading-copy{display:flex;align-items:center;gap:12px}
+.tlg-career-preview-icon{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;border-radius:12px;color:#0869b0;background:#e8f4fd}
+.tlg-career-preview h3{font-size:1.08rem;font-weight:650;color:#16354c;line-height:1.35}
+.tlg-career-preview p{font-size:.8rem;line-height:1.5;color:#567084;margin:3px 0 0}
+.tlg-career-preview .tlg-career-preview-travel-link{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:8px 12px;border:1px solid #cfe0ee;border-radius:9px;text-decoration:none;background:#f5faff;color:#0869b0;font-size:.8rem;font-weight:600;line-height:1.4}
+.tlg-career-preview .tlg-career-preview-travel-link:hover{background:#e8f4fd;border-color:#a6cde9}
+.tlg-career-preview .tlg-career-preview-travel-link svg{flex-shrink:0}
+.tlg-career-preview .tlg-career-facts.compact{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:15px 0 0}
+.tlg-career-preview .tlg-career-facts.compact>div{border:1px solid #e0eaf2;background:#f7fafc;border-radius:10px;padding:12px 14px;gap:6px}
+.tlg-career-preview .tlg-career-facts.compact>div>span{font-size:.76rem;color:#547084;font-weight:500}
+.tlg-career-preview .tlg-career-facts.compact strong,.tlg-career-preview .tlg-career-facts.compact strong span{font-size:.95rem;color:#183950;font-weight:600;line-height:1.4}
+.tlg-career-preview a:focus-visible{outline:2px solid #0871c5;outline-offset:3px}
+@media(max-width:640px){.tlg-career-preview{padding:14px}.tlg-career-preview-heading{align-items:flex-start}.tlg-career-preview .tlg-career-facts.compact{grid-template-columns:repeat(2,minmax(0,1fr))}.tlg-career-preview .tlg-career-facts.compact>div:last-child{grid-column:1/-1}.tlg-career-preview .tlg-career-preview-travel-link{width:100%;text-align:left;justify-content:space-between}}
+@media(max-width:360px){.tlg-career-preview .tlg-career-facts.compact{grid-template-columns:1fr}}

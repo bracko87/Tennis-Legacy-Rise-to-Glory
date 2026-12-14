@@ -8,6 +8,7 @@ import {
   Dumbbell,
   LockKeyhole,
   Medal,
+  ShieldCheck,
   ShoppingBag,
   Trophy,
   Users,
@@ -428,7 +429,8 @@ export default function OverviewPage() {
 
           <section className={`tlg-overview-panel tlg-overview-ranking-protection${rankingProtectionOpen ? ' is-open' : ''}`}>
             <div className="tlg-overview-ranking-protection-head">
-              <div>
+              <div className="tlg-overview-section-icon" aria-hidden="true"><ShieldCheck size={23} /></div>
+              <div className="tlg-overview-ranking-protection-copy">
                 <span>{t('overviewPage.premiumProtection')}</span>
                 <h3>{t('overviewPage.upcomingExpirations')}</h3>
                 <p>{t('overviewPage.protectionIntro')}</p>
@@ -630,6 +632,7 @@ function NextTournamentCard({ tournament, match }: { tournament: NextTournament;
   return (
     <article className="tlg-overview-panel tlg-overview-next-card tlg-overview-next-card-refined">
       <div className="tlg-overview-panel-head">
+        <span className="tlg-overview-section-icon" aria-hidden="true"><CalendarDays size={23} /></span>
         <div className="tlg-overview-next-title-group">
           <span>{upcomingLabel}</span>
           <div className="tlg-overview-next-heading">
@@ -703,7 +706,7 @@ function LatestResultCard({ result }: { result: LatestResult }) {
 
   return (
     <article className="tlg-overview-panel tlg-overview-result-card tlg-overview-result-card-refined">
-      <div className="tlg-overview-panel-head"><div><span>{t('overviewPage.previousResult')}</span><h3>{t('overviewPage.latestMatch')}</h3></div></div>
+      <div className="tlg-overview-panel-head"><span className="tlg-overview-section-icon" aria-hidden="true"><Trophy size={23} /></span><div className="tlg-overview-result-title-group"><span>{t('overviewPage.previousResult')}</span><h3>{t('overviewPage.latestMatch')}</h3></div></div>
       {result ? (
         <div className="tlg-overview-result-body tlg-overview-result-body-refined">
           <div className="tlg-overview-result-layout tlg-overview-result-layout-text-only">
