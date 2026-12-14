@@ -1,0 +1,54 @@
+name: TVC preactivation installation and recovery rehearsal
+on:
+  push:
+    branches: [release/tennis-vote-installation]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local_fixture_only
+          POSTGRES_DB: tennis_recovery_fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      PGPASSWORD: local_fixture_only
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+      PGDATABASE: tennis_recovery_fixture
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/tennis-vote-release-candidate.mjs
+      - name: Install exact candidate on disposable original schema
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/tennis-vote-fixture.sql -f tests/tennis-vote-premium-fixture.sql -f tests/tennis-vote-notifications-fixture.sql
+          # Original fixture prefix includes all five exact original functions and the candidate.
+          awk '{print} index($0,"tennis-vote-release-candidate.sql") && index($0,"ir ") {exit}' tests/tennis-vote-premium-direct-smoke.sql > tests/tennis-vote-install-prefix.sql
+          printf '\ncommit;\n' >> tests/tennis-vote-install-prefix.sql
+          grep -F '\ir ../docs/tennis-vote-release-candidate.sql' tests/tennis-vote-install-prefix.sql
+          psql -v ON_ERROR_STOP=1 -f tests/tennis-vote-install-prefix.sql
+          # Only scheduler metadata needed for this rehearsal; no hosted cron.
+          psql -v ON_ERROR_STOP=1 -c "create schema cron; create table cron.job(jobname text,active boolean);"
+      - name: Verify guard refuses active rollout and active scheduler
+        run: |
+          psql -v ON_ERROR_STOP=1 -c "update public.tennis_vote_rollout_v1 set enabled=true;"
+          if psql -v ON_ERROR_STOP=1 -f docs/tennis-vote-preactivation-recovery-review.sql > /tmp/guard.log 2>&1; then echo 'Unexpected recovery success'; exit 1; fi
+          grep -F 'Recovery refused: TVC activated or user rewards exist' /tmp/guard.log
+          psql -v ON_ERROR_STOP=1 -c "update public.tennis_vote_rollout_v1 set enabled=false; insert into cron.job values('tennis-vote-maintenance-v1',true);"
+          if psql -v ON_ERROR_STOP=1 -f docs/tennis-vote-preactivation-recovery-review.sql > /tmp/guard.log 2>&1; then echo 'Unexpected recovery success'; exit 1; fi
+          grep -F 'Recovery refused: stop the TVC scheduler first' /tmp/guard.log
+          psql -v ON_ERROR_STOP=1 -c "delete from cron.job;"
+      - name: Recover original functions and preserve candidate and user records
+        run: |
+          psql -v ON_ERROR_STOP=1 -f docs/tennis-vote-preactivation-recovery-review.sql
+          psql -v ON_ERROR_STOP=1 -f tests/tennis-vote-recovery-assertions.sql
