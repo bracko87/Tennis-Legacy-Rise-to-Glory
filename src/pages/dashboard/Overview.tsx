@@ -8,7 +8,6 @@ import {
   Dumbbell,
   LockKeyhole,
   Medal,
-  ShieldCheck,
   ShoppingBag,
   Trophy,
   Users,
@@ -429,7 +428,6 @@ export default function OverviewPage() {
 
           <section className={`tlg-overview-panel tlg-overview-ranking-protection${rankingProtectionOpen ? ' is-open' : ''}`}>
             <div className="tlg-overview-ranking-protection-head">
-              <div className="tlg-overview-section-icon" aria-hidden="true"><ShieldCheck size={23} /></div>
               <div className="tlg-overview-ranking-protection-copy">
                 <span>{t('overviewPage.premiumProtection')}</span>
                 <h3>{t('overviewPage.upcomingExpirations')}</h3>
@@ -632,7 +630,6 @@ function NextTournamentCard({ tournament, match }: { tournament: NextTournament;
   return (
     <article className="tlg-overview-panel tlg-overview-next-card tlg-overview-next-card-refined">
       <div className="tlg-overview-panel-head">
-        <span className="tlg-overview-section-icon" aria-hidden="true"><CalendarDays size={23} /></span>
         <div className="tlg-overview-next-title-group">
           <span>{upcomingLabel}</span>
           <div className="tlg-overview-next-heading">
@@ -666,7 +663,10 @@ function NextTournamentCard({ tournament, match }: { tournament: NextTournament;
                 </div>
                 <div className="tlg-overview-upcoming-match-main">
                   <Link className="tlg-overview-match-box tlg-overview-upcoming-match-box" to={`/game/tournaments/${match.competition_id}${doublesMatch ? '/doubles' : `?match=${encodeURIComponent(match.match_id)}`}`} aria-label={t('overviewPage.openNextMatch', { defaultValue: 'Open next match' })}>
-                    <div className="tlg-overview-next-opponent-label">{matchLabel} · {match.round_label}</div>
+                    <div className="tlg-overview-match-topline">
+                      <div className="tlg-overview-next-opponent-label">{matchLabel} · {match.round_label}</div>
+                      <NextMatchCountdown match={match} />
+                    </div>
                     <div className="tlg-overview-upcoming-match-content">
                       <div className="tlg-overview-upcoming-match-opponent">
                         {doublesMatch ? <>
@@ -675,7 +675,6 @@ function NextTournamentCard({ tournament, match }: { tournament: NextTournament;
                         </> : <div className="opponent"><span>{t('overviewPage.versus')}</span><CountryFlag countryCode={match.opponent_country_code} width={22} height={15} /><strong>{match.opponent_first_name} {match.opponent_last_name}</strong></div>}
                         <small>{t('overviewPage.tournamentDay')}: {t('overviewPage.week', { week: match.season_week })} · {t('overviewPage.day', { day: match.day })}{matchDateLabel && ` · ${matchDateLabel}`}{matchTime && ` · ${matchTime}`}{courtLabel && ` · ${courtLabel}`}</small>
                       </div>
-                      <NextMatchCountdown match={match} />
                     </div>
                   </Link>
                 </div>
@@ -706,7 +705,7 @@ function LatestResultCard({ result }: { result: LatestResult }) {
 
   return (
     <article className="tlg-overview-panel tlg-overview-result-card tlg-overview-result-card-refined">
-      <div className="tlg-overview-panel-head"><span className="tlg-overview-section-icon" aria-hidden="true"><Trophy size={23} /></span><div className="tlg-overview-result-title-group"><span>{t('overviewPage.previousResult')}</span><h3>{t('overviewPage.latestMatch')}</h3></div></div>
+      <div className="tlg-overview-panel-head"><div className="tlg-overview-result-title-group"><span>{t('overviewPage.previousResult')}</span><h3>{t('overviewPage.latestMatch')}</h3></div></div>
       {result ? (
         <div className="tlg-overview-result-body tlg-overview-result-body-refined">
           <div className="tlg-overview-result-layout tlg-overview-result-layout-text-only">
