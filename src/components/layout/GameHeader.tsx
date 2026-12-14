@@ -9,7 +9,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 
 import { useAuth } from '../../auth/AuthContext'
 import { useCommerce } from '../../hooks/useCommerce'
@@ -43,7 +43,17 @@ export default function GameHeader({
   const { t } = useTranslation()
   const { localeTag, formatNumber } = useLocalization()
   const navigate = useNavigate()
+  const location = useLocation()
   const { user, player, signOut } = useAuth()
+  const voteAvailable = Boolean(user?.id) && (isTennisVotePreview() || tennisVoteLiveEnabled)
+  const openVote = voteAvailable && new URLSearchParams(location.search).get('notificationAction') === 'vote'
+  useEffect(() => {
+    if (!openVote) return
+    const params = new URLSearchParams(location.search)
+    params.delete('notificationAction')
+    const search = params.toString()
+    navigate({pathname:location.pathname,search:search ? '?'+search : '',hash:location.hash},{replace:true})
+  },[openVote,location.pathname,location.search,location.hash,navigate])
   const guestTrial = useGuestTrialDisplay()
   const { isPremium } = useCommerce()
   const { unreadCount } = useUnreadNotificationCount()
@@ -208,7 +218,7 @@ export default function GameHeader({
           </button>
         )}
 
-        {user?.id && (isTennisVotePreview() || tennisVoteLiveEnabled) && <TennisVotePreview key={user.id} accountId={user.id} guest={Boolean(user.is_anonymous)} />}
+        {user?.id && voteAvailable && <TennisVotePreview key={user.id} accountId={user.id} guest={Boolean(user.is_anonymous)} autoOpen={openVote} />}
 
         {isPremium && (
           <button

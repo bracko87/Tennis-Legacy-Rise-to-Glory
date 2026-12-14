@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ChevronDown, ChevronRight } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown, ChevronRight } from 'lucide-react'
 import { useTranslation, type TFunction } from 'react-i18next'
 import { useNavigate } from 'react-router'
 
@@ -8,10 +8,12 @@ import GameLayout from '../../components/layout/GameLayout'
 import { useLocalization } from '../../i18n/LocalizationProvider'
 import { localizeNotification, notificationTemplateKey } from '../../i18n/notificationLocalization'
 import { supabase } from '../../lib/supabase'
+import { notificationActionModel } from '../../lib/notificationActionModel.mjs'
+import { notificationCenterCopy } from '../../i18n/notificationCenterCopy.mjs'
 import '../../styles/notification-center.css'
 
 type NotificationSeverity = 'info' | 'success' | 'warning' | 'error'
-type NotificationFilter = 'all' | 'unread' | 'important' | 'tournament' | 'health' | 'equipment' | 'account'
+type NotificationFilter = 'all' | 'unread' | 'important' | 'tournament' | 'health' | 'equipment' | 'account' | 'community'
 
 interface NotificationRow {
   id: string
@@ -40,7 +42,7 @@ interface ContextRow {
   value: string
 }
 
-const FILTERS: NotificationFilter[] = ['all', 'unread', 'important', 'tournament', 'health', 'equipment', 'account']
+const FILTERS: NotificationFilter[] = ['all', 'unread', 'important', 'tournament', 'health', 'equipment', 'account', 'community']
 
 const SEVERITY_ORDER: Record<NotificationSeverity, number> = {
   info: 1,
@@ -95,11 +97,6 @@ function payloadObject(payload: Record<string, unknown>, key: string) {
     : null
 }
 
-function safeGameRoute(value: string | null | undefined) {
-  if (!value || !value.startsWith('/game/')) return null
-  return value
-}
-
 function categoryKey(notification: NotificationRow) {
   const payloadCategory = payloadText(notification.payload, 'notification_category')
   if (payloadCategory) return payloadCategory
@@ -114,6 +111,7 @@ function categoryKey(notification: NotificationRow) {
   if (code.startsWith('player.health.') || code.startsWith('player.injury.') || code.startsWith('player.illness.')) return 'player_health'
   if (code.startsWith('player.private_life.')) return 'private_life'
   if (code.startsWith('avatar.') || code.startsWith('account.')) return 'account'
+  if (code.startsWith('club.')) return 'club'
   if (code.startsWith('finance.')) return 'finance'
   if (code.startsWith('staff.')) return 'staff'
   if (code.startsWith('national.') || code.startsWith('national_team.')) return 'national_team'
@@ -146,102 +144,6 @@ function notificationTypeLabel(notification: NotificationRow, t: TFunction) {
 
 function severityLabel(severity: NotificationSeverity, t: TFunction) {
   return t(`notifications.severity.${severity}`)
-}
-
-function tournamentRoute(competitionId: string | null) {
-  return competitionId ? `/game/tournaments/${competitionId}` : null
-}
-
-function preparationRoute(competitionId: string | null) {
-  return competitionId ? `/game/schedule?competition=${encodeURIComponent(competitionId)}&prepare=1` : '/game/schedule'
-}
-
-function primaryActionLabel(code: string, t: TFunction) {
-  if (code === 'doubles.partner.invitation') return t('notifications.actions.reviewInvitation')
-  if (code === 'doubles.draw.published') return t('notifications.actions.viewDoublesDraw')
-  if (code === 'doubles.match.scheduled') return t('notifications.actions.prepareDoublesMatch')
-  if (code === 'doubles.match.result') return t('notifications.actions.viewDoublesResult')
-  if (code.startsWith('doubles.')) return t('notifications.actions.openDoubles')
-  if (code === 'tournament.draw.published') return t('notifications.actions.viewDraw')
-  if (code === 'tournament.preparation.available') return t('notifications.actions.openPreparation')
-  if (code.startsWith('tournament.application.')) return t('notifications.actions.viewTournament')
-  if (code.startsWith('tournament.entry.')) return t('notifications.actions.viewTournament')
-  if (code === 'tournament.canceled') return t('notifications.actions.viewTournament')
-  if (code === 'account.birthday_gift') return t('notifications.actions.viewCoins')
-  if (code.startsWith('equipment.technical_sponsor.offer')) return t('notifications.actions.openSponsorOffers')
-  if (code.startsWith('equipment.technical_sponsor.')) return t('notifications.actions.openSponsorship')
-  if (code.startsWith('equipment.')) return t('notifications.actions.viewEquipment')
-  if (code.startsWith('travel.')) return t('notifications.actions.openSchedule')
-  if (code.startsWith('player.fatigue.') || code.startsWith('training.')) return t('notifications.actions.openTraining')
-  if (code.startsWith('player.health.') || code.startsWith('player.injury.') || code.startsWith('player.illness.')) return t('notifications.actions.openHealth')
-  if (code.startsWith('player.skill.')) return t('notifications.actions.viewSkills')
-  if (code.startsWith('player.private_life.')) return t('notifications.actions.openPrivateLife')
-  if (code.startsWith('avatar.')) return t('notifications.actions.openAccount')
-  if (code.startsWith('finance.')) return t('notifications.actions.openFinance')
-  if (code.startsWith('staff.')) return t('notifications.actions.openStaff')
-  if (code === 'national_team.callup') return t('notifications.actions.reviewCallup')
-  if (code === 'national.captain.election' || code === 'national.captain.runoff') return t('notifications.actions.voteNow')
-  if (code === 'national.captain.elected') return t('notifications.actions.openElection')
-  if (code.startsWith('national.')) return t('notifications.actions.openNationalTeam')
-  return t('notifications.actions.open')
-}
-
-function notificationActions(notification: NotificationRow, t: TFunction) {
-  const payload = notification.payload
-  const code = notification.notification_code
-  const competitionId = payloadText(payload, 'competition_id')
-  let primaryRoute = safeGameRoute(payloadText(payload, 'action_url')) ?? safeGameRoute(notification.route)
-
-  if (code.startsWith('tournament.') && competitionId) {
-    primaryRoute = code === 'tournament.preparation.available'
-      ? preparationRoute(competitionId)
-      : tournamentRoute(competitionId)
-  } else if (code.startsWith('doubles.') && competitionId) {
-    primaryRoute = `/game/tournaments/${competitionId}/doubles`
-  } else if (code === 'account.birthday_gift') {
-    primaryRoute = '/game/pro-packages'
-  } else if (code.startsWith('equipment.technical_sponsor.')) {
-    primaryRoute = '/game/equipment?tab=sponsors'
-  }
-
-  if (!primaryRoute) {
-    const category = categoryKey(notification)
-    primaryRoute = {
-      tournament: '/game/calendar?tab=tournament-calendar',
-      travel: '/game/schedule',
-      equipment: '/game/equipment',
-      training: '/game/training',
-      player_condition: '/game/training',
-      player_development: '/game/skills',
-      player_health: '/game/injuries',
-      private_life: '/game/private-life',
-      finance: '/game/finance',
-      staff: '/game/staff',
-      national_team: '/game/national-team',
-      account: '/game/player-account',
-    }[category] ?? null
-  }
-
-  const actions: NotificationAction[] = []
-  if (primaryRoute) actions.push({ label: primaryActionLabel(code, t), to: primaryRoute, primary: true })
-
-  if (code === 'tournament.preparation.available' && competitionId) {
-    actions.push({ label: t('notifications.actions.viewTournament'), to: tournamentRoute(competitionId)! })
-  }
-
-  const finance = payloadObject(payload, 'finance')
-  if ((finance || code.startsWith('player.private_life.')) && primaryRoute !== '/game/finance') {
-    actions.push({ label: t('notifications.actions.openFinance'), to: '/game/finance' })
-  }
-
-  const relatedPlayerId = payloadText(payload, 'related_player_id') ?? payloadText(payload, 'rider_id')
-  if (relatedPlayerId) actions.push({ label: t('notifications.actions.viewPlayer'), to: `/game/players/${relatedPlayerId}` })
-
-  const unique = new Map<string, NotificationAction>()
-  actions.forEach((action) => {
-    if (!unique.has(action.to)) unique.set(action.to, action)
-  })
-  return Array.from(unique.values())
 }
 
 function gameMomentLabel(value: Record<string, unknown> | null, t: TFunction) {
@@ -278,7 +180,7 @@ function contextRows(notification: NotificationRow, t: TFunction, localeTag: str
     : null
 
   if (notification.notification_code.startsWith('tournament.')) {
-    add(t('notifications.context.tournament'), titleTournament)
+    add(t('notifications.context.tournament'), payloadText(payload, 'tournament_name') ?? titleTournament)
     add(t('notifications.context.entryWave'), payloadText(payload, 'entry_wave'))
     add(t('notifications.context.draw'), payloadText(payload, 'draw_type')?.replaceAll('_', ' '))
     add(t('notifications.context.priority'), payloadNumber(payload, 'priority'))
@@ -429,11 +331,13 @@ function matchesFilter(notification: NotificationRow, filter: NotificationFilter
   if (filter === 'health') return ['player_health', 'player_condition', 'player_development', 'training'].includes(category)
   if (filter === 'equipment') return category === 'equipment'
   if (filter === 'account') return ['account', 'finance', 'private_life', 'staff'].includes(category)
+  if (filter === 'community') return ['national_team', 'club'].includes(category)
   return true
 }
 
 export default function NotificationsPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const copy = notificationCenterCopy(i18n.resolvedLanguage || i18n.language)
   const { localeTag, realTimeZone } = useLocalization()
   const navigate = useNavigate()
   const { user } = useAuth()
@@ -500,8 +404,8 @@ export default function NotificationsPage() {
     [normalizedNotifications],
   )
   const visibleNotifications = useMemo(
-    () => normalizedNotifications.filter((item) => matchesFilter(item, filter)),
-    [filter, normalizedNotifications],
+    () => normalizedNotifications.filter((item) => matchesFilter(item, filter) || (filter === 'unread' && item.id === expandedId)),
+    [filter, normalizedNotifications, expandedId],
   )
 
   async function markRead(notification: NotificationRow) {
@@ -527,17 +431,11 @@ export default function NotificationsPage() {
 
   async function toggleNotification(notification: NotificationRow) {
     if (expandedId === notification.id) {
-      await markRead(notification)
       setExpandedId(null)
       return
     }
-
-    const previous = expandedId
-      ? notifications.find((item) => item.id === expandedId) ?? null
-      : null
-
-    if (previous) await markRead(previous)
     setExpandedId(notification.id)
+    await markRead(notification)
   }
 
   async function markAllRead() {
@@ -607,9 +505,10 @@ export default function NotificationsPage() {
                 type="button"
                 key={item}
                 className={filter === item ? 'active' : ''}
-                onClick={() => setFilter(item)}
+                role="tab" aria-selected={filter === item}
+                onClick={() => { setExpandedId(null); setFilter(item) }}
               >
-                {t(`notifications.filters.${item}`)}
+                {item === 'community' ? copy.labels.communityFilter : t(`notifications.filters.${item}`)}
                 {item === 'unread' && unreadCount > 0 ? ` (${unreadCount})` : ''}
                 {item === 'important' && importantCount > 0 ? ` (${importantCount})` : ''}
               </button>
@@ -640,23 +539,21 @@ export default function NotificationsPage() {
               const expanded = expandedId === notification.id
               const display = localizeNotification(notification, t)
               const rows = contextRows(notification, t, localeTag)
-              const actions = notificationActions(notification, t)
+              const model = notificationActionModel(notification)
+              const actions: NotificationAction[] = model.actions.map((action) => ({
+                to: action.to, primary: action.primary,
+                label: copy.labels[action.key] || t(`notifications.actions.${action.key}`),
+              }))
+              const primaryAction = actions[0]
+              const originalMessage = notification.message?.trim()
+              const richerSource = originalMessage && originalMessage !== display.message.trim() && originalMessage.length > display.message.trim().length + 12
+              const guidance = copy.guidance[model.guidance] || copy.guidance.review
+              const detailId = `notification-detail-${notification.id}`
 
               return (
                 <article
                   key={notification.id}
                   className={`tlg-notification-item severity-${notification.severity} ${notification.read_at ? 'read' : 'unread'} ${expanded ? 'expanded' : ''}`}
-                  onClick={() => void toggleNotification(notification)}
-                  onKeyDown={(event) => {
-                    if (event.target !== event.currentTarget) return
-                    if (event.key === 'Enter' || event.key === ' ') {
-                      event.preventDefault()
-                      void toggleNotification(notification)
-                    }
-                  }}
-                  role="button"
-                  tabIndex={0}
-                  aria-expanded={expanded}
                 >
                   <div className="tlg-notification-status" aria-hidden="true" />
                   <div className="tlg-notification-copy">
@@ -665,57 +562,57 @@ export default function NotificationsPage() {
                       <time dateTime={notification.created_at}>{relativeTime(notification.created_at, t, localeTag, realTimeZone)}</time>
                       {!notification.read_at && <b>{t('notifications.unread')}</b>}
                     </div>
-                    <h3>{display.title}</h3>
-                    <p className="tlg-notification-summary-message">{display.message}</p>
+                    <h3><button type="button" className="tlg-notification-title-button" aria-expanded={expanded} aria-controls={expanded ? detailId : undefined} onClick={() => void toggleNotification(notification)}>{display.title}</button></h3>
+                    {!expanded && <p className="tlg-notification-summary-message">{display.message}</p>}
                     <div className="tlg-notification-card-badges">
                       <span className={`severity-chip severity-${notification.severity}`}>{severityLabel(notification.severity, t)}</span>
-                      <span>{notificationTypeLabel(notification, t)}</span>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    className="tlg-notification-expand"
-                    aria-label={expanded ? t('notifications.collapse') : t('notifications.openDetails')}
-                    onClick={(event) => {
-                      event.stopPropagation()
-                      void toggleNotification(notification)
-                    }}
-                  >
-                    <span>{expanded ? t('common.hide') : t('common.details')}</span>
-                    {expanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
-                  </button>
+                  <div className="tlg-notification-row-actions">
+                    {!expanded && primaryAction && <button type="button" className="tlg-notification-quick-action" onClick={() => void openAction(notification, primaryAction)}>{primaryAction.label}<ArrowRight size={15}/></button>}
+                    <button type="button" className="tlg-notification-expand" aria-label={expanded ? t('notifications.collapse') : t('notifications.openDetails')} aria-expanded={expanded} aria-controls={expanded ? detailId : undefined} onClick={() => void toggleNotification(notification)}>
+                      <span>{expanded ? t('common.hide') : t('common.details')}</span>
+                      {expanded ? <ChevronDown size={15}/> : <ChevronRight size={15}/>}
+                    </button>
+                  </div>
 
                   {expanded && (
-                    <div className="tlg-notification-detail" onClick={(event) => event.stopPropagation()}>
-                      <div className="tlg-notification-detail-copy">
-                        <span>{t('notifications.fullDescription')}</span>
-                        <p>{display.message}</p>
+                    <div id={detailId} className="tlg-notification-detail">
+                      <div className="tlg-notification-detail-columns">
+                        <section className="tlg-notification-narrative">
+                          <div className="tlg-notification-detail-copy">
+                            <h4>{copy.labels.whatHappened}</h4>
+                            <p>{display.message}</p>
+                            {richerSource && <div className="tlg-notification-original"><span>{copy.labels.sourceMessage}</span><p>{originalMessage}</p></div>}
+                          </div>
+                          <div className="tlg-notification-next">
+                            <h4>{copy.labels.nextSteps}</h4>
+                            <p>{guidance}</p>
+                            <div className="tlg-notification-detail-actions">
+                              {actions.length > 0 ? actions.map((action) => (
+                                <button type="button" key={action.to} className={action.primary ? 'primary' : ''} onClick={() => void openAction(notification, action)}>
+                                  {action.label}{action.primary && <ArrowRight size={15}/>}
+                                </button>
+                              )) : <span className="tlg-notification-no-action">{t('notifications.noActiveDestination')}</span>}
+                            </div>
+                          </div>
+                        </section>
+                        <section className="tlg-notification-facts">
+                          <h4>{copy.labels.eventDetails}</h4>
+                          <dl className="tlg-notification-detail-grid">
+                            {rows.map((row) => <div key={`${row.label}:${row.value}`}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}
+                            <div><dt>{t('notifications.created')}</dt><dd>{fullDateTime(notification.created_at, localeTag, realTimeZone)}</dd></div>
+                            <div><dt>{t('notifications.category')}</dt><dd>{categoryLabel(notification, t)}</dd></div>
+                            <div><dt>{t('notifications.type')}</dt><dd>{notificationTypeLabel(notification, t)}</dd></div>
+                            <div><dt>{t('notifications.priority')}</dt><dd>{severityLabel(notification.severity, t)}</dd></div>
+                            <div><dt>{t('notifications.status')}</dt><dd>{notification.read_at ? t('notifications.read') : t('notifications.unread')}</dd></div>
+                          </dl>
+                        </section>
                       </div>
-
-                      <dl className="tlg-notification-detail-grid">
-                        <div><dt>{t('notifications.created')}</dt><dd>{fullDateTime(notification.created_at, localeTag, realTimeZone)}</dd></div>
-                        <div><dt>{t('notifications.category')}</dt><dd>{categoryLabel(notification, t)}</dd></div>
-                        <div><dt>{t('notifications.type')}</dt><dd>{notificationTypeLabel(notification, t)}</dd></div>
-                        <div><dt>{t('notifications.priority')}</dt><dd>{severityLabel(notification.severity, t)}</dd></div>
-                        <div><dt>{t('notifications.status')}</dt><dd>{notification.read_at ? t('notifications.read') : t('notifications.unread')}</dd></div>
-                        {rows.map((row) => <div key={`${row.label}:${row.value}`}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}
-                      </dl>
-
-                      <div className="tlg-notification-detail-actions">
-                        {actions.length > 0 ? actions.map((action) => (
-                          <button
-                            type="button"
-                            key={`${notification.id}:${action.to}`}
-                            className={action.primary ? 'primary' : ''}
-                            onClick={() => void openAction(notification, action)}
-                          >
-                            {action.label}
-                          </button>
-                        )) : (
-                          <span className="tlg-notification-no-action">{t('notifications.noActiveDestination')}</span>
-                        )}
-                        <button type="button" className="subtle" onClick={() => void dismiss(notification)}>{t('notifications.dismiss')}</button>
-                      </div>
+                      <footer className="tlg-notification-detail-footer">
+                        {!notification.read_at && <button type="button" onClick={() => void markRead(notification)}><Check size={15}/>{copy.labels.markRead}</button>}
+                        <button type="button" onClick={() => void dismiss(notification)}>{t('notifications.dismiss')}</button>
+                      </footer>
                     </div>
                   )}
                 </article>

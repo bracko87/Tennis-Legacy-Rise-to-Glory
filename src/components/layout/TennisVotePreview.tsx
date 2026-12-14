@@ -19,8 +19,9 @@ export function isTennisVotePreview() {
     typeof window !== 'undefined' && ['localhost','127.0.0.1','[::1]'].includes(window.location.hostname)
 }
 
-export default function TennisVotePreview({accountId,guest}:{accountId:string;guest:boolean}) {
-  return tennisVoteLiveEnabled ? <LiveVote accountId={accountId} guest={guest}/> : <LocalVote accountId={accountId} guest={guest}/>
+type VoteProps={accountId:string;guest:boolean;autoOpen?:boolean}
+export default function TennisVotePreview(props:VoteProps) {
+  return tennisVoteLiveEnabled ? <LiveVote {...props}/> : <LocalVote {...props}/>
 }
 function CustomSiteLogo({name}:{name:string}) {
   const frame = 'tlg-vote-site-icon tlg-vote-custom-icon'
@@ -39,13 +40,14 @@ function SiteIcon({url,name}:{url:string;name:string}) {
  </span>
 }
 
-function LocalVote({accountId,guest}:{accountId:string;guest:boolean}) {
+function LocalVote({accountId,guest,autoOpen=false}:VoteProps) {
   const { i18n } = useTranslation()
   const lang = (i18n.resolvedLanguage || 'en').split('-')[0] as keyof typeof tennisVoteCopy
   const c = tennisVoteCopy[lang] || tennisVoteCopy.en
   const [now,setNow] = useState(Date.now)
   const [sim,setSim] = useState(()=>loadSimulation(window.localStorage,accountId,Date.now()))
-  const [open,setOpen] = useState(false)
+  const [open,setOpen] = useState(autoOpen)
+  useEffect(()=>{if(autoOpen)setOpen(true)},[autoOpen])
   const dialog = useRef<HTMLDialogElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   useEffect(()=>{
@@ -109,14 +111,15 @@ function readRewardReceipts(value:unknown):RewardReceipt[]{
   if(!Array.isArray(value))return []
   return value.filter((r):r is RewardReceipt=>!!r&&typeof r.id==='string'&&typeof r.reference==='string'&&r.reference.startsWith('tennis-vote:v1:')&&Number.isSafeInteger(r.amount)&&r.amount>0&&Number.isSafeInteger(r.balanceAfter)&&r.balanceAfter>=0)
 }
-function LiveVote({accountId,guest}:{accountId:string;guest:boolean}) {
+function LiveVote({accountId,guest,autoOpen=false}:VoteProps) {
   const { i18n } = useTranslation()
   const lang = (i18n.resolvedLanguage || 'en').split('-')[0] as keyof typeof tennisVoteCopy
   const c = tennisVoteCopy[lang] || tennisVoteCopy.en
   const l=tennisVoteLiveCopy(lang)
   const commerce=useCommerce()
   const [now,setNow]=useState(Date.now)
-  const [open,setOpen]=useState(false)
+  const [open,setOpen]=useState(autoOpen)
+  useEffect(()=>{if(autoOpen)setOpen(true)},[autoOpen])
   const [state,setState]=useState<any>(null)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState(false)
