@@ -639,7 +639,7 @@ function DoublesHistoricalReplay({ match, replay, identities, onClose, contextLa
   return <Dialog.Root open onOpenChange={open=>{if(!open)onClose()}}>
     <Dialog.Portal>
       <Dialog.Overlay className="tlg-doubles-replay-overlay" />
-      <Dialog.Content className="tlg-replay-modal tlg-doubles-replay-dialog">
+      <Dialog.Content className="tlg-replay-modal tlg-doubles-replay-dialog" onCloseAutoFocus={event=>{event.preventDefault();document.querySelector<HTMLButtonElement>('.tlg-doubles-overview-dialog .tlg-match-replay-open')?.focus()}}>
         <Dialog.Close asChild><button type="button" className="tlg-replay-close" aria-label={t('tournamentDoublesPage.matchDetails.close',{defaultValue:'Close'})}>×</button></Dialog.Close>
         <header className="tlg-replay-head"><div><span>{t('tournamentDoublesPage.matchDetails.historical',{defaultValue:'Historical replay · pre-calculated match'})}</span><Dialog.Title>{t('tournamentDoublesPage.matchDetails.replay',{defaultValue:'Match replay'})}</Dialog.Title><Dialog.Description>{contextLabel??match.round_label} · {doublesScheduleLabel(match,t)}</Dialog.Description></div><strong>{position===length?t('tournamentPage.match.finalResult',{defaultValue:'Final result'}):t('tournamentDoublesPage.matchDetails.replay',{defaultValue:'Replay'})}</strong></header>
         {!watching ? <div className="tlg-replay-completed-wrap">
