@@ -13,6 +13,7 @@ on:
       - 'tests/tennis-vote-trial-concurrency.sh'
       - 'tests/tennisVote*.test.mjs'
       - 'supabase/functions/tennis-vote-claim/**'
+      - 'supabase/functions/tennis-vote-postback/**'
       - 'src/components/layout/TennisVotePreview.tsx'
       - 'src/components/layout/GameHeader.tsx'
       - 'src/components/admin/TennisVoteAdminPanel.tsx'

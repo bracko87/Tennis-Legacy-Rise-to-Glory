@@ -7,14 +7,50 @@ async function secretEqual(a,b){
  const [x,y]=await Promise.all([digest(a),digest(b)]);
  let diff=0;for(let i=0;i<x.length;i++)diff|=x[i]^y[i];return diff===0;
 }
-export function makePostbackHandler({arenaSecret,record,now=Date.now}){
+// Web Game Charts signed POST contract (https://webgamecharts.com/developers).
+// Sign the exact raw bytes; verify before parsing or granting any receipt.
+async function signedVote(req,{secret,listing,now,record,response}){
+ if(!secret||secret.length<16||secret.length>256||!listing)return response(503,{status:'unconfigured'});
+ if(!(req.headers.get('content-type')||'').toLowerCase().startsWith('application/json'))return response(415,{status:'invalid_request'});
+ const ts=req.headers.get('x-toplist-timestamp')||'',sig=req.headers.get('x-toplist-signature')||'';
+ if(!/^\d{10}$/.test(ts)||!/^sha256=[a-f0-9]{64}$/.test(sig)||Math.abs(now()-Number(ts)*1000)>300000)return response(401,{status:'forbidden'});
+ if(req.headers.get('x-toplist-event')!=='vote')return response(400,{status:'invalid_request'});
+ const bytes=new Uint8Array(await req.arrayBuffer());
+ if(bytes.length>4096)return response(413,{status:'invalid_request'});
+ const prefix=new TextEncoder().encode(ts+'.'),message=new Uint8Array(prefix.length+bytes.length);
+ message.set(prefix);message.set(bytes,prefix.length);
+ const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-256'},false,['verify']);
+ const signature=Uint8Array.from(sig.slice(7).match(/../g),hex=>parseInt(hex,16));
+ if(!await crypto.subtle.verify('HMAC',key,signature,message))return response(401,{status:'forbidden'});
+ let v;try{v=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}catch{return response(400,{status:'invalid_request'})}
+ if(!v||typeof v!=='object'||Array.isArray(v)||v.event!=='vote'||v.site!=='webgamecharts.com'||v.listing!==listing||typeof v.test!=='boolean')return response(400,{status:'invalid_request'});
+ // Signed dashboard tests and votes without an incentive token never earn anything.
+ if(v.test||v.incentive===null)return response(200,{status:'ignored'});
+ if(typeof v.incentive!=='string'||!UUID.test(v.incentive)||typeof v.vote_id!=='string'||!/^[A-Za-z0-9_.:-]{1,128}$/.test(v.vote_id))return response(400,{status:'invalid_request'});
+ const voted=v.voted_at*1000,next=v.next_vote_at*1000,t=now();
+ if(!Number.isSafeInteger(v.voted_at)||!Number.isSafeInteger(v.next_vote_at)||voted>t+300000||voted<t-1800000||next<voted||next<t-300000||next>t+7*86400000)return response(400,{status:'invalid_request'});
+ return receiptResponse(await record({p_provider:'webgamecharts',p_token:v.incentive,p_next_vote_at:new Date(next).toISOString(),p_external_event_id:v.vote_id}),response);
+}
+function receiptResponse(result,response){
+ if(!result||typeof result.status!=='string')throw Error('Unavailable');
+ if(['verified','duplicate','duplicate_event','cooldown'].includes(result.status))return response(200,{status:result.status});
+ if(['disabled','provider_disabled'].includes(result.status))return response(503,{status:'disabled'});
+ if(['expired','ineligible','invalid_intent','invalid_receipt'].includes(result.status))return response(200,{status:'ignored'});
+ return response(503,{status:'unavailable'});
+}
+export function makePostbackHandler({arenaSecret,chartsSecret,chartsListing,record,now=Date.now}){
  const response=(status,body)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
  return async function handle(req){
   // No secret-bearing GET URLs or third-party browser requests.
   if(req.method!=='POST')return response(405,{status:'method_not_allowed'});
-  if(new URL(req.url).searchParams.get('provider')!=='arena_top100')return response(404,{status:'unsupported_provider'});
-  if(!arenaSecret||arenaSecret==='TEST'||arenaSecret.length<16||arenaSecret.length>256)return response(503,{status:'unconfigured'});
+  const provider=new URL(req.url).searchParams.get('provider');
   if(req.headers.get('origin'))return response(403,{status:'forbidden'});
+  if(provider==='webgamecharts'){
+   try{return await signedVote(req,{secret:chartsSecret,listing:chartsListing,now,record,response});}
+   catch{return response(503,{status:'unavailable'})}
+  }
+  if(provider!=='arena_top100')return response(404,{status:'unsupported_provider'});
+  if(!arenaSecret||arenaSecret==='TEST'||arenaSecret.length<16||arenaSecret.length>256)return response(503,{status:'unconfigured'});
   if(!(req.headers.get('content-type')||'').toLowerCase().startsWith('application/x-www-form-urlencoded'))return response(415,{status:'invalid_request'});
   try{
    const body=await req.text();if(body.length>4096)return response(413,{status:'invalid_request'});
@@ -29,11 +65,7 @@ export function makePostbackHandler({arenaSecret,record,now=Date.now}){
    if(!Number.isSafeInteger(next)||next<t-300000||next>t+7*86400000)return response(400,{status:'invalid_request'});
    // Provider IP and all other fields are deliberately discarded.
    const result=await record({p_provider:'arena_top100',p_token:f.get('userid'),p_next_vote_at:new Date(next).toISOString(),p_external_event_id:null});
-   if(!result||typeof result.status!=='string')throw Error('Unavailable');
-   if(['verified','duplicate','duplicate_event','cooldown'].includes(result.status))return response(200,{status:result.status});
-   if(['disabled','provider_disabled'].includes(result.status))return response(503,{status:'disabled'});
-   if(['expired','ineligible','invalid_intent','invalid_receipt'].includes(result.status))return response(200,{status:'ignored'});
-   return response(503,{status:'unavailable'});
+   return receiptResponse(result,response);
   }catch{return response(503,{status:'unavailable'})}
  }
 }
