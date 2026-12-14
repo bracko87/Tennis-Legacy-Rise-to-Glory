@@ -669,6 +669,31 @@ select public.tennis_vote_maintenance_v1(200);
 select tennis_vote_private.prune_coverage_history_v1(200);
 reset role;
 
--- Verification foundation is exercised against the integrated accounting candidate.
-\ir tennis-vote-verified-receipts-smoke.sql
+-- Manual self-confirmation is explicitly allowed per provider, never external proof.
+update public.tennis_vote_rollout_v1 set enabled=true;
+update public.tennis_vote_providers_v1 set enabled=true,policy_evidence='synthetic local fixture only' where required;
+set local role service_role;
+do $manual$ declare u uuid:='00000000-0000-4000-8000-000000000005'; r jsonb;
+begin
+ r:=public.tennis_vote_action_v1(u,'enroll',null,null,true);
+ if r->>'status'<>'disabled' then raise exception 'missing manual permission did not fail closed';end if;
+end $manual$;
+reset role;
+update public.tennis_vote_providers_v1 set self_claim_allowed=true where required;
+set local role service_role;
+do $manual$ declare u uuid:='00000000-0000-4000-8000-000000000005'; k uuid; r jsonb;
+begin
+ r:=public.tennis_vote_action_v1(u,'enroll',null,null,true);
+ if r->>'enrolled'<>'true' then raise exception 'manual enroll failed';end if;
+ r:=public.tennis_vote_action_v1(u,'start','browsergameradar');k:=(r->>'token')::uuid;
+ r:=public.tennis_vote_action_v1(u,'claim','browsergameradar',k,true);
+ if r->>'status'<>'too_early' then raise exception 'early manual claim allowed';end if;
+ update public.tennis_vote_intents_v1 set started_at=clock_timestamp()-interval '31 seconds' where token=k;
+ r:=public.tennis_vote_action_v1(u,'claim','browsergameradar',k,true);
+ if r->>'status'<>'self_confirmed' then raise exception 'manual claim failed %',r;end if;
+ r:=public.tennis_vote_action_v1(u,'claim','browsergameradar',k,true);
+ if r->>'status'<>'duplicate' then raise exception 'manual duplicate allowed';end if;
+ if not exists(select 1 from public.tennis_vote_events_v1 where user_id=u and provider='browsergameradar' and confirmation_method='self_confirmed') then raise exception 'manual receipt mislabeled';end if;
+end $manual$;
+reset role;
 rollback;
