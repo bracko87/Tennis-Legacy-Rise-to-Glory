@@ -64,6 +64,7 @@ export default function GameFooter() {
         )}
       </div>
 
+      <div className="tlg-game-footer-links">
       <a
         href={PROPELOTON_URL}
         target="_blank"
@@ -71,7 +72,6 @@ export default function GameFooter() {
         onClick={recordCrossGameClick}
         aria-label={t('footer.proPelotonAria')}
         style={{
-          marginLeft: 'auto',
           color: '#1377ad',
           fontSize: 11,
           fontWeight: 800,
@@ -101,6 +101,7 @@ export default function GameFooter() {
         <strong>{commerce.loading ? '—' : formatNumber(commerce.coins)}</strong>
         <span>{t('common.coins')}</span>
       </Link>
+      </div>
     </footer>
   )
 }
