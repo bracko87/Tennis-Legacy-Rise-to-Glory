@@ -13,7 +13,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { readCompletedDoublesScore } from '../../lib/doublesCompletedScore.mjs'
 import { readDoublesReplay } from '../../lib/doublesReplay.mjs'
 import { useTranslation, type TFunction } from 'react-i18next'
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 
 import { useAuth } from '../../auth/AuthContext'
 import { useLocalization } from '../../i18n/LocalizationProvider'
@@ -807,9 +807,19 @@ export default function TournamentDoublesPage() {
   const [hub, setHub] = useState<DoublesHub | null>(null)
   const [detail, setDetail] = useState<TournamentDetailRow | null>(null)
   const [draw, setDraw] = useState<DoublesDrawMatch[]>([])
-  const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const matchFromUrl = searchParams.get('match')
+  const [selectedMatchId, setSelectedMatchId] = useState<string | null>(matchFromUrl)
   const selectedMatch = draw.find(match => match.match_id === selectedMatchId)
-  useEffect(() => { setSelectedMatchId(null) }, [competitionId])
+  useEffect(() => { setSelectedMatchId(matchFromUrl) }, [competitionId, matchFromUrl])
+  const closeSelectedMatch = () => {
+    setSelectedMatchId(null)
+    if (matchFromUrl) setSearchParams(prev => {
+      const next = new URLSearchParams(prev)
+      next.delete('match')
+      return next
+    }, { replace: true })
+  }
   const [loading, setLoading] = useState(true)
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -1347,7 +1357,7 @@ export default function TournamentDoublesPage() {
           <DoublesPublishedDrawTree matches={draw.filter(m=>m.round_number<101)} teams={hub.teams} currentPlayerId={player?.id ?? null} onOpenMatch={setSelectedMatchId} />
         </>)}
 
-        <DoublesMatchDetails match={selectedMatch} draw={draw} contextLabel={tournament.name} onClose={() => setSelectedMatchId(null)} />
+        <DoublesMatchDetails match={selectedMatch} draw={draw} contextLabel={tournament.name} onClose={closeSelectedMatch} />
 
         {core.draw_published && activeOwnDrawMatch && player?.id && (
           <section className="tlg-detail-panel tlg-doubles-own-tactic-panel">
