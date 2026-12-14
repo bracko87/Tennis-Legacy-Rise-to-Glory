@@ -83,3 +83,7 @@ jobs:
       - run: npm ci
       - run: node --test tests/tennisVoteBuildGuard.test.mjs tests/tennisVoteEndpoint.test.mjs tests/tennisVoteSimulation.test.mjs tests/premiumWelcomeTutorialPriority.test.mjs tests/premiumTrialLaunchDeferral.test.mjs
       - run: npm run build
+      - name: Compile explicit production voting adapter (no deployment)
+        env:
+          TL_VOTE_RELEASE: '1'
+        run: npm run build
