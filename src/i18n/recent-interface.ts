@@ -171,12 +171,88 @@ const support: Record<string, Record<string,string>> = {
     "empty": "Сообщений поддержки пока нет."
   }
 }
+const rescheduleCopy:Record<string,string[]> = {
+  "en": [
+    "Doubles match rescheduled",
+    "Your doubles match at {{tournament_name}} has changed. Previous (game time): {{previous_schedule}}. New (game time): {{new_schedule}}. {{reason_text}} Your tactic locks one game hour before the new match time.",
+    "Previous schedule (game time)",
+    "New schedule (game time)",
+    "Reason",
+    "The scheduler recorded a scheduling conflict.",
+    "No specific reason was recorded."
+  ],
+  "de": [
+    "Doppel-Match neu angesetzt",
+    "Dein Doppel-Match beim {{tournament_name}} wurde verlegt. Bisher (Spielzeit): {{previous_schedule}}. Neu (Spielzeit): {{new_schedule}}. {{reason_text}} Deine Taktik wird eine Spielstunde vor dem neuen Termin gesperrt.",
+    "Bisheriger Termin (Spielzeit)",
+    "Neuer Termin (Spielzeit)",
+    "Grund",
+    "Der Spielplaner hat einen Terminkonflikt festgestellt.",
+    "Es wurde kein genauer Grund erfasst."
+  ],
+  "es": [
+    "Partido de dobles reprogramado",
+    "Tu partido de dobles en {{tournament_name}} ha cambiado. Antes (hora del juego): {{previous_schedule}}. Nuevo (hora del juego): {{new_schedule}}. {{reason_text}} La táctica se bloquea una hora de juego antes del nuevo partido.",
+    "Horario anterior (hora del juego)",
+    "Nuevo horario (hora del juego)",
+    "Motivo",
+    "El planificador registró un conflicto de horarios.",
+    "No se registró un motivo específico."
+  ],
+  "fr": [
+    "Match de double reprogrammé",
+    "Votre match de double à {{tournament_name}} a été déplacé. Avant (heure du jeu) : {{previous_schedule}}. Nouveau (heure du jeu) : {{new_schedule}}. {{reason_text}} Votre tactique sera verrouillée une heure de jeu avant le nouveau match.",
+    "Ancien horaire (heure du jeu)",
+    "Nouvel horaire (heure du jeu)",
+    "Motif",
+    "Le planificateur a enregistré un conflit d’horaires.",
+    "Aucun motif précis n’a été enregistré."
+  ],
+  "it": [
+    "Partita di doppio riprogrammata",
+    "La tua partita di doppio a {{tournament_name}} è stata spostata. Prima (orario di gioco): {{previous_schedule}}. Nuovo (orario di gioco): {{new_schedule}}. {{reason_text}} La tattica si blocca un’ora di gioco prima della nuova partita.",
+    "Orario precedente (orario di gioco)",
+    "Nuovo orario (orario di gioco)",
+    "Motivo",
+    "Il pianificatore ha registrato un conflitto di orari.",
+    "Non è stato registrato un motivo specifico."
+  ],
+  "pt": [
+    "Partida de duplas reagendada",
+    "Sua partida de duplas em {{tournament_name}} mudou. Antes (hora do jogo): {{previous_schedule}}. Novo (hora do jogo): {{new_schedule}}. {{reason_text}} A tática é bloqueada uma hora de jogo antes da nova partida.",
+    "Horário anterior (hora do jogo)",
+    "Novo horário (hora do jogo)",
+    "Motivo",
+    "O agendador registrou um conflito de horários.",
+    "Não foi registrado um motivo específico."
+  ],
+  "ru": [
+    "Парный матч перенесён",
+    "Ваш парный матч на {{tournament_name}} перенесён. Ранее (игровое время): {{previous_schedule}}. Новый срок (игровое время): {{new_schedule}}. {{reason_text}} Тактика блокируется за один игровой час до нового матча.",
+    "Прежнее расписание (игровое время)",
+    "Новое расписание (игровое время)",
+    "Причина",
+    "Планировщик зафиксировал конфликт расписания.",
+    "Конкретная причина не указана."
+  ],
+  "sr": [
+    "Meč dubla je pomeren",
+    "Tvoj meč dubla na turniru {{tournament_name}} je pomeren. Prethodno (vreme igre): {{previous_schedule}}. Novo (vreme igre): {{new_schedule}}. {{reason_text}} Taktika se zaključava jedan sat igre pre novog meča.",
+    "Prethodni termin (vreme igre)",
+    "Novi termin (vreme igre)",
+    "Razlog",
+    "Planer je zabeležio preklapanje termina.",
+    "Tačan razlog nije zabeležen."
+  ]
+}
 type Branch = Record<string,unknown>
 const object=(value:unknown):Branch=>value&&typeof value==='object'?value as Branch:{}
 export function withRecentInterface(locale:string,base:Branch){
  const [liveMatch,openNextMatch,sponsoredOnly,noSponsoredEquipment]=text[locale]??text.en
  const equipment=object(base.equipmentPage),ui=object(equipment.ui),marketplace=object(ui.marketplace)
+ const notifications=object(base.notifications),[title,message,previousSchedule,newSchedule,reason,conflict,unspecified]=rescheduleCopy[locale]??rescheduleCopy.en
  return {...base,
+  notifications:{...notifications,templates:{...object(notifications.templates),doubles_match_rescheduled:{title,message}},context:{...object(notifications.context),previousSchedule,newSchedule,rescheduleReason:reason},rescheduleReasons:{conflict,unspecified}},
   inbox:{...object(base.inbox),support:support[locale]??support.en},
   overviewPage:{...object(base.overviewPage),liveMatch,openNextMatch},
   equipmentPage:{...equipment,ui:{...ui,marketplace:{...marketplace,sponsoredOnly,noSponsoredEquipment}}},

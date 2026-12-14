@@ -26,6 +26,6 @@ BEGIN
  IF (select count(*) from public.user_notifications)<>8 OR
  (select count(*) from public.user_notifications where notification_code='doubles.match.rescheduled' and payload->>'previous_start_minute'='1200' and payload->>'start_minute'='600')<>2 OR
  (select count(*) from public.user_notifications where payload->>'previous_court_number'='2' and payload->>'court_number'='3' and message like '%no specific reason%')<>2 THEN RAISE EXCEPTION 'cleared slot, repeat or court-only change wrong'; END IF;
- IF has_function_privilege('public','public.notify_doubles_match_scheduled_v1()','execute') THEN RAISE EXCEPTION 'unexpected public grant'; END IF;
+ IF has_function_privilege('anon','public.notify_doubles_match_scheduled_v1()','execute') THEN RAISE EXCEPTION 'unexpected public grant'; END IF;
 END
 $test$;

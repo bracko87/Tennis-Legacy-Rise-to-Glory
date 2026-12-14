@@ -50,7 +50,7 @@ export function notificationActionModel(notification){
  }else if(code.startsWith('doubles.')){
   const to=doubles??useStored('/game/tournaments',null)
   guidance=code.includes('invitation')?'invitation':code.includes('result')?'result':code.includes('scheduled')?'prepare':'tournament'
-  const key=code==='doubles.partner.invitation'?'reviewInvitation':code==='doubles.draw.published'?'viewDoublesDraw':code==='doubles.match.result'?'viewDoublesResult':code==='doubles.match.scheduled'?'prepareDoublesMatch':'openDoubles'
+  const key=code==='doubles.partner.invitation'?'reviewInvitation':code==='doubles.draw.published'?'viewDoublesDraw':code==='doubles.match.result'?'viewDoublesResult':(code==='doubles.match.scheduled'||code==='doubles.match.rescheduled')?'prepareDoublesMatch':'openDoubles'
   if(to)add(key,to);else add('calendar',calendar)
   if(code.includes('scheduled')&&id)add('openPreparation',prep)
   if(tournament)add('viewTournament',tournament)

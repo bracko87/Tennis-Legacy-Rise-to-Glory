@@ -1,5 +1,6 @@
 -- Disposable fixture: exact original trigger definition, minimal table/emit dependencies.
 CREATE ROLE service_role;
+CREATE ROLE anon;
 CREATE TABLE public.notification_catalog(code text primary key,label text,reason text,category text,severity text,is_active boolean,source_name text,default_push boolean,default_email boolean,default_route text,trigger_event text,default_in_app boolean,title_template text,message_template text,trigger_condition text,trigger_mechanism text,is_user_configurable boolean);
 INSERT INTO public.notification_catalog(code,label,category,severity,is_active,source_name,default_push,default_email,default_in_app,is_user_configurable) VALUES('doubles.match.scheduled','Scheduled','tournament','info',true,'Doubles',false,false,true,false);
 CREATE TABLE public.players(id uuid primary key,owner_user_id uuid,first_name text,last_name text);
