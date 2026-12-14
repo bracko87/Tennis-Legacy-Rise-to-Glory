@@ -1,0 +1,12 @@
+# Tennis Voting Challenge — production installation receipt (2026-12-14)
+
+Status: installed, rewards OFF. This is not authorization to activate the challenge.
+
+- Validated implementation merge a5341f5c98c2ff731e26c2b64d13b1d80d66d6b8 (PR 122); post-merge CI 49254142734 passed.
+- Recovery rehearsal: release/tennis-vote-installation at b8c116eb90222044142912109a9dcc706788bbb5; CI 49255484724 passed. All five original Premium functions restored and activation/scheduler guards exercised. This is targeted recovery, not a full database backup. Hosted backup availability could not be verified using connected tools.
+- Production Supabase migration 20261214093447 tennis_vote_challenge_manual_confirmation_disabled applied successfully from exact candidate blob 221ae24a13ab07aae169f7144575ef4f42768e68 with bounded lock/statement timeouts and collision checks. Do not apply a second time.
+- Production authenticated Edge function tennis-vote-claim version 1 ACTIVE, verify_jwt true. No provider callbacks deployed or configured.
+- Maintenance executed once successfully: 0 resets, 0 awards, 0 notifications, 0 failures. Scheduler id 93, tennis-vote-maintenance-v1, every 15 minutes. Scheduled execution history not yet observed.
+- Postflight: global rollout disabled; 6 required providers, 0 enabled/allowed; 0 enrollment accounts, 0 voting reward ledger rows, 0 earned Premium awards; private claim/receipt access protected. No real votes or payouts tested. Security issue scan returned no TVC-named findings at warning/critical severity; not a whole-project clean bill.
+- Netlify is still manual. Default build remains OFF. If the owner explicitly wants the inactive challenge interface visible, set TL_VOTE_RELEASE=1 for the production build and deploy main manually. With database gates off the UI cannot enroll or grant rewards. For a live reward release, document each external provider's permission for incentivized manual self-confirmation and compatible cadence; leave ineligible providers and global rollout disabled until the approved roster can operate within their rules. No provider permissions have been inferred from ProPeloton's implementation.
+- Before activating: verify hosted backup availability, scheduled job success and a permitted activation configuration. If needed, use the reviewed preactivation recovery on release/tennis-vote-installation only after stopping its scheduler and confirming zero accounts/ledger/awards. Never undo earned rewards. No paid resources created.
