@@ -130,6 +130,7 @@ type MatchSet = {
 
 type LatestResult = {
   discipline: 'singles' | 'doubles'
+  match_score?: string | null
   partner_name?: string | null
   opponent_players?: { id: string; name: string; country_code: string | null }[]
   match_id: string
@@ -712,7 +713,7 @@ function LatestResultCard({ result }: { result: LatestResult }) {
   // The aggregate is always ordered from the current player's perspective.
   const playedSets = result?.sets.filter(set => Number.isInteger(set.player1_games) && Number.isInteger(set.player2_games) && set.player1_games !== set.player2_games) ?? []
   const setsWon = playedSets.filter(set => result?.player_side === 1 ? set.player1_games > set.player2_games : set.player2_games > set.player1_games).length
-  const matchScore = playedSets.length > 0 ? `${setsWon}:${playedSets.length - setsWon}` : null
+  const matchScore = playedSets.length > 0 ? `${setsWon}:${playedSets.length - setsWon}` : result?.match_score ?? null
 
   return (
     <article className="tlg-overview-panel tlg-overview-result-card tlg-overview-result-card-refined">
