@@ -69,7 +69,7 @@ test('all eight languages contain complete preview copy',()=>{
   assert.ok(Object.values(copy).every(v=>typeof v==='string'&&v.trim().length))
  }
 })
-test('production disabled; preview never invokes backend commerce',()=>{
+test('production defaults off; preview never invokes backend commerce',()=>{
  const ui=readFileSync(new URL('../src/components/layout/TennisVotePreview.tsx',import.meta.url),'utf8')
  const build=readFileSync(new URL('../scripts/build.mjs',import.meta.url),'utf8')
  const header=readFileSync(new URL('../src/components/layout/GameHeader.tsx',import.meta.url),'utf8')
@@ -77,7 +77,7 @@ test('production disabled; preview never invokes backend commerce',()=>{
  assert.match(ui,/\['localhost','127.0.0.1','\[::1\]'\]/)
  assert.match(header,/isTennisVotePreview\(\).*key=\{user.id\}/)
  assert.doesNotMatch(ui.slice(ui.indexOf('function LocalVote('),ui.indexOf('function LiveVote(')),/supabase|\.rpc\(|functions.invoke|useCommerce/)
- assert.match(build,/__TL_VOTE_REWARDS__: JSON.stringify\(voteLocal\)/)
+ assert.match(build,/__TL_VOTE_REWARDS__: JSON.stringify\(voteLocal \|\| voteRelease\)/)
  assert.match(ui,/useState\(false\)/)
  assert.doesNotMatch(ui,/openLinks|localConfirm/)
  assert.match(ui,/href=\{site.url\} target="_blank" rel="noopener noreferrer" onClick=\{e=>start\(site,e\)\}/)
