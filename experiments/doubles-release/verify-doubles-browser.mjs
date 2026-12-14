@@ -62,7 +62,9 @@ try{
  await card.locator('button').focus();await page.keyboard.press('Enter');
  const dialog=page.locator('.tlg-doubles-overview-dialog');await dialog.waitFor();
  await dialog.getByRole('heading',{name:await label('playerStats')}).waitFor();
- assert.equal(await dialog.locator('.tlg-doubles-stat-scroll').nth(1).locator('thead th').count(),5);
+ const individualHead=dialog.locator('.tlg-doubles-stat-scroll').nth(1).locator('thead tr');
+ assert.equal(await individualHead.first().locator('th').count(),3);
+ assert.equal(await individualHead.last().locator('th').count(),5);
  await dialog.locator('.tlg-match-replay-open').click();
  const replay=page.locator('.tlg-doubles-replay-dialog');await replay.waitFor();
  await replay.locator('.tlg-replay-watch-button').click();
