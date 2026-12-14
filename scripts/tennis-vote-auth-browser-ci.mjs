@@ -38,10 +38,14 @@ async function account(){
  const c=client(),s=await c.auth.signInWithPassword({email,password});if(s.error)throw Error('Local login failed');
  return {id,email,password,token:s.data.session.access_token,c};
 }
+// The local gateway may briefly return 502/504 during worker startup.
+// Retry only readiness probes, never a reward mutation or callback assertion.
 async function request(token,body){
  const req=new Request(origin+'/functions/v1/tennis-vote-claim',{method:'POST',headers:{Authorization:'Bearer '+token,apikey:key,'Content-Type':'application/json'},body:JSON.stringify(body)});
  const r=realEdge?await fetch(req,{redirect:'error',signal:AbortSignal.timeout(20000)}):await handler(req);
- return {http:r.status,...await r.json()};
+ const payload=await r.json().catch(()=>({}));
+ if(r.status>=500)console.error('Local claim HTTP '+r.status+' during '+body.action+(body.provider?' / '+body.provider:''));
+ return {http:r.status,...payload};
 }
 const arenaFixtureSecret='fixture-only-arena-ci-secret-not-live';
 const arenaHandler=makePostbackHandler({arenaSecret:arenaFixtureSecret,record:async args=>{
@@ -53,7 +57,9 @@ async function arenaReceipt(token,secret=arenaFixtureSecret){
   body:new URLSearchParams({secret,voted:'1',userid:token,reset:String(Math.floor(Date.now()/1000)+43200),userip:'192.0.2.1'})
  });
  const response=realEdge?await fetch(req,{redirect:'error',signal:AbortSignal.timeout(20000)}):await arenaHandler(req);
- return {http:response.status,...await response.json()};
+ const payload=await response.json().catch(()=>({}));
+ if(response.status>=500)console.error('Local postback HTTP '+response.status);
+ return {http:response.status,...payload};
 }
 async function syntheticReceipt(provider,token){
  // Only the disposable service client can insert a receipt. No provider HTTP.
@@ -62,11 +68,18 @@ async function syntheticReceipt(provider,token){
 }
 async function waitForRealEdge(token){
  if(!realEdge)return;
- for(let i=0;i<30;i++){
-  try{const r=await request(token,{action:'status'});if(r.http===200&&r.status==='disabled')return;}catch{}
+ let consecutive=0;
+ for(let i=0;i<45;i++){
+  try{
+   const r=await request(token,{action:'status'});
+   const p=await arenaReceipt(randomUUID(),'TEST');
+   if(r.http===200&&r.status==='disabled'&&p.http===403&&p.status==='forbidden'){
+    if(++consecutive>=5){console.log('PASS both local Edge workers ready (five consecutive probes)');return;}
+   }else consecutive=0;
+  }catch{consecutive=0}
   await new Promise(resolve=>setTimeout(resolve,2000));
  }
- throw Error('Actual local Edge Function never returned authenticated disabled status');
+ throw Error('Actual local Edge claim and callback workers did not stabilize');
 }
 const dir=await mkdtemp(join(tmpdir(),'tvc-browser-'));let browser,server;
 try{
@@ -76,8 +89,8 @@ try{
  await waitForRealEdge(a.token);
  assert.equal((await request(a.token,{action:'enroll',confirmed:true})).status,'disabled');
  assert.equal((await request('invalid',{action:'status'})).http,401);
- const guest=await client().auth.signInAnonymously();assert.ok(guest.data.session);assert.equal((await request(guest.data.session.access_token,{action:'status'})).http,403);
- assert.equal((await request(a.token,{action:'admin_status',target:b.id})).http,403);
+ const guest=await client().auth.signInAnonymously();assert.ok(guest.data.session);assert.equal((await request(guest.data.session.access_token,{action:'status'})).http,403,'guest denial');
+ assert.equal((await request(a.token,{action:'admin_status',target:b.id})).http,403,'non-admin denial');
  const denied=await a.c.rpc('tennis_vote_action_v1',{p_user:b.id,p_action:'enroll',p_confirmed:true});assert.ok(denied.error);
  sql("update public.tennis_vote_rollout_v1 set enabled=true; update public.tennis_vote_providers_v1 set enabled=true,verification_ready=true,policy_evidence='CI synthetic fixture only' where required;");
  assert.equal((await request(a.token,{action:'enroll',confirmed:true})).enrolled,true);
@@ -93,8 +106,8 @@ try{
   sql("update public.tennis_vote_intents_v1 set started_at=clock_timestamp()-interval '31 seconds' where token='"+s.token+"';");
   assert.equal((await request(a.token,{action:'claim',provider,token:s.token,confirmed:true})).status,'awaiting_verification');
   if(provider==='arena_top100'){
-   assert.equal((await arenaReceipt(s.token,'TEST')).http,403);
-   assert.equal((await arenaReceipt(s.token,'incorrect-secret')).http,403);
+   assert.equal((await arenaReceipt(s.token,'TEST')).http,403,'Arena TEST denial');
+   assert.equal((await arenaReceipt(s.token,'incorrect-secret')).http,403,'Arena invalid secret denial');
    assert.equal((await request(a.token,{action:'claim',provider,token:s.token,confirmed:true})).status,'awaiting_verification');
    assert.deepEqual(await arenaReceipt(s.token),{http:200,status:'verified'});
    assert.deepEqual(await arenaReceipt(s.token),{http:200,status:'duplicate'});
