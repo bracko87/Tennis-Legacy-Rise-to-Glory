@@ -1,5 +1,5 @@
 import * as esbuild from 'esbuild'
-import { cp, writeFile } from 'node:fs/promises'
+import { cp, readFile, writeFile } from 'node:fs/promises'
 import { tennisVoteLocalEnabled, tennisVoteReleaseEnabled } from './tennis-vote-build-guard.mjs'
 import { resolveGameVersion } from './game-version.mjs'
 import { rimraf } from 'rimraf'
@@ -28,7 +28,7 @@ const browserBackendUrl = configuredUrl || 'https://cwfznmroiqcyhfkfcrow.supabas
 const browserBackendKey = configuredKey || 'sb_publishable_FpDi8rEB6r1Ai49UMS_R2Q__UAGburi'
 
 const voteRelease = tennisVoteReleaseEnabled({production:isProd,requested:process.env.TL_VOTE_RELEASE,localRequested:process.env.TL_VOTE_LOCAL_TEST,url:browserBackendUrl,key:browserBackendKey})
-if (voteRelease) console.log('Tennis Voting Challenge: production adapter included; server rollout remains independently controlled.')
+if (isProd) console.log('Tennis Voting Challenge: '+(voteRelease?'INCLUDED (server controls rewards)':'explicitly excluded (TL_VOTE_RELEASE=0)'))
 
 await rimraf('dist')
 
@@ -65,7 +65,7 @@ const esbuildOpts = {
   // esbuild substitutes these at compile time, without browser-exposed secrets.
   define: {
     __TL_VOTE_PREVIEW__: JSON.stringify(!isProd),
-    // Local isolation or explicit release; the database independently gates all new rewards.
+    // Local isolation or standard production release; the database independently gates new rewards.
     __TL_VOTE_REWARDS__: JSON.stringify(voteLocal || voteRelease),
     __TL_GAME_VERSION__: JSON.stringify(gameVersion.version),
     __TL_GAME_VERSION_LABEL__: JSON.stringify(gameVersion.label),
@@ -84,6 +84,17 @@ const esbuildOpts = {
 
 if (isProd || compileLocal) {
   await esbuild.build(esbuildOpts)
+  if (isProd) {
+    // Check the actual uploadable artifact, not only the build exit code.
+    const bundle=await readFile('dist/main.js','utf8')
+    if (voteRelease) {
+      for (const required of ['tlg-vote-trigger','tennis-vote-claim','tlg-vote-reward-popup','Coins received!']) {
+        if (!bundle.includes(required)) throw new Error('Production Voting Challenge artifact missing: '+required)
+      }
+    }
+    await writeFile('dist/voting-release.json',JSON.stringify({commit:gameVersion.commit,interfaceIncluded:voteRelease,rewardsControlledByServer:true},null,2)+'\n')
+    console.log('Verified Voting Challenge release artifact: '+(voteRelease?'INCLUDED':'EXCLUDED'))
+  }
 } else {
   const ctx = await esbuild.context(esbuildOpts)
   await ctx.watch()
