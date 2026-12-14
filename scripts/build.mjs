@@ -88,11 +88,11 @@ if (isProd || compileLocal) {
     // Check the actual uploadable artifact, not only the build exit code.
     const bundle=await readFile('dist/main.js','utf8')
     if (voteRelease) {
-      for (const required of ['tlg-vote-trigger','tennis-vote-claim','tlg-vote-reward-popup','Coins received!']) {
+      for (const required of ['tlg-vote-trigger','tennis-vote-claim','tlg-vote-reward-popup','Coins received!','trackedProviders','tlg-vote-day-summary','tlg-vote-accept-button','tlg-vote-custom-icon','All available activities confirmed!']) {
         if (!bundle.includes(required)) throw new Error('Production Voting Challenge artifact missing: '+required)
       }
     }
-    await writeFile('dist/voting-release.json',JSON.stringify({commit:gameVersion.commit,interfaceIncluded:voteRelease,rewardsControlledByServer:true},null,2)+'\n')
+    await writeFile('dist/voting-release.json',JSON.stringify({commit:gameVersion.commit,interfaceIncluded:voteRelease,fullChecklistIncluded:voteRelease,rewardsControlledByServer:true},null,2)+'\n')
     console.log('Verified Voting Challenge release artifact: '+(voteRelease?'INCLUDED':'EXCLUDED'))
   }
 } else {

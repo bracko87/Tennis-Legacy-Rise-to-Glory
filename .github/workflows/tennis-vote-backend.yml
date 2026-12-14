@@ -1,7 +1,7 @@
 name: Tennis vote engine disposable SQL (no deploy)
 on:
   push:
-    branches: [feat/tennis-vote-backend, fix/tennis-vote-production-drop, fix/tennis-vote-configured-roster]
+    branches: [feat/tennis-vote-backend, fix/tennis-vote-production-drop, fix/tennis-vote-configured-roster, fix/tennis-vote-full-checklist]
     paths:
       - 'docs/tennis-vote-*-review.sql'
       - 'docs/tennis-vote-release-candidate.sql'

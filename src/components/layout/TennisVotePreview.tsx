@@ -22,6 +22,23 @@ export function isTennisVotePreview() {
 export default function TennisVotePreview({accountId,guest}:{accountId:string;guest:boolean}) {
   return tennisVoteLiveEnabled ? <LiveVote accountId={accountId} guest={guest}/> : <LocalVote accountId={accountId} guest={guest}/>
 }
+function CustomSiteLogo({name}:{name:string}) {
+  const frame = 'tlg-vote-site-icon tlg-vote-custom-icon'
+  if (name === 'Vote4Us') return <span className={frame+' tlg-vote-logo-v4'}><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 19.8 11 28.5 12 22 18 23.8 27 16 22.5 8.2 27 10 18 3.5 12 12.2 11Z" fill="#facc15"/><path d="m11 16 3.5 3.5 7-8" fill="none" stroke="#17325c" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"/></svg></span>
+  if (name === 'WebGameJp') return <span className={frame+' tlg-vote-logo-jp'}><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="10" r="7" fill="#dc2626"/><path d="M9 15h14c3 0 5 4 6 9 .5 3-2.5 4.5-4.5 2.5L20 23h-8l-4.5 3.5C5.5 28.5 2.5 27 3 24c1-5 3-9 6-9Z" fill="#172338"/><path d="M8 20h6m-3-3v6" stroke="#fff" strokeWidth="1.7" strokeLinecap="round"/><circle cx="23" cy="19" r="1.5" fill="#fff"/><circle cx="26" cy="22" r="1.5" fill="#fff"/></svg></span>
+  if (name === 'Browser Game Radar') return <span className={frame+' tlg-vote-logo-radar'}><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12" stroke="#22c55e" strokeWidth="1.5" fill="none"/><circle cx="16" cy="16" r="7.5" stroke="#22c55e" strokeWidth="1.2" fill="none" opacity=".65"/><path d="M16 4v24M4 16h24" stroke="#22c55e" strokeWidth=".8" opacity=".45"/><path d="M16 16 26 9A12 12 0 0 1 28 16Z" fill="#22c55e" opacity=".35"/><path d="m16 16 10-7" stroke="#86efac" strokeWidth="1.8" strokeLinecap="round"/><circle cx="16" cy="16" r="2" fill="#86efac"/><circle cx="11" cy="10" r="1.7" fill="#22c55e"/></svg></span>
+  if (name === 'OnlineSportManagers') return <span className={frame+' tlg-vote-logo-osm'}><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 25h5V15H5zm9 0h5V9h-5zm9 0h5V4h-5z" fill="#fff"/><path d="M4 28h25" stroke="#facc15" strokeWidth="2"/></svg></span>
+  return null
+}
+function SiteIcon({url,name}:{url:string;name:string}) {
+ const [failed,setFailed]=useState(false)
+ if (['Vote4Us','WebGameJp','Browser Game Radar','OnlineSportManagers'].includes(name)) return <CustomSiteLogo name={name}/>
+ // First-party favicon URL; generic icon if unavailable. No third-party favicon proxy.
+ return <span className="tlg-vote-site-icon">
+ {failed ? <span className="tlg-vote-icon-fallback" aria-hidden="true">{({Vote4Us:'V4',WebGameJp:'WJ',BrowserGamesTop:'BT','Web Game Charts':'WC',BrowserMMORPG:'BM','Arena Top100':'A100','Browser Game Radar':'BR'} as Record<string,string>)[name]}</span> : <img alt="" title={name} width={24} height={24} referrerPolicy="no-referrer" src={new URL('/favicon.ico',url).href} onError={()=>setFailed(true)}/>}
+ </span>
+}
+
 function LocalVote({accountId,guest}:{accountId:string;guest:boolean}) {
   const { i18n } = useTranslation()
   const lang = (i18n.resolvedLanguage || 'en').split('-')[0] as keyof typeof tennisVoteCopy
@@ -76,7 +93,7 @@ function LocalVote({accountId,guest}:{accountId:string;guest:boolean}) {
           const completed=isDone(sim,site.id,now),t=startedAt(sim,site.id),remaining=t===null?0:Math.max(0,Math.ceil((t+WAIT-now)/1000))
           const disabled=site.role==='disabled'
           return <article className={'tlg-vote-row'+(disabled?' is-disabled':'')} key={site.id}>
-            <span className="tlg-vote-site-icon"><img alt="" src={'https://www.google.com/s2/favicons?sz=64&domain='+encodeURIComponent(new URL(site.url).hostname)} onError={e=>{e.currentTarget.style.display='none'}}/><span aria-hidden="true">{site.name.slice(0,2)}</span></span>
+            <SiteIcon url={site.url} name={site.name}/>
             <div className="tlg-vote-site-name"><strong>{site.name}</strong><small>{disabled?c.disabled:site.role==='optional'?c.optional:c.self}</small></div>
             <div className="tlg-vote-interval"><Clock3 size={15}/><span>{site.role==='daily'?c.dailyLimit:c.cooldown}</span></div>
             <div className="tlg-vote-action">{disabled?<button disabled type="button">{c.disabled}</button>:guest?<a className="tlg-vote-start" href={site.url} target="_blank" rel="noopener noreferrer">{c.start}<ExternalLink size={14}/></a>:completed?<div className="tlg-vote-completed" role="status"><span className="tlg-vote-check"><Check size={26} strokeWidth={3}/></span><div><strong>{c.thanks}</strong><small>{site.role==='optional'?c.next+' '+new Date(sim.optional.confirmedAt+RATING_INTERVAL).toLocaleDateString(i18n.language):c.tomorrow}</small></div></div>:t!==null?<button type="button" disabled={remaining>0} className={remaining?'tlg-vote-start':'tlg-vote-confirm'} onClick={()=>claim(site.id)}>{remaining?remaining+'s':<><Check size={17}/>{c.confirm}</>}</button>:sim.accepted?<a className="tlg-vote-start" href={site.url} target="_blank" rel="noopener noreferrer" onClick={e=>start(site,e)}>{c.start}<ExternalLink size={14}/></a>:<button type="button" className="tlg-vote-start" disabled>{c.start}<ExternalLink size={14}/></button>}</div>
@@ -107,6 +124,7 @@ function LiveVote({accountId,guest}:{accountId:string;guest:boolean}) {
   const rewardButton=useRef<HTMLButtonElement>(null)
   const reward=receipts[0]
   const lock=useRef(false)
+  const lastUtcDay=useRef(new Date().toISOString().slice(0,10))
   const offset=useRef(0)
   const mounted=useRef(true)
   const dialog=useRef<HTMLDialogElement>(null)
@@ -129,7 +147,11 @@ function LiveVote({accountId,guest}:{accountId:string;guest:boolean}) {
       if(!mounted.current)return
       if(Array.isArray(data.rewardReceipts))setReceipts(readRewardReceipts(data.rewardReceipts))
       if(body.action==='status'){setState(data);return}
-      if(!['ok','started','self_confirmed','duplicate'].includes(data.status))setError(true)
+      if(!['ok','started','self_confirmed','duplicate','cooldown'].includes(data.status))setError(true)
+      if(body.action==='start'&&data.status==='started'&&data.token){
+        setState((prior:any)=>({...prior,pendingIntents:[...(prior?.pendingIntents??[]).filter((i:any)=>i.provider!==body.provider),{provider:body.provider,token:data.token,claim_after:data.claim_after,expires_at:data.expires_at}]}))
+      }
+      if(body.action==='claim'&&data.status==='self_confirmed')setState(data)
       if(body.action==='reward_ack')return
       // Only a committed server receipt can trigger the success popup.
       if(data.paid>0)window.dispatchEvent(new Event('tlg-coin-balance-changed'))
@@ -145,7 +167,11 @@ function LiveVote({accountId,guest}:{accountId:string;guest:boolean}) {
     if(!open)return
     const node=dialog.current;node?.showModal()
     void update()
-    const tick=window.setInterval(()=>setNow(Date.now()+offset.current),1000)
+    const tick=window.setInterval(()=>{
+      const time=Date.now()+offset.current;setNow(time)
+      const day=new Date(time).toISOString().slice(0,10)
+      if(day!==lastUtcDay.current){lastUtcDay.current=day;void update()}
+    },1000)
     const poll=window.setInterval(()=>{if(document.visibilityState==='visible')void update()},30000)
     const focus=()=>{if(document.visibilityState==='visible')void update()}
     document.addEventListener('visibilitychange',focus)
@@ -156,12 +182,21 @@ function LiveVote({accountId,guest}:{accountId:string;guest:boolean}) {
   const completedSites=Array.isArray(state?.completed)?state.completed:[]
   const enabledSites=Array.isArray(state?.enabledProviders)?state.enabledProviders:[]
   const requiredSites=Array.isArray(state?.requiredProviders)?DAILY_PROVIDERS.filter(p=>state.requiredProviders.includes(p)):[]
-  const done=requiredSites.filter(p=>completedSites.includes(p)).length
+  const trackedSites=Array.isArray(state?.trackedProviders)?VOTE_SITES.filter(p=>p.role!=='disabled'&&state.trackedProviders.includes(p.id)):[]
+  const rewardCompleted=Array.isArray(state?.rewardCompleted)?state.rewardCompleted:completedSites
+  const done=requiredSites.filter(p=>rewardCompleted.includes(p)).length
+  const utcDay=new Date(now).toISOString().slice(0,10)
+  const dayComplete=accepted&&requiredSites.length>0&&state?.lastCompleted===utcDay
+  const resetAt=Date.parse(utcDay+'T00:00:00Z')+86400000
+  const resetSeconds=Math.max(0,Math.ceil((resetAt-now)/1000))
+  const resetClock=[Math.floor(resetSeconds/3600),Math.floor(resetSeconds/60)%60,resetSeconds%60].map(n=>String(n).padStart(2,'0')).join(':')
   const cycle=state?.cycle??0,streak=state?.streak??0
   const optionalNext=Date.parse(state?.optionalNextAt??'')
+  const activityDone=trackedSites.filter(site=>site.role==='optional'?optionalNext>now:completedSites.includes(site.id)).length
+  const checklistComplete=accepted&&trackedSites.length>0&&activityDone===trackedSites.length
   function show(){setOpen(true)}
   function start(site:typeof VOTE_SITES[number],event:{preventDefault:()=>void}){
-    if(!accepted||lock.current||!enabledSites.includes(site.id)){event.preventDefault();return}
+    if(!accepted||lock.current||!trackedSites.some(p=>p.id===site.id)){event.preventDefault();return}
     void update({action:'start',provider:site.id})
   }
   function claim(id:string,token:string){void update({action:'claim',provider:id,token,confirmed:true})}
@@ -173,8 +208,15 @@ function LiveVote({accountId,guest}:{accountId:string;guest:boolean}) {
       <div className="tlg-vote-body">
         <section className="tlg-vote-card">
           <h3>{c.heading}</h3><p>{c.rules}</p><p>{l[10]}</p>{!guest&&!ready&&<p role="status">{busy?l[0]:l[1]}</p>}{error&&<p role="alert">{l[2]}</p>}{!guest&&<button type="button" disabled={busy} onClick={()=>void update()}>{l[3]}</button>}
-          {guest?<p>{c.guest}</p>:!accepted&&ready?<div className="tlg-vote-consent"><p>{c.consent}</p><button type="button" className="tlg-vote-start" disabled={busy} onClick={()=>void update({action:"enroll",confirmed:true})}>{c.accept}</button></div>:accepted?<p className="tlg-vote-accepted">{c.accepted}</p>:null}
+          {guest?<p>{c.guest}</p>:!accepted&&ready?<div className="tlg-vote-consent"><p>{c.consent}</p><button type="button" className="tlg-vote-accept-button" disabled={busy} onClick={()=>void update({action:"enroll",confirmed:true})}><Check size={20}/>{c.accept}</button></div>:accepted?<p className="tlg-vote-accepted">{c.accepted}</p>:null}
           <div className="tlg-vote-stats">{[[l[4],commerce.coins+' Coins'],[c.pending,(state?.pendingCoins??0)+' Coins'],[c.daily,ready?done+' / '+requiredSites.length:'—'],[c.premium,Math.ceil(((commerce.votePremium?.queued_seconds??0)+Math.max(0,(Date.parse(commerce.votePremium?.expires_at??'')||now)-now)/1000)/86400)+' '+c.days]].map(([label,value])=><div key={label}><small>{label}</small><strong>{value}</strong></div>)}</div>
+          {accepted&&<div className={'tlg-vote-day-summary'+(dayComplete?' is-complete':'')} role="status">
+            <div className="tlg-vote-day-line"><span>{dayComplete?<Check size={20}/>:<Clock3 size={20}/>}<strong>{dayComplete?l[12]:l[13]}</strong></span><span>{l[14]}: <b className="tlg-vote-reset-clock">{resetClock}</b></span></div>
+            <p>{l[15]}: {done} / {requiredSites.length} · {l[16]}: {activityDone} / {trackedSites.length}</p>
+            <progress value={activityDone} max={Math.max(1,trackedSites.length)} aria-label={l[16]}/>
+            {checklistComplete&&<p className="tlg-vote-all-done"><Check size={16}/>{l[17]}</p>}
+            <p>{l[18]}</p>
+          </div>}
           <h3>{c.week} · {cycle} / 7</h3>
           <div className="tlg-vote-days">{[1,2,3,4,5,6,7].map(day=><div key={day} className={cycle>=day?'is-done':''}>{c.day} {day}<strong>{day===2||day===4?'+3':day===7?'+4':'—'}</strong></div>)}</div>
           <p>{c.weekly}</p><h3>{c.monthly} · {streak} / 30</h3>
@@ -188,12 +230,15 @@ function LiveVote({accountId,guest}:{accountId:string;guest:boolean}) {
           const remaining=intent?Math.max(0,Math.ceil((Date.parse(intent.claim_after)-now)/1000)):0
           const disabled=site.role==='disabled'
           const required=requiredSites.includes(site.id)
-          const voluntary=!disabled&&(guest||!enabledSites.includes(site.id)||(!required&&site.role!=='optional'))
+          const tracked=trackedSites.some(p=>p.id===site.id)
+          const voluntary=!disabled&&!required
+          const nextAt=Date.parse(state?.nextConfirmationAt?.[site.id]??'')
+          const cooling=!completed&&nextAt>now
           return <article className={'tlg-vote-row'+(disabled?' is-disabled':'')} key={site.id}>
-            <span className="tlg-vote-site-icon"><img alt="" src={'https://www.google.com/s2/favicons?sz=64&domain='+encodeURIComponent(new URL(site.url).hostname)} onError={e=>{e.currentTarget.style.display='none'}}/><span aria-hidden="true">{site.name.slice(0,2)}</span></span>
-            <div className="tlg-vote-site-name"><strong>{site.name}</strong><small>{disabled?c.disabled:voluntary?l[9]:site.role==='optional'?c.optional:l[11]+' · '+c.self}</small></div>
-            <div className="tlg-vote-interval"><Clock3 size={15}/><span>{voluntary?'—':site.role==='daily'?c.dailyLimit:c.cooldown}</span></div>
-            <div className="tlg-vote-action">{disabled?<button disabled type="button">{c.disabled}</button>:voluntary?<a className="tlg-vote-start" href={site.url} target="_blank" rel="noopener noreferrer">{c.start}<ExternalLink size={14}/></a>:completed?<div className="tlg-vote-completed" role="status"><span className="tlg-vote-check"><Check size={26} strokeWidth={3}/></span><div><strong>{c.thanks}</strong><small>{site.role==='optional'?c.next+' '+new Date(optionalNext).toLocaleDateString(i18n.language):c.tomorrow}</small></div></div>:intent?<button type="button" disabled={remaining>0||busy} className={remaining?'tlg-vote-start':'tlg-vote-confirm'} onClick={()=>claim(site.id,intent.token)}>{remaining?remaining+'s':<><Check size={17}/>{c.confirm}</>}</button>:accepted&&!busy?<a className="tlg-vote-start" href={site.url} target="_blank" rel="noopener noreferrer" onClick={e=>start(site,e)}>{c.start}<ExternalLink size={14}/></a>:<button type="button" className="tlg-vote-start" disabled>{c.start}<ExternalLink size={14}/></button>}</div>
+            <SiteIcon url={site.url} name={site.name}/>
+            <div className="tlg-vote-site-name"><strong>{site.name}</strong><small>{disabled?c.disabled:voluntary?l[9]+' · '+c.self:l[11]+' · '+c.self}</small></div>
+            <div className="tlg-vote-interval"><Clock3 size={15}/><span>{cooling?l[19]+' '+new Date(nextAt).toLocaleString(i18n.language):site.role==='optional'?c.cooldown:site.id==='browsergamestop'?l[20]:c.dailyLimit}</span></div>
+            <div className="tlg-vote-action">{disabled?<button disabled type="button">{c.disabled}</button>:guest?<a className="tlg-vote-start" href={site.url} target="_blank" rel="noopener noreferrer">{c.start}<ExternalLink size={14}/></a>:completed?<div className="tlg-vote-completed" role="status"><span className="tlg-vote-check"><Check size={26} strokeWidth={3}/></span><div><strong>{c.thanks}</strong><small>{site.role==='optional'?c.next+' '+new Date(optionalNext).toLocaleDateString(i18n.language):c.tomorrow}</small></div></div>:cooling?<button type="button" disabled>{l[19]}</button>:intent?<div className="tlg-vote-intent"><button type="button" disabled={remaining>0||busy} className={remaining?'tlg-vote-start':'tlg-vote-confirm'} onClick={()=>claim(site.id,intent.token)}>{remaining?remaining+'s':<><Check size={17}/>{c.confirm}</>}</button><small>{remaining?l[21]:l[22]}</small></div>:accepted&&tracked&&!busy?<a className="tlg-vote-start" href={site.url} target="_blank" rel="noopener noreferrer" onClick={e=>start(site,e)}>{c.start}<ExternalLink size={14}/></a>:<button type="button" className="tlg-vote-start" disabled>{c.start}<ExternalLink size={14}/></button>}</div>
           </article>
         })}</div>
       </div>
