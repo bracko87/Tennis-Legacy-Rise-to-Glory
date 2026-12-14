@@ -25,7 +25,15 @@ try{
  const base='http://127.0.0.1:'+server.address().port
  browser=await chromium.launch({headless:true})
  const ctx=await browser.newContext({viewport:{width:1440,height:1000}})
- await ctx.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort())
+ await ctx.route('**/*',r=>{
+  const url=new URL(r.request().url())
+  // Supply an isolated pixel for the two flag requests; assert each country URL,
+  // not CDN uptime or an accidental neutral fallback.
+  if(url.origin==='https://flagcdn.com'&&['/w40/xk.png','/w40/my.png'].includes(url.pathname)){
+   return r.fulfill({contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aA1cAAAAASUVORK5CYII=','base64')})
+  }
+  return url.origin===base?r.continue():r.abort()
+ })
  const page=await ctx.newPage();page.setDefaultTimeout(15000)
  const errors=[];page.on('pageerror',e=>errors.push(String(e)))
  await page.goto(base+'/game/notifications')
@@ -106,7 +114,9 @@ try{
  for(const [index,name,code] of [[0,'Opponent A','XK'],[1,'Opponent B','MY']]){
   const item=opponents.nth(index)
   await item.getByText(name,{exact:true}).waitFor()
-  await item.locator('img[alt="'+code+'"],[role="img"][title="'+code+'"]').waitFor()
+  const flag=item.locator('img[alt="'+code+'"]')
+  await flag.waitFor()
+  assert.equal(await flag.getAttribute('src'),'https://flagcdn.com/w40/'+code.toLowerCase()+'.png')
  }
  const tournamentBounds=await next.locator('.tlg-overview-next-tournament-summary').boundingBox(),fixtureBounds=await next.locator('.tlg-overview-next-opponent-card').boundingBox()
  assert.ok(Math.abs(tournamentBounds.x+tournamentBounds.width-fixtureBounds.x)<2,'desktop event workspace uses a shared divider')
