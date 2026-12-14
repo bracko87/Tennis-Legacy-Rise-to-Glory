@@ -3247,3 +3247,23 @@
     height: 24px;
   }
 }
+
+
+.tlg-auth-register-page .tlg-register-restart {
+  justify-self: center;
+  min-height: 36px;
+  padding: 4px 8px;
+  color: #b6cadd;
+  font-size: .79rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: transparent;
+  cursor: pointer;
+}
+.tlg-auth-register-page .tlg-register-restart:hover:not(:disabled) {
+  color: #eaf5ff;
+}
+.tlg-auth-register-page .tlg-register-restart:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
