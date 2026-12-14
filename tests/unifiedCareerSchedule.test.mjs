@@ -90,3 +90,21 @@ test('latest result totals are oriented to the player, with legacy and missing-s
   assert.match(doublesUI, /searchParams\.get\('match'\)/)
   assert.match(doublesUI, /setSelectedMatchId\(matchFromUrl\)/)
 })
+
+test('shared game footer stays in normal flow and visible at the viewport bottom', () => {
+  const layout = read('src/components/layout/GameLayout.tsx')
+  const footer = read('src/components/layout/GameFooter.tsx')
+  const css = read('src/styles/commerce.css')
+  const shell = read('src/styles/dashboard-v3.css')
+  assert.match(layout, /<\/main>\s*<GameFooter\s*\/>/)
+  assert.match(shell, /\.tlg-v2-shell\s*\{[^}]*overflow:\s*clip/)
+  const sticky = css.match(/\.tlg-v2-workspace > \.tlg-v2-footer\.tlg-commerce-footer\s*\{([^}]+)\}/)?.[1] ?? ''
+  assert.match(sticky, /position:\s*sticky/)
+  assert.match(sticky, /bottom:\s*0/)
+  assert.match(sticky, /flex:\s*0 0 auto/)
+  assert.match(sticky, /safe-area-inset-bottom/)
+  assert.match(footer, /clock\.formattedTime/)
+  assert.match(footer, /tlg-game-footer-links/)
+  assert.match(footer, /FacebookLink compact/)
+  assert.match(footer, /commerce\.coins/)
+})
