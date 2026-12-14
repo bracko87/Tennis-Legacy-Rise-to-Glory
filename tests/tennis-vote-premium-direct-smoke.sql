@@ -695,5 +695,32 @@ begin
  if r->>'status'<>'duplicate' then raise exception 'manual duplicate allowed';end if;
  if not exists(select 1 from public.tennis_vote_events_v1 where user_id=u and provider='browsergameradar' and confirmation_method='self_confirmed') then raise exception 'manual receipt mislabeled';end if;
 end $manual$;
+-- Complete a genuine server-side weekly settlement from the synthetic milestone.
+do $reward$
+declare u uuid:='00000000-0000-4000-8000-000000000005'; other_user uuid:='00000000-0000-4000-8000-000000000006'; p text; k uuid; r jsonb; receipt uuid; prior bigint;
+begin
+ if exists(select 1 from tennis_vote_private.reward_receipts_v1 where user_id=u) then raise exception 'unpaid daily claim created receipt';end if;
+ select coalesce((select coins_balance from public.user_wallets where user_id=u),0) into prior;
+ update public.tennis_vote_accounts_v1 set cycle=6,streak=6,pending_coins=6,last_completed=(clock_timestamp() at time zone 'UTC')::date-1 where user_id=u;
+ for p in select provider from public.tennis_vote_providers_v1 where required and provider<>'browsergameradar' order by provider loop
+  r:=public.tennis_vote_action_v1(u,'start',p); k:=(r->>'token')::uuid;
+  update public.tennis_vote_intents_v1 set started_at=clock_timestamp()-interval '31 seconds' where token=k;
+  r:=public.tennis_vote_action_v1(u,'claim',p,k,true);
+ end loop;
+ if (r->>'paid')::int<>10 or jsonb_array_length(r->'rewardReceipts')<>1 or (r->'rewardReceipts'->0->>'amount')::int<>10 or (r->'rewardReceipts'->0->>'balanceAfter')::bigint<>prior+10 then raise exception 'weekly popup mismatch %',r;end if;
+ if (select coins_balance from public.user_wallets where user_id=u)<>prior+10 or not exists(select 1 from public.coin_ledger where user_id=u and reference_id=r->'rewardReceipts'->0->>'reference' and amount=10 and balance_after=prior+10) then raise exception 'receipt without committed ledger path';end if;
+ receipt:=(r->'rewardReceipts'->0->>'id')::uuid;
+ r:=public.tennis_vote_action_v1(u,'status');
+ if (r->'rewardReceipts'->0->>'id')::uuid is distinct from receipt then raise exception 'lost response recovery failed';end if;
+ r:=public.tennis_vote_action_v1(other_user,'reward_ack',null,receipt);
+ if r->>'status'<>'invalid_receipt' then raise exception 'cross-account acknowledgment';end if;
+ r:=public.tennis_vote_action_v1(u,'reward_ack',null,receipt);
+ if r->>'status'<>'ok' or jsonb_array_length(r->'rewardReceipts')<>0 then raise exception 'ack failed';end if;
+ r:=public.tennis_vote_action_v1(u,'reward_ack',null,receipt);
+ if r->>'status'<>'ok' or (select coins_balance from public.user_wallets where user_id=u)<>prior+10 then raise exception 'duplicate ack changed wallet';end if;
+end $reward$;
 reset role;
+do $acl$ begin
+ if has_table_privilege('authenticated','tennis_vote_private.reward_receipts_v1','SELECT') or has_function_privilege('authenticated','tennis_vote_private.pending_reward_receipts_v1(uuid)','EXECUTE') then raise exception 'receipt access leaked';end if;
+end $acl$;
 rollback;

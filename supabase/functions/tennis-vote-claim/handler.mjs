@@ -29,11 +29,12 @@ export function makeHandler({authenticate,call,adminLookup,readAdmin,allowLocal=
     const changed=await call('tennis_vote_set_suspension_v1',{p_actor:user.id,p_user:body.target,p_suspended:body.suspended,p_reason:body.reason.trim()})
     return reply(200,{status:'ok',changed})
    }
-   if(!['status','enroll','start','claim'].includes(action))return reply(400,{status:'invalid_request'})
+   if(!['status','enroll','start','claim','reward_ack'].includes(action))return reply(400,{status:'invalid_request'})
    if((action==='start'||action==='claim')&&!providers.has(body.provider))return reply(400,{status:'invalid_request'})
    if(action==='claim'&&(typeof body.token!=='string'||!UUID.test(body.token)||body.confirmed!==true))return reply(400,{status:'invalid_request'})
+   if(action==='reward_ack'&&(typeof body.token!=='string'||!UUID.test(body.token)))return reply(400,{status:'invalid_request'})
    if(action==='enroll'&&body.confirmed!==true)return reply(400,{status:'invalid_request'})
-   const result=await call('tennis_vote_action_v1',{p_user:user.id,p_action:action,p_provider:action==='start'||action==='claim'?body.provider:null,p_token:action==='claim'?body.token:null,p_confirmed:body.confirmed===true})
+   const result=await call('tennis_vote_action_v1',{p_user:user.id,p_action:action,p_provider:action==='start'||action==='claim'?body.provider:null,p_token:action==='claim'||action==='reward_ack'?body.token:null,p_confirmed:body.confirmed===true})
    return reply(200,result)
   }catch{return reply(503,{status:'unavailable'})}
  }

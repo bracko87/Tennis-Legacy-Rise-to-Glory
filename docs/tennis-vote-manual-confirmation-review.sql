@@ -4,6 +4,34 @@
 alter table public.tennis_vote_providers_v1 add column self_claim_allowed boolean not null default false;
 alter table public.tennis_vote_events_v1 add column confirmation_method text not null default 'self_confirmed'
  check(confirmation_method='self_confirmed');
+-- A popup receipt is created only after the actual wallet and ledger write.
+-- All three writes are in the same transaction. An acknowledgement never pays.
+create table tennis_vote_private.reward_receipts_v1 (
+ id uuid primary key default gen_random_uuid(),
+ user_id uuid not null references auth.users(id) on delete cascade,
+ reference_id text not null unique,
+ created_at timestamptz not null default clock_timestamp(),
+ acknowledged_at timestamptz,
+ check(reference_id like 'tennis-vote:v1:%')
+);
+create index tennis_vote_reward_pending_v1 on tennis_vote_private.reward_receipts_v1(user_id,created_at,id) where acknowledged_at is null;
+alter table tennis_vote_private.reward_receipts_v1 enable row level security;
+revoke all on tennis_vote_private.reward_receipts_v1 from public,anon,authenticated,service_role;
+grant select,insert,update on tennis_vote_private.reward_receipts_v1 to service_role;
+create function tennis_vote_private.pending_reward_receipts_v1(p_user uuid)
+returns jsonb language sql stable security invoker set search_path='' as $receipts$
+ select coalesce(jsonb_agg(jsonb_build_object('id',r.id,'amount',r.amount,'balanceAfter',r.balance_after,'reference',r.reference_id) order by r.created_at,r.id),'[]'::jsonb)
+ from (
+  select p.id,p.reference_id,p.created_at,l.amount,l.balance_after
+  from tennis_vote_private.reward_receipts_v1 p
+  join public.coin_ledger l on l.reference_id=p.reference_id and l.user_id=p.user_id
+  where p.user_id=p_user and p.acknowledged_at is null and l.amount>0 and l.entry_type='promo'
+  order by p.created_at,p.id limit 10
+ ) r;
+$receipts$;
+revoke all on function tennis_vote_private.pending_reward_receipts_v1(uuid) from public,anon,authenticated;
+grant execute on function tennis_vote_private.pending_reward_receipts_v1(uuid) to service_role;
+
 create or replace function public.tennis_vote_action_v1(p_user uuid,p_action text,p_provider text default null,p_token uuid default null,p_confirmed boolean default false)
 returns jsonb language plpgsql security invoker set search_path='' as $fn$
 declare
@@ -21,9 +49,18 @@ declare
  v_result text:='ok';
  v_reference text;
 begin
- if p_action is null or p_action not in ('status','enroll','start','claim') then raise exception 'unsupported action'; end if;
+ if p_action is null or p_action not in ('status','enroll','start','claim','reward_ack') then raise exception 'unsupported action'; end if;
  if not tennis_vote_private.is_eligible(p_user) then
    return jsonb_build_object('status','ineligible');
+ end if;
+ -- Acknowledgement is account-scoped and remains available when new rewards
+ -- are disabled or the participant is suspended. It cannot grant Coins.
+ if p_action='reward_ack' then
+   if p_token is null or not exists(select 1 from tennis_vote_private.reward_receipts_v1 where id=p_token and user_id=p_user) then
+     return jsonb_build_object('status','invalid_receipt');
+   end if;
+   update tennis_vote_private.reward_receipts_v1 set acknowledged_at=coalesce(acknowledged_at,clock_timestamp()) where id=p_token and user_id=p_user;
+   return jsonb_build_object('status','ok','rewardReceipts',tennis_vote_private.pending_reward_receipts_v1(p_user));
  end if;
  -- Lock rollout and roster against concurrent administrative changes.
  perform 1 from public.tennis_vote_rollout_v1 where id for share;
@@ -31,7 +68,7 @@ begin
  if not exists(select 1 from public.tennis_vote_rollout_v1 where id and enabled)
    or (select count(*) from public.tennis_vote_providers_v1 where required)<>6
    or exists(select 1 from public.tennis_vote_providers_v1 where required and (not enabled or not self_claim_allowed)) then
-   return jsonb_build_object('status','disabled');
+   return jsonb_build_object('status','disabled','rewardReceipts',tennis_vote_private.pending_reward_receipts_v1(p_user));
  end if;
  perform pg_advisory_xact_lock(hashtextextended('tennis-vote-v1:'||p_user::text,0));
  -- Refresh time AFTER the per-account lock, including the UTC day.
@@ -41,7 +78,7 @@ begin
  end if;
  select * into a from public.tennis_vote_accounts_v1 where user_id=p_user for update;
  if not found then return jsonb_build_object('status','ok','enrolled',false,'serverNow',v_now,'enabledProviders',coalesce((select jsonb_agg(provider order by provider) from public.tennis_vote_providers_v1 where enabled),'[]'::jsonb)); end if;
- if a.suspended then return jsonb_build_object('status','suspended','enrolled',true); end if;
+ if a.suspended then return jsonb_build_object('status','suspended','enrolled',true,'rewardReceipts',tennis_vote_private.pending_reward_receipts_v1(p_user)); end if;
  if a.last_completed<v_day-1 then
    update public.tennis_vote_accounts_v1 set cycle=0,streak=0,pending_coins=0,monthly_paid=0,last_completed=null
    where user_id=p_user returning * into a;
@@ -99,6 +136,7 @@ begin
          where user_id=p_user returning coins_balance into strict v_balance;
          insert into public.coin_ledger(user_id,amount,balance_after,entry_type,description,reference_id)
          values(p_user,v_paid,v_balance,'promo','Tennis voting challenge reward',v_reference);
+         insert into tennis_vote_private.reward_receipts_v1(user_id,reference_id) values(p_user,v_reference);
        end if;
        -- Wallet settlement must precede the award's entitlement/coverage lock.
        -- Stripe invoice settlement uses the same wallet-before-coverage order.
@@ -115,6 +153,7 @@ begin
  end if;
  return jsonb_build_object('status',v_result,'enrolled',true,'serverNow',v_now,'enabledProviders',coalesce((select jsonb_agg(provider order by provider) from public.tennis_vote_providers_v1 where enabled),'[]'::jsonb),'cycle',a.cycle,'streak',a.streak,
    'pendingCoins',a.pending_coins,'monthlyPaid',a.monthly_paid,'lastCompleted',a.last_completed,'paid',v_paid,
+   'rewardReceipts',tennis_vote_private.pending_reward_receipts_v1(p_user),
    'completed',coalesce((select jsonb_agg(provider order by provider) from public.tennis_vote_events_v1 where user_id=p_user and vote_day=v_day),'[]'::jsonb),
    'pendingIntents',coalesce((select jsonb_agg(jsonb_build_object('provider',provider,'token',token,'claim_after',started_at+interval '30 seconds','expires_at',started_at+interval '30 minutes')) from public.tennis_vote_intents_v1
      where user_id=p_user and claimed_at is null and started_at+interval '30 minutes'>v_now and (provider='onlinesportmanagers' or (started_at at time zone 'UTC')::date=v_day)),'[]'::jsonb),
