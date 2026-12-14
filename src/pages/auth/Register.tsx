@@ -269,7 +269,7 @@ export default function RegisterPage() {
             <p>Create your player, build your career and compete for glory. Your journey starts here.</p>
             <div className="tlg-register-journey" aria-label="Your next steps">
               <span><UserRound size={18} /> Create your account</span>
-              <span><ShieldCheck size={18} /> Verify your email</span>
+              <span><ShieldCheck size={18} /> Verify your email if needed</span>
               <span><Check size={18} /> Create your tennis player</span>
             </div>
           </div>
@@ -282,7 +282,7 @@ export default function RegisterPage() {
               <div><h2>Create your free account</h2></div>
             </div>
 
-            <p className="tlg-auth-card-description">{googleAvailable && !inviteToken && !getStoredReferralCode() ? 'Choose Google or email to get started.' : 'Enter your details to get started.'}</p>
+            <p className="tlg-auth-card-description">{registrationComplete ? 'Your account is ready for email verification.' : googleAvailable && !inviteToken && !getStoredReferralCode() ? 'Choose Google or email to get started.' : 'Enter your details to get started.'}</p>
 
             {registrationComplete ? (
               <div className="tlg-auth-verification-panel" role="status">
@@ -316,7 +316,7 @@ export default function RegisterPage() {
                 )}
                 {googleAvailable && !inviteToken && !getStoredReferralCode() && <p className="tlg-auth-divider">Or continue with email</p>}
 
-                <div className="tlg-register-stepper" aria-label="Create account progress">
+                <div className="tlg-register-stepper" aria-label={`Create account progress: Step ${registerStep} of 2`}>
                   {REGISTER_STEPS.map((item) => {
                     const active = item.id === registerStep
                     const complete = item.id < registerStep
@@ -337,6 +337,10 @@ export default function RegisterPage() {
                 </div>
 
                 <form className="tlg-auth-form tlg-auth-register-form tlg-auth-register-wizard" onSubmit={(event) => {
+                  if (googleLoading || loading) {
+                    event.preventDefault()
+                    return
+                  }
                   if (registerStep === 1) {
                     event.preventDefault()
                     goToNextRegistrationStep()
@@ -563,7 +567,7 @@ export default function RegisterPage() {
                     <footer className={`tlg-register-wizard-nav ${registerStep === 1 ? 'tlg-register-wizard-nav-first' : ''}`}>
                       <div>
                         {registerStep > 1 && (
-                          <AppButton type="button" variant="secondary" size="large" onClick={goToPreviousRegistrationStep} disabled={loading}>
+                          <AppButton type="button" variant="secondary" size="large" onClick={goToPreviousRegistrationStep} disabled={loading || googleLoading}>
                             Back
                           </AppButton>
                         )}
@@ -585,7 +589,7 @@ export default function RegisterPage() {
                           variant="primary"
                           size="large"
                           loading={loading}
-                          disabled={loading}
+                          disabled={loading || googleLoading}
                           rightIcon={<ArrowRight size={18} />}
                         >
                           {loading ? 'Creating account…' : 'Create Account'}
