@@ -296,6 +296,10 @@ declare
   v_division uuid;
   v_start integer;
   v_fixture uuid;
+  v_host_association uuid;
+  v_central_event_key text;
+  v_prior_fixture uuid;
+  v_team_id uuid;
   v_country text;
   v_city text;
   v_lat double precision;
@@ -378,26 +382,89 @@ begin
       continue;
     end if;
     if w.window_number<>(case when n.round_no=1 then 1 when n.round_no=2 then 3 else 4 end) then continue; end if;
-    v_start:=w.start_absolute_day+case when n.round_no=4 then 5 when n.round_no=5 then 10 else 0 end;
+    -- The window starts Monday. Regular ties/QF Tue-Wed; SF next Tue-Wed;
+    -- final next Fri-Sat, all within the original two-week Final 8 window.
+    v_start:=w.start_absolute_day+case when n.round_no=4 then 8 when n.round_no=5 then 11 else 1 end;
     -- Don't invent retroactive fixtures or create fixtures with already expired call-ups.
-    if v_day>=v_start-2 or (n.round_no<=3 and v_day>least(w.callup_deadline_absolute_day,v_start-7)) then continue; end if;
+    if v_day>=v_start or public.current_game_second_v1()>=(v_start::bigint-1)*86400+18*3600
+      or (n.round_no<=3 and v_day>least(w.callup_deadline_absolute_day,v_start-7)) then continue; end if;
     select id into strict v_division from public.national_team_divisions
       where world=w.world and region_code='GLOBAL' and is_active
       and division_code=case when n.round_no=1 then 'qualifier_r1' when n.round_no=2 then 'qualifier_r2' else 'final_8' end;
-    select country_code into strict v_country from public.national_associations where id=v_home;
-    select h.city,h.latitude,h.longitude into v_city,v_lat,v_lon from public.player_home_city_options h
-      where h.country_code=v_country and h.is_active order by h.sort_order,h.city limit 1;
-    if v_city is null then
-      select l.city,l.latitude,l.longitude into v_city,v_lat,v_lon from public.travel_locations l
-        where l.country_code=v_country and l.is_active order by l.city limit 1;
+    -- Final 8 is one central event: persist the venue via its first fixture,
+    -- and reuse it for every subsequent tie (including a cancelled first tie).
+    v_host_association:=v_home;
+    v_central_event_key:=null;
+    v_city:=null; v_country:=null; v_lat:=null; v_lon:=null;
+    if n.round_no>=3 then
+      v_central_event_key:=format('national-final8:%s:%s',w.world,w.season_number);
+      select * into f from public.national_team_fixtures
+      where window_id=w.id and central_event_key=v_central_event_key order by created_at,id limit 1;
+      if found then
+        v_host_association:=f.host_association_id; v_city:=f.host_city;
+        v_country:=f.host_country_code; v_lat:=f.host_latitude; v_lon:=f.host_longitude;
+      else
+        -- All qualifiers must be known before selecting a stable host.
+        if exists(select 1 from public.national_team_knockout_nodes
+          where world=w.world and season_number=w.season_number and round_no=2 and not resolved)
+        then continue; end if;
+        select winner_association_id into v_host_association
+        from public.national_team_knockout_nodes
+        where world=w.world and season_number=w.season_number and round_no=2
+          and resolved and winner_association_id is not null order by match_no limit 1;
+      end if;
     end if;
-    if v_city is null then select name into v_city from public.countries where code=v_country; end if;
-    v_fixture:=public.create_national_team_fixture_v1(w.id,v_home,v_away,v_division,v_home,null,
+    if v_city is null then
+      select country_code into strict v_country from public.national_associations where id=v_host_association;
+      select h.city,h.latitude,h.longitude into v_city,v_lat,v_lon from public.player_home_city_options h
+        where h.country_code=v_country and h.is_active order by h.sort_order,h.city limit 1;
+      if v_city is null then
+        select l.city,l.latitude,l.longitude into v_city,v_lat,v_lon from public.travel_locations l
+          where l.country_code=v_country and l.is_active order by l.city limit 1;
+      end if;
+      if v_city is null then select name into v_city from public.countries where code=v_country; end if;
+    end if;
+    v_fixture:=public.create_national_team_fixture_v1(w.id,v_home,v_away,v_division,v_host_association,v_central_event_key,
       v_city,v_country,v_lat,v_lon,'hard','indoor',v_start,'five_match_standard');
     update public.national_team_fixtures set fixture_kind='official',
-      response_deadline_absolute_day=case when n.round_no>=4 then v_start-3 else response_deadline_absolute_day end,
-      squad_deadline_absolute_day=case when n.round_no>=4 then v_start-2 else squad_deadline_absolute_day end,
+      window_tie_slot=case when n.round_no=4 then 2 when n.round_no=5 then 3 else 1 end,
+      response_deadline_absolute_day=case when n.round_no>=4 then v_start-1 else response_deadline_absolute_day end,
+      squad_deadline_absolute_day=case when n.round_no>=4 then v_start-1 else squad_deadline_absolute_day end,
       updated_at=now() where id=v_fixture;
+    -- Carry only already accepted call-ups and nominated squad members from
+    -- an earlier tie at this exact event. No new invitation is auto-accepted,
+    -- and lineups remain independently editable/lockable for each fixture.
+    if n.round_no>=4 then
+      foreach v_team_id in array array[v_home,v_away] loop
+        select x.id into v_prior_fixture from public.national_team_fixtures x
+        where x.window_id=w.id and x.central_event_key=v_central_event_key
+          and x.id<>v_fixture and x.tie_start_absolute_day<v_start
+          and x.winner_association_id=v_team_id and x.status in ('completed','forfeit')
+        order by x.tie_start_absolute_day desc,x.id limit 1;
+        if v_prior_fixture is null then continue; end if;
+        insert into public.national_team_callups(fixture_id,association_id,player_id,invited_by_user_id,status,
+          response_deadline_absolute_day,expected_compensation_usd,invited_game_day,responded_game_day)
+        select v_fixture,c.association_id,c.player_id,c.invited_by_user_id,'accepted',
+          v_start-1,c.expected_compensation_usd,c.invited_game_day,c.responded_game_day
+        from public.national_team_callups c
+        where c.fixture_id=v_prior_fixture and c.association_id=v_team_id and c.status='accepted'
+          and exists(select 1 from public.national_association_memberships m
+            where m.association_id=c.association_id and m.player_id=c.player_id and m.status='active')
+          and exists(select 1 from public.player_calendar_commitments pc
+            where pc.player_id=c.player_id and pc.source_type='national_team' and pc.source_id=w.id
+              and pc.status='committed'
+              and pc.location_key=format('national:%s:%s:%s',w.id,v_country,
+                lower(regexp_replace(v_city,'\s+','-','g'))))
+        on conflict(fixture_id,player_id) do nothing;
+        insert into public.national_team_squad_members(fixture_id,association_id,player_id,nominated_by_user_id,nominated_game_day)
+        select v_fixture,s.association_id,s.player_id,s.nominated_by_user_id,s.nominated_game_day
+        from public.national_team_squad_members s
+        join public.national_team_callups c on c.fixture_id=v_fixture and c.player_id=s.player_id
+          and c.association_id=s.association_id and c.status='accepted'
+        where s.fixture_id=v_prior_fixture and s.association_id=v_team_id
+        on conflict(fixture_id,player_id) do nothing;
+      end loop;
+    end if;
     update public.national_team_knockout_nodes set fixture_id=v_fixture
       where world=n.world and season_number=n.season_number and round_no=n.round_no and match_no=n.match_no;
     v_count:=v_count+1;
