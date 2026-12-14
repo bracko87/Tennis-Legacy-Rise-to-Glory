@@ -134,7 +134,7 @@ try{
  for(const name of ['WebGameJp','Vote4Us','OnlineSportManagers','BrowserGamesTop','BrowserMMORPG','Arena Top100']){
   const row=page.locator('.tlg-vote-row').filter({hasText:name});
   await row.getByRole('link',{name:'Start vote'}).click();
-  await row.getByRole('button',{name:/\\d+s/}).waitFor();
+  await row.getByRole('button',{name:/\d+s/}).waitFor();
   // Disposable fixture advances only the server intent; no live ballots.
   // Leave the first voluntary countdown at real duration to test elapsed time.
   if(name!=='WebGameJp'){
@@ -188,5 +188,5 @@ try{
  assert.equal((await request(b.token,{action:'admin_suspend',target:a.id,suspended:false,reason:'CI restore'})).changed,true);
  console.log('PASS real JWT administrator suspension and restoration');
  console.log(realEdge?'PASS exact Deno Edge wrapper via local Supabase gateway':'PASS Node-hosted exact handler baseline');
-}catch(e){console.error('FAIL TVC disposable acceptance:',String(e.message).replace(/eyJ[A-Za-z0-9._-]+/g,'[redacted]').replace(/https?:\/\/\S+/g,'[url]'));process.exitCode=1}
+}catch(e){console.error('FAIL TVC disposable acceptance:',String(e.stack??e.message).replace(/eyJ[A-Za-z0-9._-]+/g,'[redacted]').replace(/https?:\/\/\S+/g,'[url]'));process.exitCode=1}
 finally{if(browser)await browser.close();if(server)await new Promise(r=>server.close(r));await rm(dir,{recursive:true,force:true})}
