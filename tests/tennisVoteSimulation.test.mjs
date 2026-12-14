@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { VOTE_SITES,DAILY_PROVIDERS,providerVoteUrl } from '../src/lib/tennisVoteSites.mjs'
+import { VOTE_SITES,DAILY_PROVIDERS } from '../src/lib/tennisVoteSites.mjs'
 import { tennisVoteCopy } from '../src/i18n/tennisVoteCopy.mjs'
 import { DAY,WAIT,EXPIRY,RATING_INTERVAL,initialSimulation,loadSimulation,storageKey,reconcile,startVote,confirmVote,isDone,startedAt } from '../src/lib/tennisVoteSimulation.mjs'
 const t=Date.parse('2026-12-01T10:00:00Z')
@@ -85,22 +85,3 @@ test('production disabled; preview never invokes backend commerce',()=>{
  assert.match(ui,/setSim\(s=>startVote\(s,site.id,t\)\)/)
  assert.match(ui,/\{c.confirm\}/)
 })
-
-test('documented Arena link uses opaque intent, never an account ID or provider-supplied URL',()=>{
- const token='00000000-0000-4000-8000-000000000001';
- const url=new URL(providerVoteUrl('arena_top100',token));
- assert.equal(url.origin,'https://www.arena-top100.com');
- assert.equal(url.searchParams.get('u'),'bracko87');assert.equal(url.searchParams.get('id'),token);
- assert.equal(providerVoteUrl('https://untrusted.invalid',token),null);
- assert.equal(providerVoteUrl('arena_top100','invalid'),null);
- assert.equal(providerVoteUrl('webgamecharts',token),null);
-});
-
-test('Browser Game Radar carries only the opaque intent in the public vote link',()=>{
- const token='00000000-0000-4000-8000-000000000001';
- const url=new URL(providerVoteUrl('browsergameradar',token));
- assert.equal(url.origin,'https://www.browsergameradar.com');
- assert.equal(url.pathname,'/vote/tennis-legacy-rise-to-glory');
- assert.equal(url.searchParams.get('tennis_intent'),token);
- assert.equal([...url.searchParams.keys()].length,1);
-});

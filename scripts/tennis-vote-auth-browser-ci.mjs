@@ -6,12 +6,11 @@ import {createServer} from 'node:http';
 import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
-import {randomUUID,createHmac} from 'node:crypto';
+import {randomUUID} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {createClient} from '@supabase/supabase-js';
 import * as esbuild from 'esbuild';
 import {makeHandler} from '../supabase/functions/tennis-vote-claim/handler.mjs';
-import {makePostbackHandler} from '../supabase/functions/tennis-vote-postback/handler.mjs';
 import {DAILY_PROVIDERS} from '../src/lib/tennisVoteSites.mjs';
 import {parseStatus} from './helios-local-guest-auth-acceptance.mjs';
 if(process.env.GITHUB_ACTIONS!=='true')throw Error('CI only');
@@ -38,69 +37,31 @@ async function account(){
  const c=client(),s=await c.auth.signInWithPassword({email,password});if(s.error)throw Error('Local login failed');
  return {id,email,password,token:s.data.session.access_token,c};
 }
-// The local gateway may briefly return 502/504 during worker startup.
-// Retry only readiness probes, never a reward mutation or callback assertion.
 async function request(token,body){
  const req=new Request(origin+'/functions/v1/tennis-vote-claim',{method:'POST',headers:{Authorization:'Bearer '+token,apikey:key,'Content-Type':'application/json'},body:JSON.stringify(body)});
  const r=realEdge?await fetch(req,{redirect:'error',signal:AbortSignal.timeout(20000)}):await handler(req);
- const payload=await r.json().catch(()=>({}));
- if(r.status>=500)console.error('Local claim HTTP '+r.status+' during '+body.action+(body.provider?' / '+body.provider:''));
- return {http:r.status,...payload};
-}
-const arenaFixtureSecret='fixture-only-arena-ci-secret-not-live';
-const radarFixtureSecret='a'.repeat(64);
-const arenaHandler=makePostbackHandler({arenaSecret:arenaFixtureSecret,radarSecret:radarFixtureSecret,record:async args=>{
- const {data,error}=await admin.rpc('tennis_vote_record_verified_v1',args);if(error)throw error;return data;
-}});
-async function arenaReceipt(token,secret=arenaFixtureSecret){
- const req=new Request(origin+'/functions/v1/tennis-vote-postback?provider=arena_top100',{
-  method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
-  body:new URLSearchParams({secret,voted:'1',userid:token,reset:String(Math.floor(Date.now()/1000)+43200),userip:'192.0.2.1'})
- });
- const response=realEdge?await fetch(req,{redirect:'error',signal:AbortSignal.timeout(20000)}):await arenaHandler(req);
- const payload=await response.json().catch(()=>({}));
- if(response.status>=500)console.error('Local postback HTTP '+response.status);
- return {http:response.status,...payload};
-}
-async function radarReceipt(token,voteId,secret=radarFixtureSecret){
- const ts=String(Math.floor(Date.now()/1000));
- const body=JSON.stringify({event:'vote',site:'browsergameradar.com',listing:'tennis-legacy-rise-to-glory',incentive:token,vote_id:voteId,voted_at:Number(ts),test:false});
- const req=new Request(origin+'/functions/v1/tennis-vote-postback?provider=browsergameradar',{method:'POST',headers:{'content-type':'application/json','x-toplist-event':'vote','x-toplist-timestamp':ts,'x-toplist-signature':'sha256='+createHmac('sha256',secret).update(ts+'.'+body).digest('hex')},body});
- const response=realEdge?await fetch(req,{redirect:'error',signal:AbortSignal.timeout(20000)}):await arenaHandler(req);
- return {http:response.status,...await response.json().catch(()=>({}))};
-}
-async function syntheticReceipt(provider,token){
- // Only the disposable service client can insert a receipt. No provider HTTP.
- const {data,error}=await admin.rpc('tennis_vote_record_verified_v1',{p_provider:provider,p_token:token,p_next_vote_at:null,p_external_event_id:'ci-'+randomUUID()});
- assert.ifError(error);assert.equal(data.status,'verified');
+ return {http:r.status,...await r.json()};
 }
 async function waitForRealEdge(token){
  if(!realEdge)return;
- let consecutive=0;
- for(let i=0;i<45;i++){
-  try{
-   const r=await request(token,{action:'status'});
-   const p=await arenaReceipt(randomUUID(),'TEST');
-   if(r.http===200&&r.status==='disabled'&&p.http===403&&p.status==='forbidden'){
-    if(++consecutive>=5){console.log('PASS both local Edge workers ready (five consecutive probes)');return;}
-   }else consecutive=0;
-  }catch{consecutive=0}
+ for(let i=0;i<30;i++){
+  try{const r=await request(token,{action:'status'});if(r.http===200&&r.status==='disabled')return;}catch{}
   await new Promise(resolve=>setTimeout(resolve,2000));
  }
- throw Error('Actual local Edge claim and callback workers did not stabilize');
+ throw Error('Actual local Edge Function never returned authenticated disabled status');
 }
 const dir=await mkdtemp(join(tmpdir(),'tvc-browser-'));let browser,server;
 try{
  // Each pass uses new synthetic accounts; reset the fixture-only rollout to test fail-closed behavior.
- sql("update public.tennis_vote_rollout_v1 set enabled=false; update public.tennis_vote_providers_v1 set enabled=false,verification_ready=false;");
+ sql("update public.tennis_vote_rollout_v1 set enabled=false; update public.tennis_vote_providers_v1 set enabled=false,self_claim_allowed=false;");
  const a=await account(),b=await account();
  await waitForRealEdge(a.token);
  assert.equal((await request(a.token,{action:'enroll',confirmed:true})).status,'disabled');
  assert.equal((await request('invalid',{action:'status'})).http,401);
- const guest=await client().auth.signInAnonymously();assert.ok(guest.data.session);assert.equal((await request(guest.data.session.access_token,{action:'status'})).http,403,'guest denial');
- assert.equal((await request(a.token,{action:'admin_status',target:b.id})).http,403,'non-admin denial');
+ const guest=await client().auth.signInAnonymously();assert.ok(guest.data.session);assert.equal((await request(guest.data.session.access_token,{action:'status'})).http,403);
+ assert.equal((await request(a.token,{action:'admin_status',target:b.id})).http,403);
  const denied=await a.c.rpc('tennis_vote_action_v1',{p_user:b.id,p_action:'enroll',p_confirmed:true});assert.ok(denied.error);
- sql("update public.tennis_vote_rollout_v1 set enabled=true; update public.tennis_vote_providers_v1 set enabled=true,verification_ready=true,policy_evidence='CI synthetic fixture only' where required;");
+ sql("update public.tennis_vote_rollout_v1 set enabled=true; update public.tennis_vote_providers_v1 set enabled=true,self_claim_allowed=true,policy_evidence='CI synthetic fixture only' where required;");
  assert.equal((await request(a.token,{action:'enroll',confirmed:true})).enrolled,true);
  assert.equal((await request(b.token,{action:'enroll',confirmed:true})).enrolled,true);
  const started=await request(a.token,{action:'start',provider:DAILY_PROVIDERS[0]});assert.equal(started.status,'started');
@@ -112,16 +73,7 @@ try{
  for(const provider of DAILY_PROVIDERS.slice(0,-1)){
   const s=await request(a.token,{action:'start',provider});
   sql("update public.tennis_vote_intents_v1 set started_at=clock_timestamp()-interval '31 seconds' where token='"+s.token+"';");
-  assert.equal((await request(a.token,{action:'claim',provider,token:s.token,confirmed:true})).status,'awaiting_verification');
-  if(provider==='arena_top100'){
-   assert.equal((await arenaReceipt(s.token,'TEST')).http,403,'Arena TEST denial');
-   assert.equal((await arenaReceipt(s.token,'incorrect-secret')).http,403,'Arena invalid secret denial');
-   assert.equal((await request(a.token,{action:'claim',provider,token:s.token,confirmed:true})).status,'awaiting_verification');
-   assert.deepEqual(await arenaReceipt(s.token),{http:200,status:'verified'});
-   assert.deepEqual(await arenaReceipt(s.token),{http:200,status:'duplicate'});
-   console.log('PASS Arena callback secret authentication, opaque receipt and duplicate rejection'+(realEdge?' through actual Deno gateway':' in Node'));
-  }else await syntheticReceipt(provider,s.token);
-  assert.equal((await request(a.token,{action:'claim',provider,token:s.token,confirmed:true})).status,'verified');
+  assert.equal((await request(a.token,{action:'claim',provider,token:s.token,confirmed:true})).status,'self_confirmed');
  }
  await esbuild.build({entryPoints:['tests/browser/tennis-vote-harness.tsx'],outfile:join(dir,'app.js'),bundle:true,format:'iife',jsx:'automatic',define:{__TL_SUPABASE_URL__:JSON.stringify(origin),__TL_SUPABASE_PUBLISHABLE_KEY__:JSON.stringify(key),__TL_VOTE_REWARDS__:'true',__TL_VOTE_PREVIEW__:'false'},loader:{'.css':'css'},logLevel:'warning'});
  const base='http://127.0.0.1:8002';
@@ -149,17 +101,6 @@ try{
  const last=page.locator('.tlg-vote-row').filter({hasText:'Browser Game Radar'});
  await last.getByRole('link',{name:'Start vote'}).click();
  await last.getByRole('button',{name:/\d+s/}).waitFor();
- const pending=await request(a.token,{action:'status'});
- const lastIntent=pending.pendingIntents.find(i=>i.provider===DAILY_PROVIDERS.at(-1));
- assert.ok(lastIntent);assert.equal(lastIntent.verified,false);
- // Match the exact Radar outbox wire contract, with a synthetic accepted-ballot
- // receipt only. No external URL, vote or production secret is used.
- const radarVoteId=randomUUID();
- assert.equal((await radarReceipt(lastIntent.token,radarVoteId,'b'.repeat(64))).http,401);
- assert.equal((await request(a.token,{action:'status'})).pendingIntents.find(i=>i.token===lastIntent.token).verified,false);
- assert.deepEqual(await radarReceipt(lastIntent.token,radarVoteId),{http:200,status:'verified'});
- assert.deepEqual(await radarReceipt(lastIntent.token,radarVoteId),{http:200,status:'duplicate'});
- console.log('PASS signed Radar receipt, forged signature rejection and idempotent retry'+(realEdge?' through actual Deno gateway':' in Node'));
  // Reload must restore pending intent from real SQL, not local simulation.
  await page.reload();await page.getByRole('button',{name:'Vote for us'}).click();
  await last.getByRole('button',{name:'Confirm completed vote'}).waitFor({timeout:45000});

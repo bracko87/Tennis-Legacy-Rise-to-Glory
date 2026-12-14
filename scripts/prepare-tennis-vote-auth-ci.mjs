@@ -28,15 +28,13 @@ create function public.is_app_admin_v1() returns boolean language sql stable sec
 revoke all on function public.is_app_admin_v1() from public,anon;
 grant execute on function public.is_app_admin_v1() to authenticated;
 `;
-const config=['project_id = "tennis_vote_auth_sandbox"','[api]','enabled = true','port = 54341','[db]','port = 54342','shadow_port = 54340','major_version = 17','[studio]','enabled = false','[local_smtp]','enabled = true','port = 54344','[auth]','enabled = true','enable_anonymous_sign_ins = true','site_url = "http://127.0.0.1:8002"','[auth.email]','enable_confirmations = true','[db.seed]','enabled = false','[functions.tennis-vote-postback]','verify_jwt = false'].join('\n')+'\n';
+const config=['project_id = "tennis_vote_auth_sandbox"','[api]','enabled = true','port = 54341','[db]','port = 54342','shadow_port = 54340','major_version = 17','[studio]','enabled = false','[local_smtp]','enabled = true','port = 54344','[auth]','enabled = true','enable_anonymous_sign_ins = true','site_url = "http://127.0.0.1:8002"','[auth.email]','enable_confirmations = true','[db.seed]','enabled = false'].join('\n')+'\n';
 const dir=path.join(target,'supabase','migrations');fs.mkdirSync(dir,{recursive:true});
 fs.writeFileSync(path.join(target,'supabase','config.toml'),config);
 fs.writeFileSync(path.join(dir,'20261213000000_fixture.sql'),[base,premium,notices,original,extra].join('\n'));
 fs.writeFileSync(path.join(dir,'20261213000001_vote.sql'),read('docs/tennis-vote-release-candidate.sql'));
-for(const slug of ['tennis-vote-claim','tennis-vote-postback']){
- const functionDir=path.join(target,'supabase','functions',slug);
- fs.mkdirSync(functionDir,{recursive:true});
- for(const name of ['index.ts','handler.mjs'])fs.copyFileSync(path.join('supabase','functions',slug,name),path.join(functionDir,name));
-}
-fs.writeFileSync(path.join(target,'supabase','.env.tvc-local'),'TENNIS_VOTE_ALLOW_LOCAL=true\nTENNIS_VOTE_ARENA_SECRET=fixture-only-arena-ci-secret-not-live\nTENNIS_VOTE_RADAR_SECRET=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n');
+const functionDir=path.join(target,'supabase','functions','tennis-vote-claim');
+fs.mkdirSync(functionDir,{recursive:true});
+for(const name of ['index.ts','handler.mjs'])fs.copyFileSync(path.join('supabase','functions','tennis-vote-claim',name),path.join(functionDir,name));
+fs.writeFileSync(path.join(target,'supabase','.env.tvc-local'),'TENNIS_VOTE_ALLOW_LOCAL=true\n');
 console.log('Prepared isolated actual Auth, candidate SQL fixture and exact Edge Function source');
