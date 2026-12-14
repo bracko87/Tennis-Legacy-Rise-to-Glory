@@ -20,21 +20,23 @@ const keys=['title','team','result','noScore','loadingReplay','noReplay','close'
 const source=`
 import React,{useState} from 'react';
 import {createRoot} from 'react-dom/client';
+import {MemoryRouter} from 'react-router';
 import i18n,{SUPPORTED_LOCALES} from './src/i18n/index';
 import {DoublesPublishedDrawTree,DoublesMatchDetails} from './src/pages/dashboard/TournamentDoubles';
 const m=${JSON.stringify(match)},archive=${JSON.stringify(archive)};
 const matches=[m,{...m,match_id:'legacy',match_number:2,set_scores:undefined},{...m,match_id:'future',round_number:2,round_label:'Final',match_status:'scheduled',match_number:1,winner_team_id:null}];
 window.fixture={calls:[],archive,locales:SUPPORTED_LOCALES,change:l=>i18n.changeLanguage(l),resource:(l,k)=>i18n.getResource(l,'translation',k),t:k=>i18n.t(k)};
-function App(){const [selected,setSelected]=useState(null);return <main><DoublesPublishedDrawTree matches={matches} teams={[]} currentPlayerId="a" onOpenMatch={setSelected}/><DoublesMatchDetails match={matches.find(m=>m.match_id===selected)} onClose={()=>setSelected(null)}/></main>}
-createRoot(document.getElementById('root')).render(<App/>);
+function App(){const [selected,setSelected]=useState(null);return <main><DoublesPublishedDrawTree matches={matches} teams={[]} currentPlayerId="a" onOpenMatch={setSelected}/><DoublesMatchDetails match={matches.find(m=>m.match_id===selected)} draw={matches} onClose={()=>setSelected(null)}/></main>}
+void i18n.changeLanguage('en').then(()=>createRoot(document.getElementById('root')).render(<MemoryRouter><App/></MemoryRouter>));
 `;
 const mocks={
- '../../lib/supabase':"export const supabase={rpc:async(name,args)=>{window.fixture.calls.push([name,args]);if(name!=='get_completed_doubles_replay_v1')throw Error('Unexpected RPC');await new Promise(r=>setTimeout(r,25));return {data:args.p_match_id==='m'?window.fixture.archive:null,error:null}}}",
+ '../../lib/supabase':"export const supabase={rpc:async(name,args)=>{window.fixture.calls.push([name,args]);if(name==='get_player_profile_v2')return {data:null,error:null};if(name!=='get_completed_doubles_replay_v1')throw Error('Unexpected RPC '+name);await new Promise(r=>setTimeout(r,25));return {data:args.p_match_id==='m'?window.fixture.archive:null,error:null}}}",
  '../../auth/AuthContext':"export const useAuth=()=>({player:null})",
  '../../i18n/LocalizationProvider':"export const useLocalization=()=>({})",
  '../../components/layout/GameLayout':"export default function GameLayout({children}){return children}",
  '../../components/tournament/DoublesMatchTacticPanel':"export default function DoublesMatchTacticPanel(){return null}",
- '../../components/common/CountryFlag':"export default function CountryFlag(){return null}"
+ '../../components/common/CountryFlag':"export default function CountryFlag(){return null}",
+ '../../hooks/usePlayerAvatarUrl':"export default function usePlayerAvatarUrl(){return null}"
 };
 let browser,server;
 try{
@@ -45,7 +47,7 @@ try{
  const origin='http://127.0.0.1:'+server.address().port;
  browser=await chromium.launch({headless:true});
  const page=await browser.newPage({viewport:{width:1366,height:900}});
- const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.error('BROWSER ERROR',e.message)});
  await page.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
  await page.goto(origin);await page.locator('.tlg-doubles-tree-open').first().waitFor();
  const locales=await page.evaluate(()=>window.fixture.locales);
@@ -58,32 +60,36 @@ try{
  const rows=await card.locator('.tlg-doubles-tree-scores').evaluateAll(nodes=>nodes.map(n=>Array.from(n.children).map(c=>c.textContent)));
  assert.deepEqual(rows,[0,1].map(side=>[0,1,2].map(i=>String(r.scores[i]?.score[side]??''))));
  await card.locator('button').focus();await page.keyboard.press('Enter');
- const dialog=page.getByRole('dialog');await dialog.waitFor();
+ const dialog=page.locator('.tlg-doubles-overview-dialog');await dialog.waitFor();
  await dialog.getByRole('heading',{name:await label('playerStats')}).waitFor();
  assert.equal(await dialog.locator('.tlg-doubles-stat-scroll').nth(1).locator('thead th').count(),5);
- await dialog.getByRole('button',{name:await label('replay'),exact:true}).click();
- const slider=dialog.getByRole('slider');assert.equal(await slider.inputValue(),'0');
- await dialog.getByRole('button',{name:await label('nextPoint'),exact:true}).click();assert.equal(await slider.inputValue(),'1');
- await dialog.getByRole('button',{name:await label('restart'),exact:true}).click();assert.equal(await slider.inputValue(),'0');
- await dialog.getByRole('combobox').selectOption('4');
- await dialog.getByRole('button',{name:await label('play'),exact:true}).click();
- await page.waitForFunction(()=>Number(document.querySelector('.tlg-doubles-playback input[type=range]').value)>0);
- await dialog.getByRole('button',{name:await label('pause'),exact:true}).click();
+ await dialog.locator('.tlg-match-replay-open').click();
+ const replay=page.locator('.tlg-doubles-replay-dialog');await replay.waitFor();
+ await replay.locator('.tlg-replay-watch-button').click();
+ await replay.getByRole('button',{name:await label('restart'),exact:true}).click();
+ const slider=replay.getByRole('slider');assert.equal(await slider.inputValue(),'0');
+ await replay.getByRole('button',{name:await label('nextPoint'),exact:true}).click();assert.equal(await slider.inputValue(),'1');
+ await replay.getByRole('button',{name:await label('restart'),exact:true}).click();assert.equal(await slider.inputValue(),'0');
+ await replay.getByRole('combobox').selectOption('4');
+ await replay.getByRole('button',{name:await label('play'),exact:true}).click();
+ await page.waitForFunction(()=>Number(document.querySelector('.tlg-doubles-replay-range').value)>0);
+ await replay.getByRole('button',{name:await label('pause'),exact:true}).click();
  await slider.focus();await page.keyboard.press('End');assert.equal(await slider.inputValue(),String(r.events.length));
- assert.equal(await dialog.getByRole('button',{name:await label('nextPoint'),exact:true}).isDisabled(),true);
- for(const locale of locales){await page.evaluate(l=>window.fixture.change(l),locale);await dialog.getByRole('heading',{name:await label('title'),exact:true}).waitFor();}
+ assert.equal(await replay.getByRole('button',{name:await label('nextPoint'),exact:true}).isDisabled(),true);
+ for(const locale of locales){await page.evaluate(l=>window.fixture.change(l),locale);await replay.getByRole('heading',{name:await label('replay'),exact:true}).waitFor();}
  await page.setViewportSize({width:390,height:844});
- const rect=await dialog.boundingBox();assert(rect.x>=0&&rect.x+rect.width<=391&&rect.height<=844);
+ const rect=await replay.boundingBox();assert(rect.x>=0&&rect.x+rect.width<=391&&rect.height<=844);
+ await page.keyboard.press('Escape');await replay.waitFor({state:'hidden'});
  await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
  await page.evaluate(()=>window.fixture.change('en'));
  await page.locator('.tlg-doubles-tree-open').nth(1).click();await dialog.waitFor();
  await dialog.getByText(await label('noReplay'),{exact:true}).waitFor();
- assert.equal(await dialog.getByRole('button',{name:await label('replay'),exact:true}).count(),0);
+ assert.equal(await dialog.locator('.tlg-match-replay-open').count(),0);
  await dialog.getByRole('button',{name:await label('close'),exact:true}).click();await dialog.waitFor({state:'hidden'});
- const before=await page.evaluate(()=>window.fixture.calls.length);
+ const before=await page.evaluate(()=>window.fixture.calls.filter(([name])=>name==='get_completed_doubles_replay_v1').length);
  await page.locator('.tlg-doubles-tree-open').nth(2).click();await dialog.waitFor();
- await dialog.getByText(await label('noScore'),{exact:true}).waitFor();
- assert.equal(await page.evaluate(()=>window.fixture.calls.length),before);
+ assert.equal(await dialog.locator('.tlg-match-score-section').count(),0);
+ assert.equal(await page.evaluate(()=>window.fixture.calls.filter(([name])=>name==='get_completed_doubles_replay_v1').length),before);
  assert.equal(await dialog.getByRole('slider').count(),0);
  assert.deepEqual(errors,[]);
  console.log(JSON.stringify({status:'PASS',localeKeys:fullKeys.length*locales.length,locales:locales.length,desktop:true,mobile:true,keyboard:true,archiveFallback:true,scheduledArchiveBlocked:true,frames:r.events.length,scope:'actual React draw and modal components; mocked archive RPC; no production network'}));
