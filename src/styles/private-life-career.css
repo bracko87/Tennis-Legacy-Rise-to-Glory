@@ -58,3 +58,16 @@
  .tlg-career-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
  .tlg-jet-details{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+
+
+/* Overview location card: retain the three approved tiles, no decorative icons. */
+.tlg-career-preview{border-radius:14px;border-color:#dbe5ec;box-shadow:0 6px 20px rgba(29,57,82,.04);padding:16px 20px;margin-bottom:16px}
+.tlg-career-preview-heading{align-items:center;gap:16px}
+.tlg-career-preview .tlg-career-preview-travel-link{display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:7px 12px;border:1px solid #d4e3ec;border-radius:8px;text-decoration:none;background:#fff}
+.tlg-career-preview .tlg-career-preview-travel-link:hover{background:#edf6fc;border-color:#b9d8eb}
+.tlg-career-preview .tlg-career-facts.compact{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 0}
+.tlg-career-preview .tlg-career-facts.compact>div{border:1px solid #dce7ef;background:#f5f9fc;border-radius:9px;padding:11px 14px;gap:5px}
+.tlg-career-preview a:focus-visible{outline:2px solid #0871c5;outline-offset:3px}
+@media(max-width:640px){.tlg-career-preview{padding:14px}.tlg-career-preview-heading{align-items:flex-start}.tlg-career-preview .tlg-career-facts.compact{grid-template-columns:repeat(2,minmax(0,1fr))}.tlg-career-preview .tlg-career-facts.compact>div:last-child{grid-column:1/-1}.tlg-career-preview .tlg-career-preview-travel-link{width:100%;text-align:left;justify-content:flex-start}}
+@media(max-width:360px){.tlg-career-preview .tlg-career-facts.compact{grid-template-columns:1fr}}

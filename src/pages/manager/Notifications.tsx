@@ -204,6 +204,16 @@ function contextRows(notification: NotificationRow, t: TFunction, localeTag: str
     add(t('notifications.context.tournamentStart'), gameMomentLabel(payloadObject(payload, 'tournament_start'), t))
     add(t('notifications.context.tournamentEnd'), gameMomentLabel(payloadObject(payload, 'tournament_end'), t))
 
+    if(notification.notification_code==='doubles.match.rescheduled'){
+      const slot=(prefix:string)=>{
+        const week=payloadNumber(payload,prefix+'season_week'),day=payloadNumber(payload,prefix+'day'),minute=payloadNumber(payload,prefix+'start_minute'),court=payloadNumber(payload,prefix+'court_number')
+        if(week===null||day===null||minute===null)return null
+        return [t('notifications.context.seasonWeekDay',{week,day}),String(Math.floor(minute/60)).padStart(2,'0')+':'+String(minute%60).padStart(2,'0'),court!==null?t('notifications.context.courtNumber',{court}):null].filter(Boolean).join(' · ')
+      }
+      add(t('notifications.context.previousSchedule'),slot('previous_'))
+      add(t('notifications.context.newSchedule'),slot(''))
+      add(t('notifications.context.rescheduleReason'),t('notifications.rescheduleReasons.'+(payload.schedule_reason==='conflict_rescheduled'?'conflict':'unspecified')))
+    }
     const seasonWeek = payloadNumber(payload, 'season_week')
     const matchDay = payloadNumber(payload, 'day')
     const startMinute = payloadNumber(payload, 'start_minute')
@@ -544,7 +554,6 @@ export default function NotificationsPage() {
                 to: action.to, primary: action.primary,
                 label: copy.labels[action.key] || t(`notifications.actions.${action.key}`),
               }))
-              const primaryAction = actions[0]
               const originalMessage = notification.message?.trim()
               const richerSource = originalMessage && originalMessage !== display.message.trim() && originalMessage.length > display.message.trim().length + 12
               const guidance = copy.guidance[model.guidance] || copy.guidance.review
@@ -569,7 +578,6 @@ export default function NotificationsPage() {
                     </div>
                   </div>
                   <div className="tlg-notification-row-actions">
-                    {!expanded && primaryAction && <button type="button" className="tlg-notification-quick-action" onClick={() => void openAction(notification, primaryAction)}>{primaryAction.label}<ArrowRight size={15}/></button>}
                     <button type="button" className="tlg-notification-expand" aria-label={expanded ? t('notifications.collapse') : t('notifications.openDetails')} aria-expanded={expanded} aria-controls={expanded ? detailId : undefined} onClick={() => void toggleNotification(notification)}>
                       <span>{expanded ? t('common.hide') : t('common.details')}</span>
                       {expanded ? <ChevronDown size={15}/> : <ChevronRight size={15}/>}

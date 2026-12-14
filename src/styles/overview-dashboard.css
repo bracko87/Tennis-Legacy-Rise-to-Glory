@@ -826,3 +826,71 @@ a.tlg-tour-result-link:focus-visible { outline: 2px solid #1979b4; outline-offse
 }
 
 .tlg-private-preview-placeholder .tlg-private-preview-premium-note { color: #1779b4; font-weight: 720; }
+
+
+
+/* Compact career dashboard: structure and surfaces only. Inherit the existing typography. */
+.tlg-overview-ranking-protection,.tlg-overview-next-card-refined,.tlg-overview-result-card-refined{
+  border-radius:14px;border-color:#dbe5ec;box-shadow:0 6px 20px rgba(29,57,82,.04);
+}
+/* Ranking protection reads as a single restrained status strip rather than a large banner. */
+.tlg-overview-ranking-protection-head{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:16px;padding:14px 20px 14px 23px;background:#fff}
+.tlg-overview-ranking-protection-head::before{content:'';position:absolute;inset:14px auto 14px 0;width:3px;border-radius:0 3px 3px 0;background:#4185b3}
+.tlg-overview-ranking-protection-copy{min-width:0}
+.tlg-overview-ranking-protection-toggle{background:#f5f9fc;min-height:34px;padding:7px 12px;white-space:nowrap;justify-self:end}
+.tlg-overview-ranking-protection.is-open .tlg-overview-ranking-protection-head{border-bottom:1px solid #e3ebf2}
+.tlg-overview-ranking-protection-list{padding:0 20px 8px;border-top:0;background:#fff}
+.tlg-overview-ranking-protection-list article{padding:12px 0;min-height:58px;border-top:1px solid #e8eef3}
+.tlg-overview-ranking-protection-list article:first-child{border-top:0}
+.tlg-overview-ranking-protection-list .points{border-left:1px solid #e2ebf2;padding-left:12px}
+.tlg-overview-ranking-protection-list .expires{border-left:1px solid #e2ebf2;padding-left:12px}
+/* One unified event workspace: facts on the left, live fixture on the right, shared action bar. */
+.tlg-overview-next-card-refined>.tlg-overview-panel-head,.tlg-overview-result-card-refined>.tlg-overview-panel-head{padding:15px 20px;background:#fff;border-bottom:1px solid #e4ecf2}
+.tlg-overview-next-title-group,.tlg-overview-result-title-group{min-width:0;flex:1}
+.tlg-overview-next-card-refined .tlg-overview-next-heading{margin-top:5px}
+.tlg-overview-next-card-refined .tlg-overview-next-body-refined,.tlg-overview-result-card-refined .tlg-overview-result-body-refined{padding:0;gap:0}
+.tlg-overview-next-dashboard-text-only{gap:0;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch}
+.tlg-overview-next-dashboard-text-only.is-single{grid-template-columns:minmax(0,1fr)}
+.tlg-overview-next-dashboard-text-only .tlg-overview-next-tournament-summary,.tlg-overview-next-dashboard-text-only .tlg-overview-next-opponent-card{border:0;border-radius:0;background:#fff;padding:16px 20px}
+.tlg-overview-next-dashboard-text-only .tlg-overview-next-opponent-card{border-left:1px solid #e4ecf2;background:#f7fafc}
+.tlg-overview-next-dashboard-text-only.is-single .tlg-overview-next-opponent-card{border-left:0}
+.tlg-overview-tournament-section-heading{display:grid;grid-template-columns:1fr;gap:8px;margin-bottom:14px}
+.tlg-overview-tournament-section-heading .tlg-overview-event-meta{gap:5px}
+.tlg-overview-tournament-section-heading .tlg-overview-event-meta>b{background:#f6f9fc}
+.tlg-overview-next-dashboard-text-only .tlg-overview-tournament-facts-grid{gap:0;background:#f7fafc;border:1px solid #e0e9f1;border-radius:9px;overflow:hidden}
+.tlg-overview-next-dashboard-text-only .tlg-overview-tournament-facts-grid>div{padding:10px 12px;border-bottom:1px solid #e0e9f1;min-width:0}
+.tlg-overview-next-dashboard-text-only .tlg-overview-tournament-facts-grid>div:nth-child(even){border-left:1px solid #e0e9f1}
+.tlg-overview-next-dashboard-text-only .tlg-overview-tournament-facts-grid>div:last-child,.tlg-overview-next-dashboard-text-only .tlg-overview-tournament-facts-grid>div:nth-last-child(2):nth-child(odd){border-bottom:0}
+.tlg-overview-next-dashboard-text-only .tlg-overview-tournament-facts-grid>div:only-child{grid-column:1/-1}
+.tlg-overview-match-section-heading{margin-bottom:10px}
+.tlg-overview-next-opponent-card .tlg-overview-upcoming-match-box{padding:0;border:1px solid #d8e6f0;border-radius:10px;overflow:hidden;background:#fff}
+.tlg-overview-match-topline{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:10px 12px;background:#edf5fb;border-bottom:1px solid #d8e6f0}
+.tlg-overview-match-topline .tlg-overview-next-opponent-label{flex:1 1 100px;min-width:0}
+.tlg-overview-match-topline .tlg-overview-live-countdown{padding:0;margin-left:auto;max-width:100%;min-width:0}
+.tlg-overview-next-opponent-card .tlg-overview-upcoming-match-content{padding:12px;display:block}
+.tlg-overview-upcoming-match-box .tlg-overview-upcoming-match-opponent{width:100%}
+.tlg-overview-next-opponent-card .tlg-overview-match-box .opponent strong{min-width:0;overflow-wrap:anywhere}
+.tlg-overview-next-opponent-card .tlg-overview-upcoming-match-box:hover{border-color:#a9cce6;background:#fff}
+.tlg-overview-next-card-refined .tlg-overview-next-actions{margin-top:auto;padding:12px 20px;border-top:1px solid #e4ecf2;background:#fff;gap:8px;align-items:center;flex-wrap:wrap}
+.tlg-overview-next-card-refined .tlg-overview-next-actions a{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:34px;white-space:normal;line-height:1.4}
+.tlg-overview-next-card-refined .tlg-overview-next-actions a:first-child{background:#f2f8fc;border-color:#bed7e9}
+.tlg-overview-next-card-refined .tlg-overview-next-actions a:hover{background:#e8f3fb;border-color:#b9d8eb}
+.tlg-overview-next-card-refined .tlg-overview-next-actions .tlg-overview-next-tournament-link{margin-left:auto}
+/* Previous result: one scoreboard with integrated set columns and aligned footer. */
+.tlg-overview-result-card-refined .tlg-overview-result-layout-text-only{padding:16px 18px;flex:1}
+.tlg-overview-result-card-refined .tlg-overview-latest-match-box{padding:0;border-color:#dce7ef;border-radius:10px;background:#f7fafc;overflow:hidden;margin-top:12px}
+.tlg-overview-result-card-refined .tlg-overview-set-scores{display:flex;flex-wrap:wrap;gap:0;padding:0;background:#fff}
+.tlg-overview-result-card-refined .tlg-overview-set-score{flex:1 1 52px;min-width:0;max-width:none;padding:12px 8px;border-right:1px solid #e3ecf2}
+.tlg-overview-result-card-refined .tlg-overview-set-score:last-child{border-right:0}
+.tlg-overview-result-card-refined .tlg-overview-latest-match-box .opponent{padding:10px 12px;margin:0;border-top:1px solid #dce7ef}
+.tlg-overview-result-card-refined .tlg-overview-result-bottom-link{padding:12px 18px;margin-top:auto;border-top:1px solid #e4ecf2;min-height:58px;align-items:center;background:#fff;align-self:stretch}
+.tlg-overview-next-card-refined a:focus-visible,.tlg-overview-result-card-refined a:focus-visible,.tlg-overview-ranking-protection button:focus-visible{outline:2px solid #0871c5;outline-offset:-2px}
+@media(max-width:760px){.tlg-overview-next-dashboard-text-only{grid-template-columns:minmax(0,1fr)}.tlg-overview-next-dashboard-text-only .tlg-overview-next-opponent-card{border-left:0;border-top:1px solid #e4ecf2}.tlg-overview-next-dashboard-text-only.is-single .tlg-overview-next-opponent-card{border-top:0}.tlg-overview-next-card-refined .tlg-overview-next-actions .tlg-overview-next-tournament-link{margin-left:0}.tlg-overview-ranking-protection-list .points,.tlg-overview-ranking-protection-list .expires{border-left:0;padding-left:0}}
+@media(max-width:520px){.tlg-overview-ranking-protection-head{padding:14px 16px 14px 19px;grid-template-columns:minmax(0,1fr)}.tlg-overview-ranking-protection-toggle{justify-self:start}.tlg-overview-next-dashboard-text-only .tlg-overview-next-tournament-summary,.tlg-overview-next-dashboard-text-only .tlg-overview-next-opponent-card,.tlg-overview-result-card-refined .tlg-overview-result-layout-text-only{padding:12px 14px}.tlg-overview-next-card-refined .tlg-overview-next-actions{padding:10px 14px}.tlg-overview-next-card-refined .tlg-overview-next-actions a{flex:1 1 auto}.tlg-overview-match-topline .tlg-overview-live-countdown{margin-left:0;align-items:flex-start;text-align:left}}
+
+/* Individual flags for the two doubles opponents; preserve the approved type scale. */
+.tlg-overview-doubles-opponents{align-items:flex-start}
+.tlg-overview-doubles-player-list{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
+.tlg-overview-doubles-player-list .tlg-overview-doubles-player{display:inline-flex;align-items:center;gap:5px;max-width:100%;min-width:0}
+.tlg-overview-doubles-player-list .tlg-overview-doubles-player strong{min-width:0;overflow-wrap:anywhere}
+.tlg-overview-doubles-player-list .tlg-overview-doubles-separator{flex-shrink:0}

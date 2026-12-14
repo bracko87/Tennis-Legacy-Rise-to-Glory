@@ -1,12 +1,18 @@
 name: Tennis notification action center acceptance (no deploy)
 on:
   push:
-    branches: [feat/notification-action-center, main]
+    branches: [feat/notification-action-center, fix/notification-expanded-actions-only, main]
     paths:
       - 'src/pages/manager/Notifications.tsx'
       - 'src/lib/notificationActionModel.mjs'
       - 'src/i18n/notificationCenterCopy.mjs'
+      - 'src/i18n/recent-interface.ts'
+      - 'src/i18n/notificationLocalization.ts'
       - 'src/styles/notification-center.css'
+      - 'src/styles/overview-dashboard.css'
+      - 'src/styles/private-life-career.css'
+      - 'src/pages/dashboard/Overview.tsx'
+      - 'src/components/private-life/CareerLocationPreview.tsx'
       - 'src/components/layout/GameHeader.tsx'
       - 'src/components/layout/TennisVotePreview.tsx'
       - 'tests/notificationActionCenter.test.mjs'

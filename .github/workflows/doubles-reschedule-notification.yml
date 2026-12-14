@@ -1,0 +1,31 @@
+name: Doubles reschedule notification SQL (no deploy)
+on:
+  push:
+    branches: [fix/notification-expanded-actions-only, main]
+    paths:
+      - 'docs/doubles-reschedule-notification-review.sql'
+      - 'tests/doubles-reschedule-notification-*.sql'
+      - '.github/workflows/doubles-reschedule-notification.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sql:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local_test_only
+          POSTGRES_DB: fixture
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      PGPASSWORD: local_test_only
+    steps:
+      - uses: actions/checkout@v4
+      - run: psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f tests/doubles-reschedule-notification-fixture.sql -f tests/doubles-reschedule-notification-smoke.sql
