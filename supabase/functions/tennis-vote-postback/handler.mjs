@@ -9,7 +9,7 @@ async function secretEqual(a,b){
 }
 // Web Game Charts signed POST contract (https://webgamecharts.com/developers).
 // Sign the exact raw bytes; verify before parsing or granting any receipt.
-async function signedVote(req,{secret,listing,now,record,response}){
+async function signedVote(req,{secret,listing,now,record,response,provider='webgamecharts'}){
  if(!secret||secret.length<16||secret.length>256||!listing)return response(503,{status:'unconfigured'});
  if(!(req.headers.get('content-type')||'').toLowerCase().startsWith('application/json'))return response(415,{status:'invalid_request'});
  const ts=req.headers.get('x-toplist-timestamp')||'',sig=req.headers.get('x-toplist-signature')||'';
@@ -23,13 +23,17 @@ async function signedVote(req,{secret,listing,now,record,response}){
  const signature=Uint8Array.from(sig.slice(7).match(/../g),hex=>parseInt(hex,16));
  if(!await crypto.subtle.verify('HMAC',key,signature,message))return response(401,{status:'forbidden'});
  let v;try{v=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}catch{return response(400,{status:'invalid_request'})}
- if(!v||typeof v!=='object'||Array.isArray(v)||v.event!=='vote'||v.site!=='webgamecharts.com'||v.listing!==listing||typeof v.test!=='boolean')return response(400,{status:'invalid_request'});
+ if(!v||typeof v!=='object'||Array.isArray(v)||v.event!=='vote'||v.site!==(provider==='browsergameradar'?'browsergameradar.com':'webgamecharts.com')||v.listing!==listing||typeof v.test!=='boolean')return response(400,{status:'invalid_request'});
  // Signed dashboard tests and votes without an incentive token never earn anything.
  if(v.test||v.incentive===null)return response(200,{status:'ignored'});
  if(typeof v.incentive!=='string'||!UUID.test(v.incentive)||typeof v.vote_id!=='string'||!/^[A-Za-z0-9_.:-]{1,128}$/.test(v.vote_id))return response(400,{status:'invalid_request'});
- const voted=v.voted_at*1000,next=v.next_vote_at*1000,t=now();
- if(!Number.isSafeInteger(v.voted_at)||!Number.isSafeInteger(v.next_vote_at)||voted>t+300000||voted<t-1800000||next<voted||next<t-300000||next>t+7*86400000)return response(400,{status:'invalid_request'});
- return receiptResponse(await record({p_provider:'webgamecharts',p_token:v.incentive,p_next_vote_at:new Date(next).toISOString(),p_external_event_id:v.vote_id}),response);
+ const voted=v.voted_at*1000,t=now();
+ // Radar resets daily at midnight UTC, not 24 hours after the last vote.
+ const radar=provider==='browsergameradar';
+ const next=radar?(Math.floor(voted/86400000)+1)*86400000:v.next_vote_at*1000;
+ if(!Number.isSafeInteger(v.voted_at)||(!radar&&!Number.isSafeInteger(v.next_vote_at))||voted>t+300000||voted<t-1800000||next<voted||next<t-300000||next>t+7*86400000)return response(400,{status:'invalid_request'});
+ if(radar&&(!UUID.test(v.vote_id)||Math.floor(voted/86400000)!==Math.floor(t/86400000)))return response(200,{status:'ignored'});
+ return receiptResponse(await record({p_provider:provider,p_token:v.incentive,p_next_vote_at:new Date(next).toISOString(),p_external_event_id:v.vote_id}),response);
 }
 function receiptResponse(result,response){
  if(!result||typeof result.status!=='string')throw Error('Unavailable');
@@ -38,13 +42,18 @@ function receiptResponse(result,response){
  if(['expired','ineligible','invalid_intent','invalid_receipt'].includes(result.status))return response(200,{status:'ignored'});
  return response(503,{status:'unavailable'});
 }
-export function makePostbackHandler({arenaSecret,chartsSecret,chartsListing,record,now=Date.now}){
+export function makePostbackHandler({arenaSecret,chartsSecret,chartsListing,radarSecret,record,now=Date.now}){
  const response=(status,body)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
  return async function handle(req){
   // No secret-bearing GET URLs or third-party browser requests.
   if(req.method!=='POST')return response(405,{status:'method_not_allowed'});
   const provider=new URL(req.url).searchParams.get('provider');
   if(req.headers.get('origin'))return response(403,{status:'forbidden'});
+  if(provider==='browsergameradar'){
+   if(!/^[a-f0-9]{64}$/.test(radarSecret??''))return response(503,{status:'unconfigured'});
+   try{return await signedVote(req,{secret:radarSecret,listing:'tennis-legacy-rise-to-glory',now,record,response,provider});}
+   catch{return response(503,{status:'unavailable'})}
+  }
   if(provider==='webgamecharts'){
    try{return await signedVote(req,{secret:chartsSecret,listing:chartsListing,now,record,response});}
    catch{return response(503,{status:'unavailable'})}

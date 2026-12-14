@@ -5,6 +5,8 @@ alter table public.tennis_vote_providers_v1
  add column verification_ready boolean not null default false,
  add column min_interval_seconds integer not null default 86400 check(min_interval_seconds between 0 and 172800);
 update public.tennis_vote_providers_v1 set min_interval_seconds=43200 where provider='arena_top100';
+-- Radar uses calendar-day voting; its signed callback supplies next UTC midnight.
+update public.tennis_vote_providers_v1 set min_interval_seconds=0 where provider='browsergameradar';
 create table tennis_vote_private.verified_receipts_v1(
  token uuid primary key,
  user_id uuid not null references public.tennis_vote_accounts_v1(user_id) on delete cascade,

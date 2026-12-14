@@ -11,12 +11,13 @@ export const VOTE_SITES = Object.freeze([
 ].map(Object.freeze))
 export const DAILY_PROVIDERS=Object.freeze(VOTE_SITES.filter(s=>s.role==='daily').map(s=>s.id))
 
-// Only the documented Arena adapter currently has an approved token parameter.
+// Arena and the first-party Radar receipt connection have explicit intent parameters.
 // Other URLs are inert candidates until their respective adapters are configured.
 export function providerVoteUrl(provider,token){
  if(typeof token!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token))return null;
  const site=VOTE_SITES.find(s=>s.id===provider&&s.role!=='disabled');if(!site)return null;
  const url=new URL(site.url);
  if(provider==='arena_top100')url.searchParams.set('id',token);
+ if(provider==='browsergameradar')url.searchParams.set('tennis_intent',token);
  return url.toString();
 }

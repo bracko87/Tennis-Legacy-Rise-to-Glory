@@ -5,6 +5,7 @@ if(!url||!key)throw Error("Missing backend configuration");
 const backend=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
 Deno.serve(makePostbackHandler({
  arenaSecret:Deno.env.get("TENNIS_VOTE_ARENA_SECRET"),
+ radarSecret:Deno.env.get("TENNIS_VOTE_RADAR_SECRET"),
  chartsSecret:Deno.env.get("TENNIS_VOTE_CHARTS_SECRET"),
  chartsListing:Deno.env.get("TENNIS_VOTE_CHARTS_LISTING"),
  record:async(args:Record<string,unknown>)=>{const {data,error}=await backend.rpc("tennis_vote_record_verified_v1",args);if(error)throw error;return data}

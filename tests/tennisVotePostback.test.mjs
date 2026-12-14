@@ -56,3 +56,22 @@ test('Web Game Charts is unconfigured by default and cannot bypass disabled rost
  const disabled=makePostbackHandler({chartsSecret:secret,chartsListing,now:()=>now,record:async()=>({status:'provider_disabled'})});
  assert.deepEqual(await (await disabled(chartReq())).json(),{status:'disabled'});
 });
+
+const radarSecret='a'.repeat(64),radarVote={event:'vote',site:'browsergameradar.com',listing:'tennis-legacy-rise-to-glory',incentive:token,vote_id:'00000000-0000-4000-8000-000000000002',voted_at:now/1000,test:false};
+function radarReq(v=radarVote,signSecret=radarSecret){
+ const body=JSON.stringify(v),ts=String(now/1000);
+ return new Request('https://fixture.invalid/postback?provider=browsergameradar',{method:'POST',headers:{'content-type':'application/json','x-toplist-event':'vote','x-toplist-timestamp':ts,'x-toplist-signature':'sha256='+createHmac('sha256',signSecret).update(ts+'.'+body).digest('hex')},body});
+}
+test('Radar accepted-ballot receipt uses correct provider and UTC reset, not rolling 24 hours',async()=>{
+ const calls=[];const handle=makePostbackHandler({radarSecret,now:()=>now,record:async args=>{calls.push(args);return {status:calls.length===1?'verified':'duplicate'}}});
+ assert.deepEqual(await (await handle(radarReq())).json(),{status:'verified'});
+ assert.deepEqual(await (await handle(radarReq())).json(),{status:'duplicate'});
+ assert.deepEqual(calls[0],{p_provider:'browsergameradar',p_token:token,p_next_vote_at:'2026-12-14T00:00:00.000Z',p_external_event_id:radarVote.vote_id});
+});
+test('Radar rejects wrong key/site/listing, demo/test receipts and malformed vote IDs',async()=>{
+ let calls=0;const handle=makePostbackHandler({radarSecret,now:()=>now,record:async()=>{calls++;return {status:'verified'}}});
+ for(const r of [radarReq(radarVote,'b'.repeat(64)),radarReq({...radarVote,site:'webgamecharts.com'}),radarReq({...radarVote,listing:'other-game'}),radarReq({...radarVote,vote_id:'invalid'})])assert.ok((await handle(r)).status>=400);
+ assert.deepEqual(await (await handle(radarReq({...radarVote,test:true}))).json(),{status:'ignored'});
+ assert.equal(calls,0);
+ assert.equal((await makePostbackHandler({record:async()=>{throw Error('not called')}})(radarReq())).status,503);
+});
