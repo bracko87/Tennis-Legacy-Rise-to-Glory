@@ -125,9 +125,13 @@ type MatchSet = {
   player2_games: number
   player1_tiebreak_points: number | null
   player2_tiebreak_points: number | null
+  match_tiebreak?: boolean
 }
 
 type LatestResult = {
+  discipline: 'singles' | 'doubles'
+  partner_name?: string | null
+  opponent_players?: { id: string; name: string; country_code: string | null }[]
   match_id: string
   competition_id: string
   tournament_name: string
@@ -136,10 +140,10 @@ type LatestResult = {
   round_label: string
   won: boolean
   player_side: 1 | 2
-  opponent_id: string
-  opponent_first_name: string
-  opponent_last_name: string
-  opponent_country_code: string
+  opponent_id?: string
+  opponent_first_name?: string
+  opponent_last_name?: string
+  opponent_country_code?: string
   sets: MatchSet[]
 } | null
 
@@ -343,7 +347,7 @@ export default function OverviewPage() {
       setLoading(true)
       setError(null)
       const [overviewResponse, rankingProtectionResponse] = await Promise.all([
-        supabase.rpc('get_overview_dashboard_v2'),
+        supabase.rpc('get_overview_dashboard_v3'),
         supabase.rpc('get_premium_ranking_protection_v1'),
       ])
       if (!mounted) return
@@ -365,7 +369,7 @@ export default function OverviewPage() {
       if (!mounted || refreshing || document.visibilityState === 'hidden') return
       refreshing = true
       try {
-        const response = await supabase.rpc('get_overview_dashboard_v2')
+        const response = await supabase.rpc('get_overview_dashboard_v3')
         if (mounted && !response.error && response.data) setDashboard(response.data as OverviewDashboard)
       } finally {
         refreshing = false
@@ -703,6 +707,12 @@ function NextTournamentCard({ tournament, match }: { tournament: NextTournament;
 
 function LatestResultCard({ result }: { result: LatestResult }) {
   const { t, i18n } = useTranslation()
+  const doubles = result?.discipline === 'doubles'
+  const tournamentPath = result ? `/game/tournaments/${result.competition_id}${doubles ? '/doubles' : ''}` : ''
+  // The aggregate is always ordered from the current player's perspective.
+  const playedSets = result?.sets.filter(set => Number.isInteger(set.player1_games) && Number.isInteger(set.player2_games) && set.player1_games !== set.player2_games) ?? []
+  const setsWon = playedSets.filter(set => result?.player_side === 1 ? set.player1_games > set.player2_games : set.player2_games > set.player1_games).length
+  const matchScore = playedSets.length > 0 ? `${setsWon}:${playedSets.length - setsWon}` : null
 
   return (
     <article className="tlg-overview-panel tlg-overview-result-card tlg-overview-result-card-refined">
@@ -711,25 +721,26 @@ function LatestResultCard({ result }: { result: LatestResult }) {
         <div className="tlg-overview-result-body tlg-overview-result-body-refined">
           <div className="tlg-overview-result-layout tlg-overview-result-layout-text-only">
             <div className="tlg-overview-result-main">
-              <div className="tournament tlg-overview-previous-tournament-row"><CountryFlag countryCode={result.country_code} width={24} height={16} /><div><strong>{result.tournament_name}</strong><span>{result.round_label} · {result.city}</span></div><span className={`tlg-overview-result-badge ${result.won ? 'win' : 'loss'}`}>{result.won ? t('overviewPage.win') : t('overviewPage.loss')}</span></div>
+              <div className="tournament tlg-overview-previous-tournament-row"><CountryFlag countryCode={result.country_code} width={24} height={16} /><div><strong>{result.tournament_name}</strong><span>{t(doubles ? 'tournamentDoublesPage.doubles' : 'tournamentDoublesPage.singles')} · {result.round_label} · {result.city}</span></div><span className="tlg-overview-result-outcome">{matchScore && <strong className="tlg-overview-result-total">{matchScore}</strong>}<span className={`tlg-overview-result-badge ${result.won ? 'win' : 'loss'}`}>{result.won ? t('overviewPage.win') : t('overviewPage.loss')}</span></span></div>
               <div className="tlg-overview-match-box tlg-overview-latest-match-box">
-                <Link className="tlg-overview-latest-match-link" to={`/game/tournaments/${result.competition_id}?match=${encodeURIComponent(result.match_id)}`}>
+                <Link className="tlg-overview-latest-match-link" to={`${tournamentPath}?match=${encodeURIComponent(result.match_id)}`}>
                 {result.sets.length > 0 ? (
                   <div className="tlg-overview-set-scores">
                     {[...result.sets].sort((a, b) => a.set_number - b.set_number).map(set => (
                       <div className="tlg-overview-set-score" key={set.set_number}>
-                        <span className="tlg-overview-set-label">{t('overviewPage.resultSetLabel', { number: (i18n.resolvedLanguage ?? i18n.language).split('-')[0] === 'en' ? setOrdinal(set.set_number) : set.set_number })}</span>
+                        <span className="tlg-overview-set-label">{set.match_tiebreak ? 'MTB' : t('overviewPage.resultSetLabel', { number: (i18n.resolvedLanguage ?? i18n.language).split('-')[0] === 'en' ? setOrdinal(set.set_number) : set.set_number })}</span>
                         <strong>{result.player_side === 1 ? `${set.player1_games}-${set.player2_games}` : `${set.player2_games}-${set.player1_games}`}</strong>
                       </div>
                     ))}
                   </div>
                 ) : <div className="score">{t('overviewPage.resultRecorded')}</div>}
                 </Link>
-                <div className="opponent"><span>{t('overviewPage.versus')}</span><CountryFlag countryCode={result.opponent_country_code} width={22} height={15} /><Link to={`/game/players/${result.opponent_id}`}>{result.opponent_first_name} {result.opponent_last_name}</Link></div>
+                {doubles && result.partner_name && <div className="tlg-overview-result-partner">{t('tournamentDoublesPage.partner')}: <strong>{result.partner_name}</strong></div>}
+                {doubles ? <div className="opponent tlg-overview-doubles-opponents"><span>{t('overviewPage.versus')}</span><div className="tlg-overview-doubles-player-list">{result.opponent_players?.map((opponent,index) => <span className="tlg-overview-doubles-player" key={opponent.id}>{index > 0 && <span className="tlg-overview-doubles-separator" aria-hidden="true">/</span>}<CountryFlag countryCode={opponent.country_code} width={22} height={15} /><Link to={`/game/players/${opponent.id}`}>{opponent.name}</Link></span>)}</div></div> : <div className="opponent"><span>{t('overviewPage.versus')}</span><CountryFlag countryCode={result.opponent_country_code} width={22} height={15} />{result.opponent_id && <Link to={`/game/players/${result.opponent_id}`}>{result.opponent_first_name} {result.opponent_last_name}</Link>}</div>}
               </div>
             </div>
           </div>
-          <Link className="tlg-overview-link tlg-overview-result-bottom-link" to={`/game/tournaments/${result.competition_id}`}>{t('overviewPage.tournamentDetails')} <ChevronRight size={14} /></Link>
+          <Link className="tlg-overview-link tlg-overview-result-bottom-link" to={tournamentPath}>{t('overviewPage.tournamentDetails')} <ChevronRight size={14} /></Link>
         </div>
       ) : <EmptyCard text={t('overviewPage.noCompletedMatch')} />}
     </article>
