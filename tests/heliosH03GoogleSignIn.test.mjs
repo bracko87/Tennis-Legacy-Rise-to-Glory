@@ -18,7 +18,7 @@ test('H03: Google OAuth is disabled by default and fail closed on errors', () =>
   assert.match(hook,/!error && data === true/)
   assert.match(hook,/setEnabled\(false\)/)
   assert.match(login,/\{googleAvailable && \(/)
-  assert.match(register,/\{googleAvailable && !inviteToken && !getStoredReferralCode\(\) && \(/)
+  assert.match(register,/\{registerStep === 1 && googleAvailable && !inviteToken && !getStoredReferralCode\(\) && \(/)
 })
 
 test('H03: first-time Google users get stable, unique usernames without changing email signup validation',()=>{
