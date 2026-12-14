@@ -6,6 +6,13 @@ import {notificationCenterCopy,notificationCenterLanguages} from '../src/i18n/no
 const id='10000000-0000-4000-8000-000000000001',match='20000000-0000-4000-8000-000000000002'
 const event=(notification_code,payload={},route=null)=>({notification_code,payload,route})
 const primary=n=>notificationActionModel(n).actions[0]?.to
+test('doubles rescheduling links to the existing match area and preparation',()=>{
+ const model=notificationActionModel(event('doubles.match.rescheduled',{competition_id:id}))
+ assert.equal(model.guidance,'prepare')
+ assert.equal(model.actions[0].to,'/game/tournaments/'+id+'/doubles')
+ assert.equal(model.actions[0].key,'prepareDoublesMatch')
+ assert.ok(model.actions.some(a=>a.to.includes('prepare=1')))
+})
 test('direct, meaningful destinations even for generic historic routes',()=>{
  assert.equal(primary(event('community.vote.enrolled',{},'/game/overview')),VOTE_NOTIFICATION_ROUTE)
  assert.equal(primary(event('community.vote.reminder',{},'/game/overview')),VOTE_NOTIFICATION_ROUTE)

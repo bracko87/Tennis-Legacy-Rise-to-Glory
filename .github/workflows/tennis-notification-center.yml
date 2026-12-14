@@ -6,6 +6,8 @@ on:
       - 'src/pages/manager/Notifications.tsx'
       - 'src/lib/notificationActionModel.mjs'
       - 'src/i18n/notificationCenterCopy.mjs'
+      - 'src/i18n/recent-interface.ts'
+      - 'src/i18n/notificationLocalization.ts'
       - 'src/styles/notification-center.css'
       - 'src/styles/overview-dashboard.css'
       - 'src/styles/private-life-career.css'

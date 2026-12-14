@@ -7,7 +7,8 @@ const rows=[
  make(2,'national.captain.election','National captain election is open','Register, read manifestos and vote for the association captain.',{route:'/game/overview',payload:{association_name:'Test Association',voting_deadline_label:'Season 1 · Day 14',round:1}}),
  make(3,'tournament.entry.accepted_main','Accepted · Main Draw · Test Open','Your place is confirmed for the Test Open. Prepare travel, hotel, staff and your default tactic before the tournament starts.',{severity:'success',payload:{competition_id:'20000000-0000-4000-8000-000000000002',tournament_name:'Test Open',draw_type:'main_draw'}}),
  make(4,'player.injury.detected','Injury detected','A new injury has been detected.',{severity:'error',payload:{condition_code:'test_injury',progress_percent:15}}),
- make(5,'legacy.unknown','Historical record','No valid destination was provided.',{route:'https://invalid.example'})
+ make(5,'legacy.unknown','Historical record','No valid destination was provided.',{route:'https://invalid.example'}),
+ make(6,'doubles.match.rescheduled','Doubles match rescheduled · Fixture Challenger','Previous (game time): 10:00. New (game time): 20:00. The scheduler recorded a scheduling conflict.',{severity:'warning',route:'/game/tournaments/20000000-0000-4000-8000-000000000002/doubles',payload:{competition_id:'20000000-0000-4000-8000-000000000002',tournament_name:'Fixture Challenger',match_id:'30000000-0000-4000-8000-000000000003',season_week:4,day:4,start_minute:1200,court_number:2,previous_season_week:4,previous_day:4,previous_start_minute:600,previous_court_number:2,schedule_reason:'conflict_rescheduled'}})
 ]
 export const useAuth=()=>({user,player:null,signOut:async()=>{}})
 export const useCommerce=()=>({coins:50,isPremium:false,votePremium:null})

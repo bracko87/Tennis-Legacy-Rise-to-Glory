@@ -144,7 +144,7 @@ begin
 
   return new;
 end;
-$function$
+$function$;
 
 REVOKE ALL ON FUNCTION public.notify_doubles_match_scheduled_v1() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.notify_doubles_match_scheduled_v1() TO service_role;
