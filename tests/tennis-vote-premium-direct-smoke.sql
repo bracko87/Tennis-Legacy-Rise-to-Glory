@@ -719,6 +719,46 @@ begin
  r:=public.tennis_vote_action_v1(u,'reward_ack',null,receipt);
  if r->>'status'<>'ok' or (select coins_balance from public.user_wallets where user_id=u)<>prior+10 then raise exception 'duplicate ack changed wallet';end if;
 end $reward$;
+-- The normal 30-day payout is the remaining 5 Coins after four weekly credits.
+-- Force a rollback of the final claim and prove all three writes roll back,
+-- then perform the same claim successfully and inspect the actual receipt.
+do $monthly$
+declare u uuid:='00000000-0000-4000-8000-000000000006'; p text; k uuid; r jsonb; prior bigint; receipt uuid; final_provider text;
+begin
+ r:=public.tennis_vote_action_v1(u,'enroll',null,null,true);
+ if r->>'enrolled'<>'true' then raise exception 'monthly fixture enroll failed';end if;
+ select coalesce((select coins_balance from public.user_wallets where user_id=u),0) into prior;
+ update public.tennis_vote_accounts_v1 set cycle=1,streak=29,pending_coins=0,monthly_paid=40,last_completed=(clock_timestamp() at time zone 'UTC')::date-1 where user_id=u;
+ for p in select provider from public.tennis_vote_providers_v1 where required order by provider loop
+  r:=public.tennis_vote_action_v1(u,'start',p); k:=(r->>'token')::uuid;
+  update public.tennis_vote_intents_v1 set started_at=clock_timestamp()-interval '31 seconds' where token=k;
+  final_provider:=p;
+  if p<>'webgamejp' then
+   r:=public.tennis_vote_action_v1(u,'claim',p,k,true);
+   if (r->>'paid')::int<>0 or jsonb_array_length(r->'rewardReceipts')<>0 then raise exception 'premature reward popup';end if;
+  end if;
+ end loop;
+ if final_provider<>'webgamejp' then raise exception 'monthly fixture provider ordering changed';end if;
+ begin
+  r:=public.tennis_vote_action_v1(u,'claim',final_provider,k,true);
+  if (r->>'paid')::int<>5 or jsonb_array_length(r->'rewardReceipts')<>1 then raise exception 'monthly settlement missing';end if;
+  raise exception using errcode='P0099',message='synthetic rollback';
+ exception when sqlstate 'P0099' then null;
+ end;
+ if coalesce((select coins_balance from public.user_wallets where user_id=u),0)<>prior
+ or exists(select 1 from public.coin_ledger where user_id=u and reference_id like 'tennis-vote:v1:%')
+ or exists(select 1 from tennis_vote_private.reward_receipts_v1 where user_id=u)
+ or exists(select 1 from public.tennis_vote_premium_awards_v1 where user_id=u) then raise exception 'rolled-back credit, Premium or receipt survived';end if;
+ r:=public.tennis_vote_action_v1(u,'claim',final_provider,k,true);
+ if (r->>'paid')::int<>5 or (r->'rewardReceipts'->0->>'amount')::int<>5 or (r->'rewardReceipts'->0->>'balanceAfter')::bigint<>prior+5 then raise exception 'monthly credit receipt mismatch %',r;end if;
+ if not exists(select 1 from public.tennis_vote_premium_awards_v1 where user_id=u and days=10) then raise exception 'monthly Premium missing';end if;
+ if (select count(*) from public.coin_ledger where user_id=u and reference_id like 'tennis-vote:v1:%')<>1 then raise exception 'monthly duplicate ledger';end if;
+ receipt:=(r->'rewardReceipts'->0->>'id')::uuid;
+ r:=public.tennis_vote_action_v1(u,'claim',final_provider,k,true);
+ if r->>'status'<>'duplicate' or (select coins_balance from public.user_wallets where user_id=u)<>prior+5 then raise exception 'duplicate monthly payment';end if;
+ r:=public.tennis_vote_action_v1(u,'status');
+ if jsonb_array_length(r->'rewardReceipts')<>1 or (r->'rewardReceipts'->0->>'id')::uuid is distinct from receipt then raise exception 'monthly popup not recoverable';end if;
+end $monthly$;
 reset role;
 do $acl$ begin
  if has_table_privilege('authenticated','tennis_vote_private.reward_receipts_v1','SELECT') or has_function_privilege('authenticated','tennis_vote_private.pending_reward_receipts_v1(uuid)','EXECUTE') then raise exception 'receipt access leaked';end if;
