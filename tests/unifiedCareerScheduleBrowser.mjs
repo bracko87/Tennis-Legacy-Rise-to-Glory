@@ -62,7 +62,7 @@ try {
    // The components and helper bodies are taken verbatim from the source.
    const overview=a.path.endsWith('Overview.tsx')
    const imports=overview?`
-import {ChevronRight} from 'lucide-react'
+import {CalendarDays,ChevronRight} from 'lucide-react'
 import {useEffect,useState} from 'react'
 import {useTranslation} from 'react-i18next'
 import {Link} from 'react-router'
