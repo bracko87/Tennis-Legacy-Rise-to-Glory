@@ -11,7 +11,18 @@ const labels:Record<string,string[]>={
     "OK",
     "Optional vote · no reward",
     "Browser Game Radar is operated by the game owner. Only confirm genuine votes permitted by the site; other voting links are voluntary unless marked as required.",
-    "Required for rewards"
+    "Required for rewards",
+    "Reward day completed!",
+    "Reward day in progress",
+    "Resets in (UTC)",
+    "Required votes",
+    "Activity checklist",
+    "All available activities confirmed!",
+    "Optional confirmations never affect Coins or the reward streak. The optional rating has its own interval.",
+    "Next confirmation",
+    "At least 24 hours between confirmations",
+    "Complete the vote on the website, then return.",
+    "Confirm only if your vote was actually accepted."
   ],
   "de": [
     "Challenge wird geladen…",
@@ -25,7 +36,18 @@ const labels:Record<string,string[]>={
     "OK",
     "Optionale Stimme · keine Belohnung",
     "Browser Game Radar wird vom Spielbetreiber betrieben. Bestätige nur tatsächlich abgegebene, erlaubte Stimmen. Andere Links sind freiwillig, sofern sie nicht als erforderlich gekennzeichnet sind.",
-    "Für Belohnungen erforderlich"
+    "Für Belohnungen erforderlich",
+    "Belohnungstag abgeschlossen!",
+    "Belohnungstag läuft",
+    "Reset in (UTC)",
+    "Erforderliche Stimmen",
+    "Aktivitäten",
+    "Alle verfügbaren Aktivitäten bestätigt!",
+    "Freiwillige Bestätigungen ändern weder Coins noch Belohnungsserie. Die Bewertung hat ein eigenes Intervall.",
+    "Nächste Bestätigung",
+    "Mindestens 24 Stunden zwischen Bestätigungen",
+    "Stimme auf der Website ab und kehre zurück.",
+    "Bestätige nur eine tatsächlich angenommene Stimme."
   ],
   "es": [
     "Cargando desafío…",
@@ -39,7 +61,18 @@ const labels:Record<string,string[]>={
     "Aceptar",
     "Voto opcional · sin recompensa",
     "Browser Game Radar pertenece al propietario del juego. Confirma solo votos reales permitidos por el sitio; los demás enlaces son voluntarios salvo que se indiquen como obligatorios.",
-    "Obligatorio para las recompensas"
+    "Obligatorio para las recompensas",
+    "¡Día de recompensa completado!",
+    "Día de recompensa en curso",
+    "Reinicio en (UTC)",
+    "Votos requeridos",
+    "Lista de actividades",
+    "¡Todas las actividades disponibles confirmadas!",
+    "Las confirmaciones opcionales no afectan a Coins ni a la racha. La valoración tiene su propio intervalo.",
+    "Próxima confirmación",
+    "Al menos 24 horas entre confirmaciones",
+    "Vota en el sitio y vuelve aquí.",
+    "Confirma solo si tu voto fue aceptado."
   ],
   "fr": [
     "Chargement du défi…",
@@ -53,7 +86,18 @@ const labels:Record<string,string[]>={
     "OK",
     "Vote facultatif · sans récompense",
     "Browser Game Radar est exploité par le propriétaire du jeu. Confirme uniquement les votes réels autorisés ; les autres liens sont facultatifs sauf indication contraire.",
-    "Requis pour les récompenses"
+    "Requis pour les récompenses",
+    "Journée de récompense terminée !",
+    "Journée de récompense en cours",
+    "Réinitialisation dans (UTC)",
+    "Votes requis",
+    "Liste des activités",
+    "Toutes les activités disponibles confirmées !",
+    "Les confirmations facultatives ne modifient ni les Coins ni la série. La notation a son propre intervalle.",
+    "Prochaine confirmation",
+    "Au moins 24 heures entre confirmations",
+    "Vote sur le site puis reviens ici.",
+    "Confirme uniquement un vote réellement accepté."
   ],
   "it": [
     "Caricamento sfida…",
@@ -67,7 +111,18 @@ const labels:Record<string,string[]>={
     "OK",
     "Voto facoltativo · nessun premio",
     "Browser Game Radar è gestito dal proprietario del gioco. Conferma solo voti reali consentiti dal sito; gli altri link sono facoltativi se non indicati come obbligatori.",
-    "Richiesto per i premi"
+    "Richiesto per i premi",
+    "Giornata premio completata!",
+    "Giornata premio in corso",
+    "Reset tra (UTC)",
+    "Voti richiesti",
+    "Attività",
+    "Tutte le attività disponibili confermate!",
+    "Le conferme facoltative non incidono sui Coins né sulla serie. La valutazione ha un intervallo proprio.",
+    "Prossima conferma",
+    "Almeno 24 ore tra conferme",
+    "Vota sul sito e torna qui.",
+    "Conferma solo un voto effettivamente accettato."
   ],
   "pt": [
     "Carregando desafio…",
@@ -81,7 +136,18 @@ const labels:Record<string,string[]>={
     "OK",
     "Voto opcional · sem recompensa",
     "Browser Game Radar é operado pelo proprietário do jogo. Confirme apenas votos reais permitidos pelo site; os outros links são opcionais, salvo indicação de obrigatoriedade.",
-    "Obrigatório para recompensas"
+    "Obrigatório para recompensas",
+    "Dia de recompensa concluído!",
+    "Dia de recompensa em curso",
+    "Reinicia em (UTC)",
+    "Votos obrigatórios",
+    "Lista de atividades",
+    "Todas as atividades disponíveis confirmadas!",
+    "Confirmações opcionais não afetam Coins nem a sequência. A avaliação tem intervalo próprio.",
+    "Próxima confirmação",
+    "Pelo menos 24 horas entre confirmações",
+    "Vote no site e volte aqui.",
+    "Confirme somente um voto realmente aceito."
   ],
   "ru": [
     "Загрузка испытания…",
@@ -95,7 +161,18 @@ const labels:Record<string,string[]>={
     "ОК",
     "Необязательный голос · без награды",
     "Browser Game Radar управляется владельцем игры. Подтверждайте только реальные разрешённые голоса; остальные ссылки добровольны, если не отмечены как обязательные.",
-    "Требуется для наград"
+    "Требуется для наград",
+    "День награды завершён!",
+    "День награды продолжается",
+    "Сброс через (UTC)",
+    "Обязательные голоса",
+    "Список действий",
+    "Все доступные действия подтверждены!",
+    "Необязательные подтверждения не влияют на Coins или серию. У оценки свой интервал.",
+    "Следующее подтверждение",
+    "Не менее 24 часов между подтверждениями",
+    "Проголосуйте на сайте и вернитесь.",
+    "Подтверждайте только действительно принятый голос."
   ],
   "sr": [
     "Učitavanje izazova…",
@@ -109,7 +186,18 @@ const labels:Record<string,string[]>={
     "U redu",
     "Opcioni glas · bez nagrade",
     "Browser Game Radar vodi vlasnik igre. Potvrdi samo stvarno date glasove koje sajt dozvoljava; drugi linkovi su dobrovoljni osim ako su označeni kao obavezni.",
-    "Obavezno za nagrade"
+    "Obavezno za nagrade",
+    "Dan nagrade završen!",
+    "Dan nagrade u toku",
+    "Reset za (UTC)",
+    "Obavezni glasovi",
+    "Spisak aktivnosti",
+    "Sve dostupne aktivnosti potvrđene!",
+    "Opcione potvrde ne utiču na Coins ni niz nagrada. Ocena ima svoj interval.",
+    "Sledeća potvrda",
+    "Najmanje 24 sata između potvrda",
+    "Glasaj na sajtu pa se vrati.",
+    "Potvrdi samo stvarno prihvaćen glas."
   ]
 }
 export const tennisVoteLiveCopy=(locale:string)=>labels[locale]||labels.en

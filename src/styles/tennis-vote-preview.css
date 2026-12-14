@@ -36,3 +36,13 @@
 .tlg-vote-reward-balance strong{font-size:18px;font-weight:500}
 .tlg-vote-reward-popup button{width:100%;padding:11px 16px}
 .tlg-vote-reward-popup button:disabled{opacity:.55;cursor:not-allowed}
+
+/* Full checklist: prominent consent, persistent daily feedback and resilient icons. */
+.tlg-vote-consent .tlg-vote-accept-button{display:flex;align-items:center;justify-content:center;gap:8px;background:#15803d;color:#fff;border:1px solid #166534;border-radius:9px;min-height:46px;padding:12px 18px;font-size:15px;font-weight:600;cursor:pointer}
+.tlg-vote-consent .tlg-vote-accept-button:hover{background:#166534}
+.tlg-vote-day-summary{border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin:12px 0;background:#f8fafc}
+.tlg-vote-day-summary.is-complete{border-color:#86d3a2;background:#f0fdf4;color:#166534}
+.tlg-vote-day-line,.tlg-vote-day-line>span,.tlg-vote-all-done{display:flex;align-items:center;gap:7px}.tlg-vote-day-line{justify-content:space-between;flex-wrap:wrap;font-size:13px}.tlg-vote-day-line strong{font-weight:600}.tlg-vote-reset-clock{font-variant-numeric:tabular-nums;font-weight:500}.tlg-vote-day-summary.is-complete progress{accent-color:#16a34a}
+.tlg-vote-intent{display:grid;justify-items:end;gap:5px;text-align:right}.tlg-vote-intent small{font-size:11px;color:#526477;max-width:180px}.tlg-vote-action .tlg-vote-confirm{min-height:40px;font-weight:500}
+.tlg-vote-custom-icon svg{width:28px;height:28px}.tlg-vote-custom-icon.tlg-vote-logo-v4{background:#17325c}.tlg-vote-custom-icon.tlg-vote-logo-radar{background:#0f172a}.tlg-vote-custom-icon.tlg-vote-logo-jp{background:white}.tlg-vote-custom-icon.tlg-vote-logo-osm{background:#065f46}.tlg-vote-icon-fallback{font-weight:600;color:#334155}
+@media(max-width:650px){.tlg-vote-custom-icon svg{width:24px;height:24px}.tlg-vote-intent small{max-width:120px}}
