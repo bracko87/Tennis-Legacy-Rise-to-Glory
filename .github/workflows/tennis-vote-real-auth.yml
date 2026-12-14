@@ -8,9 +8,6 @@ on:
       - 'tests/browser/tennis-vote-harness.tsx'
       - 'docs/tennis-vote-release-candidate.sql'
       - 'supabase/functions/tennis-vote-claim/**'
-      - 'supabase/functions/tennis-vote-postback/**'
-      - 'src/lib/tennisVoteSites.mjs'
-      - 'src/i18n/tennisVoteLiveCopy.ts'
       - 'src/components/layout/TennisVotePreview.tsx'
       - 'src/hooks/useCommerce.ts'
       - '.github/workflows/tennis-vote-real-auth.yml'
@@ -43,7 +40,7 @@ jobs:
         run: node scripts/tennis-vote-auth-browser-ci.mjs
       - name: Repeat actual browser and API acceptance through local Deno Edge runtime
         run: |
-          (cd .tennis-vote-auth-sandbox && supabase functions serve --env-file supabase/.env.tvc-local >/tmp/tvc-edge.log 2>&1) &
+          (cd .tennis-vote-auth-sandbox && supabase functions serve tennis-vote-claim --env-file supabase/.env.tvc-local >/tmp/tvc-edge.log 2>&1) &
           edge_pid=$!
           trap 'kill "$edge_pid" 2>/dev/null || true' EXIT
           TVC_EDGE_RUNTIME=1 node scripts/tennis-vote-auth-browser-ci.mjs || { tail -n 25 /tmp/tvc-edge.log | sed -E 's/(eyJ[a-zA-Z0-9._-]+|sb_(secret|publishable)_[a-zA-Z0-9_-]+)/[redacted]/g'; exit 1; }

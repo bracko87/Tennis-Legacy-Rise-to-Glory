@@ -26,8 +26,3 @@ additional_redirect_urls = ["http://localhost:8000", "http://127.0.0.1:8000"]
 
 [db.seed]
 enabled = false
-
-# Only the server-to-server callback uses provider authentication rather than a user JWT.
-# The handler rejects absent/invalid secrets and all TEST callbacks.
-[functions.tennis-vote-postback]
-verify_jwt = false

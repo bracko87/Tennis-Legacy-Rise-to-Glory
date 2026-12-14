@@ -13,7 +13,6 @@ on:
       - 'tests/tennis-vote-trial-concurrency.sh'
       - 'tests/tennisVote*.test.mjs'
       - 'supabase/functions/tennis-vote-claim/**'
-      - 'supabase/functions/tennis-vote-postback/**'
       - 'src/components/layout/TennisVotePreview.tsx'
       - 'src/components/layout/GameHeader.tsx'
       - 'src/components/admin/TennisVoteAdminPanel.tsx'
@@ -82,5 +81,5 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - run: node --test tests/tennisVoteBuildGuard.test.mjs tests/tennisVoteEndpoint.test.mjs tests/tennisVotePostback.test.mjs tests/tennisVoteSimulation.test.mjs tests/premiumWelcomeTutorialPriority.test.mjs tests/premiumTrialLaunchDeferral.test.mjs
+      - run: node --test tests/tennisVoteBuildGuard.test.mjs tests/tennisVoteEndpoint.test.mjs tests/tennisVoteSimulation.test.mjs tests/premiumWelcomeTutorialPriority.test.mjs tests/premiumTrialLaunchDeferral.test.mjs
       - run: npm run build
