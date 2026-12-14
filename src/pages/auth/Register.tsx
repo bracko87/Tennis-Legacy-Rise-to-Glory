@@ -146,7 +146,6 @@ export default function RegisterPage() {
   const accountStepValid = usernameValid && emailValid
   const securityStepValid = passwordValid && confirmPasswordValid
   const formValid = accountStepValid && securityStepValid && birthdayValid
-  const currentRegisterStep = REGISTER_STEPS.find((item) => item.id === registerStep) ?? REGISTER_STEPS[0]
 
   function clearStatus() {
     if (status) setStatus(null)
@@ -265,11 +264,14 @@ export default function RegisterPage() {
       <main className="tlg-auth-main tlg-auth-register-main">
         <section className="tlg-auth-showcase tlg-auth-showcase-compact">
           <div className="tlg-auth-showcase-content">
-            <span className="tlg-auth-eyebrow">Create Account</span>
-            <h1>Create your account.<strong> Your player comes next.</strong></h1>
-            <p>
-              Create your free login in two short steps. No birthday is required. After verifying your email, you can create your tennis player.
-            </p>
+            <span className="tlg-auth-eyebrow">Free to play</span>
+            <h1>Start your <strong>tennis legacy.</strong></h1>
+            <p>Create your player, build your career and compete for glory. Your journey starts here.</p>
+            <div className="tlg-register-journey" aria-label="Your next steps">
+              <span><UserRound size={18} /> Create your account</span>
+              <span><ShieldCheck size={18} /> Verify your email</span>
+              <span><Check size={18} /> Create your tennis player</span>
+            </div>
           </div>
         </section>
 
@@ -277,10 +279,10 @@ export default function RegisterPage() {
           <div className="tlg-auth-card tlg-auth-register-card">
             <div className="tlg-auth-card-heading">
               <span className="tlg-auth-card-icon"><UserRound size={21} /></span>
-              <div><span>Account setup</span><h2>Create Account</h2></div>
+              <div><h2>Create your free account</h2></div>
             </div>
 
-            <p className="tlg-auth-card-description">Your account is your login and ownership identity. Your tennis player is created separately after verification.</p>
+            <p className="tlg-auth-card-description">{googleAvailable && !inviteToken && !getStoredReferralCode() ? 'Choose Google or email to get started.' : 'Enter your details to get started.'}</p>
 
             {registrationComplete ? (
               <div className="tlg-auth-verification-panel" role="status">
@@ -299,6 +301,21 @@ export default function RegisterPage() {
               </div>
             ) : (
               <>
+                {googleAvailable && !inviteToken && !getStoredReferralCode() && (
+                  <div className="tlg-google-oauth-option">
+                    <button
+                      type="button"
+                      className="tlg-google-oauth-button"
+                      onClick={() => void handleGoogleRegister()}
+                      disabled={loading || googleLoading}
+                    >
+                      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 48 48" focusable="false"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.6c3.9-3.6 6.1-8.8 6.1-15z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.5l-6.6-5.1c-1.8 1.2-4.1 2-6.9 2-5.3 0-9.8-3.6-11.4-8.4H5.8v5.3A20 20 0 0 0 24 44z"/><path fill="#FBBC05" d="M12.6 28a12 12 0 0 1 0-8V14.7H5.8a20 20 0 0 0 0 18.6z"/><path fill="#EA4335" d="M24 11.6c3 0 5.7 1 7.8 3.1l5.9-5.9A19.3 19.3 0 0 0 24 4 20 20 0 0 0 5.8 14.7l6.8 5.3A12 12 0 0 1 24 11.6z"/></svg>
+                      {googleLoading ? 'Connecting to Google…' : 'Continue with Google'}
+                    </button>
+                  </div>
+                )}
+                {googleAvailable && !inviteToken && !getStoredReferralCode() && <p className="tlg-auth-divider">Or continue with email</p>}
+
                 <div className="tlg-register-stepper" aria-label="Create account progress">
                   {REGISTER_STEPS.map((item) => {
                     const active = item.id === registerStep
@@ -319,45 +336,24 @@ export default function RegisterPage() {
                   })}
                 </div>
 
-                {googleAvailable && !inviteToken && !getStoredReferralCode() && (
-                  <div className="tlg-google-oauth-option" style={{ width: '100%', maxWidth: 680, marginInline: 'auto', textAlign: 'center' }}>
-                    <button
-                      type="button"
-                      className="tlg-google-oauth-button"
-                      onClick={() => void handleGoogleRegister()}
-                      disabled={loading || googleLoading}
-                    >
-                      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 48 48" focusable="false"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.6c3.9-3.6 6.1-8.8 6.1-15z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.5l-6.6-5.1c-1.8 1.2-4.1 2-6.9 2-5.3 0-9.8-3.6-11.4-8.4H5.8v5.3A20 20 0 0 0 24 44z"/><path fill="#FBBC05" d="M12.6 28a12 12 0 0 1 0-8V14.7H5.8a20 20 0 0 0 0 18.6z"/><path fill="#EA4335" d="M24 11.6c3 0 5.7 1 7.8 3.1l5.9-5.9A19.3 19.3 0 0 0 24 4 20 20 0 0 0 5.8 14.7l6.8 5.3A12 12 0 0 1 24 11.6z"/></svg>
-                      {googleLoading ? 'Connecting to Google…' : 'Continue with Google'}
-                    </button>
-                    <p>Your Google account signs in securely. Tennis player creation follows after sign-in.</p>
-                  </div>
-                )}
-                {googleAvailable && !inviteToken && !getStoredReferralCode() && <p className="tlg-auth-divider">Or continue with email</p>}
-
-                <form className="tlg-auth-form tlg-auth-register-form tlg-auth-register-wizard" onSubmit={handleSubmit} noValidate>
+                <form className="tlg-auth-form tlg-auth-register-form tlg-auth-register-wizard" onSubmit={(event) => {
+                  if (registerStep === 1) {
+                    event.preventDefault()
+                    goToNextRegistrationStep()
+                  } else {
+                    handleSubmit(event)
+                  }
+                }} noValidate>
                   <section className="tlg-register-wizard-stage">
-                    <header className="tlg-register-wizard-stage-head">
-                      <div>
-                        <span>Step {registerStep} of 2</span>
-                        <h3>{currentRegisterStep.title}</h3>
-                      </div>
-                      <strong>{Math.round((registerStep / 2) * 100)}%</strong>
-                    </header>
-
                     <div className="tlg-register-wizard-stage-body">
                       {registerStep === 1 && (
                         <div className="tlg-register-step-content">
-                          <p className="tlg-register-step-intro">
-                            Choose an account username and email. You will name your tennis player separately after verification.
-                          </p>
-
                           <div className="tlg-auth-form-grid">
                             <FormField
                               id="register-username"
                               label="Account username"
                               required
-                              hint="This identifies your account. Your player will have a separate first and last name."
+                              hint="3–24 characters. Your player name is chosen later."
                               error={attemptedStep === 1 && !usernameValid ? 'Enter a valid 3–24 character username.' : undefined}
                             >
                               <div className="tlg-input-shell">
@@ -483,12 +479,6 @@ export default function RegisterPage() {
                               Please provide both a valid birth month and day, or clear all birthday fields to skip the gift.
                             </p>
                           )}
-                          {status && (
-                            <div className={`tlg-auth-status ${status.type === 'success' ? 'tlg-auth-status-success' : 'tlg-auth-status-information'}`} role={status.type === 'error' ? 'alert' : 'status'}>
-                              <ShieldCheck size={18} />
-                              <span>{status.message}</span>
-                            </div>
-                          )}
                           <details className="tlg-register-optional-details">
                             <summary>Birthday gift (optional) — skip this to register faster</summary>
                         <div className="tlg-register-birthday-optional">
@@ -497,6 +487,18 @@ export default function RegisterPage() {
                           </p>
 
                           <div className="tlg-auth-form-grid tlg-birthday-form-grid">
+                            <FormField id="birth-day" label="Day (optional)">
+                              <select
+                                id="birth-day"
+                                value={day}
+                                onChange={(event) => { setDay(event.target.value); clearStatus() }}
+                                className={`tlg-input ${submitted && !birthdayValid ? 'tlg-input-error' : ''}`}
+                              >
+                                <option value="">Day</option>
+                                {availableDays.map((value) => <option key={value} value={String(value)}>{value}</option>)}
+                              </select>
+                            </FormField>
+
                             <FormField
                               id="birth-month"
                               label="Month (optional)"
@@ -515,18 +517,6 @@ export default function RegisterPage() {
                               >
                                 <option value="">Month</option>
                                 {MONTHS.map((label, index) => <option key={label} value={String(index + 1)}>{label}</option>)}
-                              </select>
-                            </FormField>
-
-                            <FormField id="birth-day" label="Day (optional)">
-                              <select
-                                id="birth-day"
-                                value={day}
-                                onChange={(event) => { setDay(event.target.value); clearStatus() }}
-                                className={`tlg-input ${submitted && !birthdayValid ? 'tlg-input-error' : ''}`}
-                              >
-                                <option value="">Day</option>
-                                {availableDays.map((value) => <option key={value} value={String(value)}>{value}</option>)}
                               </select>
                             </FormField>
 
@@ -564,7 +554,13 @@ export default function RegisterPage() {
 
                     </div>
 
-                    <footer className="tlg-register-wizard-nav">
+                    {status && (
+                      <div className={`tlg-auth-status tlg-register-feedback ${status.type === 'success' ? 'tlg-auth-status-success' : 'tlg-auth-status-information'}`} role={status.type === 'error' ? 'alert' : 'status'}>
+                        <ShieldCheck size={18} />
+                        <span>{status.message}</span>
+                      </div>
+                    )}
+                    <footer className={`tlg-register-wizard-nav ${registerStep === 1 ? 'tlg-register-wizard-nav-first' : ''}`}>
                       <div>
                         {registerStep > 1 && (
                           <AppButton type="button" variant="secondary" size="large" onClick={goToPreviousRegistrationStep} disabled={loading}>
@@ -573,16 +569,12 @@ export default function RegisterPage() {
                         )}
                       </div>
 
-                      <span className="tlg-register-wizard-nav-status">
-                        {registerStep < 2 ? 'Your tennis player profile comes next, after email verification.' : 'Birthday is optional. You can create your account now.'}
-                      </span>
-
                       {registerStep < 2 ? (
                         <AppButton
-                          type="button"
+                          type="submit"
                           variant="primary"
                           size="large"
-                          onClick={goToNextRegistrationStep}
+                          disabled={googleLoading}
                           rightIcon={<ArrowRight size={18} />}
                         >
                           Continue
@@ -604,11 +596,10 @@ export default function RegisterPage() {
                 </form>
 
 
-                <div className="tlg-auth-divider"><span>Already have an account?</span></div>
-                <Link to="/login" className="tlg-auth-outline-button">Sign In <ArrowRight size={17} /></Link>
+                <p className="tlg-register-signin">Already have an account? <Link to="/login">Sign in <ArrowRight size={15} /></Link></p>
               </>
             )}
-            <p className="tlg-auth-supabase-note">Secure account authentication. Player and career data remain separate from your login details.</p>
+            <p className="tlg-auth-supabase-note"><ShieldCheck size={15} /> Free registration. No payment details required.</p>
           </div>
         </section>
       </main>
