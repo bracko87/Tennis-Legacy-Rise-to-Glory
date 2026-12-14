@@ -100,6 +100,13 @@ begin
   if v_global_rank is null then return null; end if;
 
   if v_global_rank<=32 then
+    -- Once the launch draw is locked, a late activation must not become an
+    -- unplayed Q1 entry and be wrongly relegated by season accounting.
+    if exists(select 1 from public.national_team_knockout_draws
+      where world=a.world and season_number=p_display_season)
+      and not exists(select 1 from public.national_team_division_entries e
+        where e.association_id=a.id and e.season_number=p_display_season)
+    then return null; end if;
     select id into v_division
     from public.national_team_divisions
     where world=a.world and region_code='GLOBAL' and division_code='qualifier_r1' and is_active
