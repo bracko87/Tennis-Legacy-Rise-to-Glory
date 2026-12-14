@@ -53,6 +53,230 @@ begin
 end;
 $$;
 
+-- True activation chronology, with deterministic fallback for older records.
+-- Same ordering is used for bootstrap eligibility, browser projection and locked draw.
+create or replace function public.national_team_activation_order_v1(p_world text)
+returns table(association_id uuid, global_rank integer, region_code text)
+language sql stable set search_path=public,pg_temp as $
+  select a.id,row_number() over(order by a.activated_game_day,
+    coalesce(ev.activated_at,a.created_at),a.id)::integer,a.region_code
+  from public.national_associations a
+  left join lateral (
+    select min(e.created_at) as activated_at
+    from public.national_association_events e
+    where e.association_id=a.id and e.event_type='association_activated'
+  ) ev on true
+  where a.world=p_world and a.activated_game_day is not null
+    and a.status in ('active','renewal_required')
+$;
+revoke all on function public.national_team_activation_order_v1(text) from public,anon,authenticated;
+
+create or replace function public.national_team_bootstrap_division_v1(
+  p_association_id uuid,
+  p_display_season integer
+)
+returns uuid
+language plpgsql
+stable
+security definer
+set search_path=public,pg_temp
+as $
+declare
+  cfg public.national_team_competition_config%rowtype;
+  a public.national_associations%rowtype;
+  v_global_rank integer;
+  v_regional_rank integer;
+  v_group integer;
+  v_division uuid;
+begin
+  select * into cfg from public.national_team_competition_config where id=1;
+  select * into a from public.national_associations where id=p_association_id;
+
+  if not found or a.status not in ('active','renewal_required') then return null; end if;
+  if p_display_season<>cfg.official_launch_season then return null; end if;
+
+  select r.global_rank into v_global_rank
+  from public.national_team_activation_order_v1(a.world) r where r.association_id=a.id;
+  if v_global_rank is null then return null; end if;
+
+  if v_global_rank<=32 then
+    select id into v_division
+    from public.national_team_divisions
+    where world=a.world and region_code='GLOBAL' and division_code='qualifier_r1' and is_active
+    limit 1;
+    return v_division;
+  elsif v_global_rank<=64 then
+    select id into v_division
+    from public.national_team_divisions
+    where world=a.world and region_code='GLOBAL' and division_code='world_group_i' and is_active
+    limit 1;
+    return v_division;
+  elsif v_global_rank<=96 then
+    select id into v_division
+    from public.national_team_divisions
+    where world=a.world and region_code='GLOBAL' and division_code='world_group_ii' and is_active
+    limit 1;
+    return v_division;
+  end if;
+
+  select count(*)::integer into v_regional_rank
+  from public.national_team_activation_order_v1(a.world) r
+  where r.region_code=a.region_code and r.global_rank>96 and r.global_rank<=v_global_rank;
+
+  v_group:=greatest(1,ceil(v_regional_rank/8.0)::integer);
+
+  select id into v_division
+  from public.national_team_divisions
+  where world=a.world
+    and region_code=a.region_code
+    and division_code='regional_group_'||v_group::text
+    and is_active
+  limit 1;
+
+  if v_division is null then
+    select id into v_division
+    from public.national_team_divisions
+    where world=a.world
+      and region_code=a.region_code
+      and is_active
+    order by tier_level desc
+    limit 1;
+  end if;
+
+  return v_division;
+end;
+$;
+create or replace function public.prepare_national_team_division_entries_v1(p_season_number integer)
+returns integer
+language plpgsql
+security definer
+set search_path=public,pg_temp
+as $
+declare
+  cfg public.national_team_competition_config%rowtype;
+  a record;
+  prev record;
+  target_division uuid;
+  target_tier integer;
+  created_count integer:=0;
+begin
+  select * into cfg from public.national_team_competition_config where id=1;
+  if p_season_number<cfg.official_launch_season then return 0; end if;
+
+  for a in
+    select na.*
+    from public.national_associations na
+    where na.activated_game_day is not null
+      and na.status in ('active','renewal_required')
+    order by na.activated_game_day,na.country_code
+  loop
+    if exists(
+      select 1
+      from public.national_team_division_entries e
+      where e.association_id=a.id
+        and e.season_number=p_season_number
+        and e.status='active'
+    ) then
+      continue;
+    end if;
+
+    target_division:=null;
+
+    if p_season_number=cfg.official_launch_season then
+      perform public.ensure_national_team_regional_capacity_v1(a.world,a.region_code);
+      target_division:=public.national_team_bootstrap_division_v1(a.id,p_season_number);
+    else
+      select e.division_id,e.sporting_outcome,d.tier_level,d.region_code
+      into prev
+      from public.national_team_division_entries e
+      join public.national_team_divisions d on d.id=e.division_id
+      where e.association_id=a.id
+        and e.season_number=p_season_number-1
+      order by e.created_at desc
+      limit 1;
+
+      if prev.division_id is null then
+        perform public.ensure_national_team_regional_capacity_v1(a.world,a.region_code);
+
+        select id into target_division
+        from public.national_team_divisions
+        where world=a.world
+          and region_code=a.region_code
+          and is_active
+        order by tier_level desc
+        limit 1;
+      elsif prev.sporting_outcome='promoted' then
+        if prev.region_code<>'GLOBAL' and prev.tier_level=6 then
+          select id into target_division
+          from public.national_team_divisions
+          where world=a.world and region_code='GLOBAL' and tier_level=5 and is_active
+          limit 1;
+        else
+          target_tier:=greatest(1,prev.tier_level-1);
+          select id into target_division
+          from public.national_team_divisions
+          where world=a.world
+            and region_code=prev.region_code
+            and tier_level=target_tier
+            and is_active
+          limit 1;
+        end if;
+      elsif prev.sporting_outcome='relegated' then
+        if prev.region_code='GLOBAL' and prev.tier_level=5 then
+          select id into target_division
+          from public.national_team_divisions
+          where world=a.world and region_code=a.region_code and tier_level=6 and is_active
+          limit 1;
+        else
+          target_tier:=prev.tier_level+1;
+          select id into target_division
+          from public.national_team_divisions
+          where world=a.world
+            and region_code=case when prev.region_code='GLOBAL' then 'GLOBAL' else a.region_code end
+            and tier_level=target_tier
+            and is_active
+          limit 1;
+
+          if target_division is null and prev.region_code<>'GLOBAL' then
+            perform public.ensure_national_team_regional_capacity_v1(a.world,a.region_code);
+            select id into target_division
+            from public.national_team_divisions
+            where world=a.world and region_code=a.region_code and is_active
+            order by tier_level desc
+            limit 1;
+          end if;
+        end if;
+      else
+        target_division:=prev.division_id;
+      end if;
+    end if;
+
+    if target_division is not null then
+      insert into public.national_team_division_entries(
+        association_id,division_id,season_number,status,entry_reason
+      )
+      values(
+        a.id,target_division,p_season_number,'active',
+        case
+          when p_season_number=cfg.official_launch_season then 'new_association'
+          when prev.division_id is null then 'new_association'
+          when prev.sporting_outcome='promoted' then 'promoted'
+          when prev.sporting_outcome='relegated' then 'relegated'
+          else 'retained'
+        end
+      )
+      on conflict(association_id,season_number) do nothing;
+
+      if found then created_count:=created_count+1; end if;
+    end if;
+  end loop;
+
+  return created_count;
+end;
+$;
+revoke all on function public.national_team_bootstrap_division_v1(uuid,integer) from public,anon,authenticated;
+revoke all on function public.prepare_national_team_division_entries_v1(integer) from public,anon,authenticated;
+
 create or replace function public.schedule_balanced_national_knockout_v1(p_window_id uuid)
 returns integer language plpgsql security definer set search_path=public,pg_temp as $$
 declare
@@ -100,10 +324,11 @@ begin
       raise exception 'Existing championship fixtures require explicit migration before enabling balanced draw';
     end if;
     perform public.prepare_national_team_division_entries_v1(w.season_number);
-    select array_agg(a.id order by a.activated_game_day,a.country_code,a.id) into v_teams
+    select array_agg(a.id order by r.global_rank) into v_teams
     from public.national_team_division_entries e
     join public.national_associations a on a.id=e.association_id
     join public.national_team_divisions d on d.id=e.division_id
+    join public.national_team_activation_order_v1(w.world) r on r.association_id=a.id
     where d.world=w.world and d.division_code='qualifier_r1'
       and e.season_number=w.season_number and e.status='active'
       and a.status in ('active','renewal_required');
@@ -538,12 +763,13 @@ begin
   ranked as (
     select
       c.*,
-      row_number() over(order by c.activated_game_day,c.country_code,c.association_id)::integer seed_position,
+      row_number() over(order by r.global_rank nulls last,c.association_id)::integer seed_position,
       case when v_format='group'
-        then chr(65 + floor((row_number() over(order by c.activated_game_day,c.country_code,c.association_id)-1)/4.0)::integer)
+        then chr(65 + floor((row_number() over(order by r.global_rank nulls last,c.association_id)-1)/4.0)::integer)
         else null
       end group_code
     from combined c
+    left join public.national_team_activation_order_v1(v_world) r on r.association_id=c.association_id
   )
   select coalesce(jsonb_agg(jsonb_build_object(
     'association_id',association_id,'name',name,'country_code',country_code,
