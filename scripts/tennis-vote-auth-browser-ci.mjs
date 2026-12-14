@@ -66,7 +66,7 @@ try{
  assert.equal((await request(a.token,{action:'admin_status',target:b.id})).http,403);
  const denied=await a.c.rpc('tennis_vote_action_v1',{p_user:b.id,p_action:'enroll',p_confirmed:true});assert.ok(denied.error);
  sql("update public.tennis_vote_rollout_v1 set enabled=true; update public.tennis_vote_providers_v1 set enabled=true,self_claim_allowed=true,policy_evidence='CI synthetic fixture only' where required;");
- const enrollment=await request(a.token,{action:'enroll',confirmed:true});assert.equal(enrollment.enrolled,true);assert.deepEqual(enrollment.requiredProviders,fixtureProviders);assert.equal(enrollment.trackedProviders.length,7);assert.equal((await request(a.token,{action:'start',provider:'webgamecharts'})).status,'provider_disabled');
+ const enrollment=await request(a.token,{action:'enroll',confirmed:true});assert.equal(enrollment.enrolled,true);assert.deepEqual(enrollment.requiredProviders,fixtureProviders);assert.equal(enrollment.trackedProviders.length,7);assert.equal((await request(a.token,{action:'start',provider:'webgamecharts'})).http,400);
  assert.equal((await request(b.token,{action:'enroll',confirmed:true})).enrolled,true);
  const started=await request(a.token,{action:'start',provider:fixtureProviders[0]});assert.equal(started.status,'started');
  assert.equal((await request(a.token,{action:'claim',provider:fixtureProviders[0],token:started.token,confirmed:true})).status,'too_early');
