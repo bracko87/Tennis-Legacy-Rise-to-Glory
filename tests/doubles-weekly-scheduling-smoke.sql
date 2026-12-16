@@ -28,21 +28,21 @@ END $$;
 -- Courts booked on week-two Monday may fall back to the last qualification-week day.
 insert into tournament_matches(id,competition_id,draw_type,scheduled_season_week,scheduled_day,scheduled_start_minute,court_number,actual_duration_minutes,status)
 values(fixture_uuid('courtblock'),fixture_uuid('gc'),'main_draw',6,1,0,1,1439,'scheduled');
-DO $ DECLARE j jsonb; BEGIN
+DO $$ DECLARE j jsonb; BEGIN
  j:=public.schedule_doubles_match_v1(fixture_uuid('gr1')); IF (j->>'season_week')::int<>5 OR (j->>'day')::int<>7 THEN RAISE EXCEPTION 'Weekend fallback %',j;END IF;
-END $;
+END $$;
 delete from tournament_matches where id=fixture_uuid('courtblock');
 -- Daily cap and recovery are preserved with the real production conflict helpers.
 insert into tournament_matches(id,competition_id,draw_type,scheduled_season_week,scheduled_day,scheduled_start_minute,court_number,actual_duration_minutes,status,player1_id)
 values(fixture_uuid('s1'),fixture_uuid('c'),'main_draw',4,1,600,1,150,'scheduled',fixture_uuid('p1'));
-DO $ DECLARE j jsonb; BEGIN
+DO $$ DECLARE j jsonb; BEGIN
  j:=public.schedule_doubles_match_v1(fixture_uuid('r1')); IF (j->>'day')::int<>1 OR (j->>'start_minute')::int<930 THEN RAISE EXCEPTION 'Recovery violated %',j;END IF;
-END $;
+END $$;
 insert into tournament_matches(id,competition_id,draw_type,scheduled_season_week,scheduled_day,scheduled_start_minute,court_number,actual_duration_minutes,status,player1_id)
 values(fixture_uuid('s2'),fixture_uuid('c'),'main_draw',4,1,1100,1,100,'scheduled',fixture_uuid('p1'));
-DO $ DECLARE j jsonb; BEGIN
+DO $$ DECLARE j jsonb; BEGIN
  j:=public.schedule_doubles_match_v1(fixture_uuid('r1')); IF (j->>'day')::int<>2 THEN RAISE EXCEPTION 'Daily cap violated %',j;END IF;
-END $;
+END $$;
 delete from tournament_matches where id in (fixture_uuid('s1'),fixture_uuid('s2'));
 -- Keep an existing legacy qualification draw intact.
 insert into tournament_doubles_matches(id,competition_id,round_number,round_label,match_number,bracket_size,scheduled_season_week,scheduled_day,status)
