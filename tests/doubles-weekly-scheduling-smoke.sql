@@ -107,3 +107,35 @@ DO $$ BEGIN
  IF EXISTS(SELECT 1 FROM tournament_match_simulations WHERE match_id=fixture_uuid('impossible')) THEN RAISE EXCEPTION 'Fabricated simulation'; END IF;
 END $$;
 SELECT 'final priority smoke passed' result;
+
+-- Doubles withdrawal includes the partner and keeps the normal team walkover outcome.
+INSERT INTO tournament_doubles_teams(id,competition_id,player1_id,player2_id,status) VALUES
+ (fixture_uuid('next_team'),fixture_uuid('rc'),fixture_uuid('p2'),fixture_uuid('next_partner'),'active'),
+ (fixture_uuid('next_opp'),fixture_uuid('rc'),fixture_uuid('op1'),fixture_uuid('op2'),'active');
+INSERT INTO players VALUES(fixture_uuid('p2'),fixture_uuid('ownerp2')),(fixture_uuid('next_partner'),fixture_uuid('ownerpartner'));
+INSERT INTO tournament_doubles_matches(id,competition_id,round_number,round_label,match_number,bracket_size,scheduled_season_week,scheduled_day,scheduled_start_minute,court_number,estimated_duration_minutes,team1_id,team2_id,status)
+VALUES(fixture_uuid('next_doubles'),fixture_uuid('rc'),1,'Round of 16',1,16,5,1,750,1,105,fixture_uuid('next_team'),fixture_uuid('next_opp'),'scheduled');
+DO $$ BEGIN
+ IF NOT ace_doubles_review_private.priority_pending_final_v1(fixture_uuid('next_doubles')) THEN RAISE EXCEPTION 'Pending-final start guard failed'; END IF;
+ IF NOT ace_doubles_review_private.final_priority_v1(fixture_uuid('final'),30*1440+600,30*1440+705) THEN RAISE EXCEPTION 'Doubles priority withdrawal failed'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM tournament_doubles_matches WHERE id=fixture_uuid('next_doubles') AND status='walkover' AND winner_team_id=fixture_uuid('next_opp') AND completion_reason='team_withdrawal') THEN RAISE EXCEPTION 'Doubles walkover missing'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM tournament_doubles_teams WHERE id=fixture_uuid('next_team') AND status='withdrawn') THEN RAISE EXCEPTION 'Team withdrawal missing'; END IF;
+ IF (SELECT count(*) FROM fixture_notices WHERE key LIKE 'final-priority-withdraw:'||fixture_uuid('next_doubles')::text||':%')<>2 THEN RAISE EXCEPTION 'Both partners not notified'; END IF;
+ IF NOT ace_doubles_review_private.final_priority_v1(fixture_uuid('final'),30*1440+600,30*1440+705) THEN RAISE EXCEPTION 'Withdrawal retry not idempotent'; END IF;
+END $$;
+-- Actual overrun: originally safe travel becomes late, normal settlement hook moves the next match.
+UPDATE tournament_series SET city='Rosario' WHERE id=fixture_uuid('ros');
+INSERT INTO tournament_entries VALUES(fixture_uuid('p3'),fixture_uuid('rc'),'active','main_draw');
+INSERT INTO tournament_matches(id,competition_id,draw_type,round_number,match_number,bracket_size,scheduled_season_week,scheduled_day,scheduled_start_minute,court_number,estimated_duration_minutes,status,player1_id,player2_id)
+VALUES(fixture_uuid('overrun'),fixture_uuid('rc'),'main_draw',1,2,32,5,2,600,1,150,'scheduled',fixture_uuid('p3'),fixture_uuid('overrun_opp'));
+DO $$ BEGIN
+ IF NOT ace_doubles_review_private.final_priority_v1(fixture_uuid('final'),30*1440+600,30*1440+705) THEN RAISE EXCEPTION 'Safe travel refused'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM tournament_matches WHERE id=fixture_uuid('overrun') AND scheduled_start_minute=600 AND scheduled_day=2) THEN RAISE EXCEPTION 'Safe match unnecessarily moved';END IF;
+END $$;
+UPDATE tournament_doubles_matches SET status='completed' WHERE id=fixture_uuid('final');
+INSERT INTO ace_doubles_review_private.archives VALUES(fixture_uuid('final'),true,30*86400+18*3600);
+DO $$ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM tournament_matches WHERE id=fixture_uuid('overrun') AND scheduled_day=2 AND scheduled_start_minute>=804) THEN RAISE EXCEPTION 'Actual overrun not accommodated'; END IF;
+ IF ace_doubles_review_private.priority_pending_final_v1(fixture_uuid('overrun')) THEN RAISE EXCEPTION 'Settled final still blocks'; END IF;
+END $$;
+SELECT 'partner withdrawal and actual overrun passed' result;
