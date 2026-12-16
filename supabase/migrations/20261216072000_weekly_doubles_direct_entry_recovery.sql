@@ -60,6 +60,276 @@ AS $function$
  WHERE wc.id=p_competition_id;
 $function$
 ;
+-- Final priority candidate. Private, transaction-scoped, bounded to one calendar day
+-- for the following tournament. Uses existing walkover/advancement triggers.
+CREATE VIEW ace_doubles_review_private.priority_fixtures_v1 AS
+SELECT m.id,m.competition_id,false AS doubles,m.draw_type AS phase,m.round_number,m.match_number,m.bracket_size,
+ e.season_number,m.scheduled_season_week,m.scheduled_day,m.scheduled_start_minute,m.court_number,m.status,m.completion_reason,
+ (e.season_number-1)*366+2+(m.scheduled_season_week-1)*7+m.scheduled_day-1 AS abs_day,
+ coalesce(m.actual_duration_minutes,m.estimated_duration_minutes,150)::int AS duration,
+ array_remove(array[m.player1_id,m.player2_id],null) AS players,
+ m.player1_id AS side1,m.player2_id AS side2
+FROM public.tournament_matches m JOIN public.tournament_world_competitions c ON c.id=m.competition_id
+JOIN public.tournament_editions e ON e.id=c.tournament_edition_id
+UNION ALL
+SELECT m.id,m.competition_id,true,case when m.round_number IN (101,102) then 'qualification' else 'main_draw' end,
+ m.round_number,m.match_number,m.bracket_size,e.season_number,m.scheduled_season_week,m.scheduled_day,m.scheduled_start_minute,m.court_number,m.status,m.completion_reason,
+ (e.season_number-1)*366+2+(m.scheduled_season_week-1)*7+m.scheduled_day-1,
+ coalesce(m.actual_duration_minutes,m.estimated_duration_minutes,105)::int,
+ array_remove(array[t1.player1_id,t1.player2_id,t2.player1_id,t2.player2_id],null),m.team1_id,m.team2_id
+FROM public.tournament_doubles_matches m JOIN public.tournament_world_competitions c ON c.id=m.competition_id
+JOIN public.tournament_editions e ON e.id=c.tournament_edition_id
+LEFT JOIN public.tournament_doubles_teams t1 ON t1.id=m.team1_id
+LEFT JOIN public.tournament_doubles_teams t2 ON t2.id=m.team2_id;
+CREATE TABLE ace_doubles_review_private.priority_original_days_v1 (
+ match_id uuid PRIMARY KEY, original_day integer NOT NULL
+);
+REVOKE ALL ON ace_doubles_review_private.priority_fixtures_v1,ace_doubles_review_private.priority_original_days_v1 FROM PUBLIC,anon,authenticated;
+
+-- Successor, including the qualifier-to-main-draw boundary.
+CREATE FUNCTION ace_doubles_review_private.priority_successor_v1(p_id uuid)
+RETURNS uuid LANGUAGE sql STABLE SET search_path TO public,pg_temp AS $
+ SELECT coalesce(
+ (SELECT n.id FROM ace_doubles_review_private.priority_fixtures_v1 m
+ JOIN ace_doubles_review_private.priority_fixtures_v1 n ON n.competition_id=m.competition_id AND n.doubles=m.doubles
+ AND n.phase=m.phase AND n.round_number=m.round_number+1 AND n.match_number=(m.match_number+1)/2 WHERE m.id=p_id LIMIT 1),
+ (SELECT n.id FROM ace_doubles_review_private.priority_fixtures_v1 m
+ JOIN public.tournament_qualifier_slots q ON q.competition_id=m.competition_id AND q.section_number=m.match_number
+ JOIN ace_doubles_review_private.priority_fixtures_v1 n ON n.competition_id=m.competition_id AND NOT n.doubles
+ AND n.phase='main_draw' AND n.round_number=1 AND n.match_number=(q.bracket_slot+1)/2
+ JOIN public.tournament_world_competitions c ON c.id=m.competition_id
+ JOIN public.tournament_editions e ON e.id=c.tournament_edition_id
+ JOIN public.tournament_series s ON s.id=e.tournament_series_id
+ JOIN public.tournament_categories tc ON tc.code=s.category_code
+ WHERE m.id=p_id AND NOT m.doubles AND m.phase='qualification' AND m.round_number=tc.qualification_rounds_max LIMIT 1)
+ );
+$;
+
+CREATE FUNCTION ace_doubles_review_private.priority_move_v1(p_id uuid,p_ready bigint,p_final uuid,p_depth integer DEFAULT 0)
+RETURNS boolean LANGUAGE plpgsql SET search_path TO public,pg_temp AS $
+DECLARE m record; w record; r record; v_orig int; v_end int; d int; s int; c int; v_start bigint;
+ v_next uuid; v_next_row record; v_people uuid[]; v_p uuid; v_base int; v_player_ready bigint;
+BEGIN
+ IF p_depth>7 THEN RETURN false; END IF;
+ SELECT * INTO m FROM ace_doubles_review_private.priority_fixtures_v1 WHERE id=p_id;
+ IF m.id IS NULL OR m.status<>'scheduled' OR m.scheduled_start_minute IS NULL THEN RETURN false; END IF;
+ IF public.is_national_team_engine_competition_v1(m.competition_id) THEN RETURN false; END IF;
+ IF m.doubles THEN
+   PERFORM 1 FROM public.tournament_doubles_matches WHERE id=p_id AND status='scheduled' FOR UPDATE;
+ ELSE
+   PERFORM 1 FROM public.tournament_matches WHERE id=p_id AND status='scheduled' FOR UPDATE;
+ END IF;
+ IF NOT FOUND THEN RETURN false; END IF;
+ SELECT * INTO w FROM public.get_competition_window_v1(m.competition_id);
+ SELECT sr.* INTO r FROM public.tournament_match_scheduling_rules sr JOIN public.tournament_series ts ON ts.category_code=sr.category_code
+ JOIN public.tournament_editions e ON e.tournament_series_id=ts.id JOIN public.tournament_world_competitions wc ON wc.tournament_edition_id=e.id
+ WHERE wc.id=m.competition_id;
+ IF w.end_absolute_day IS NULL OR r.court_count IS NULL THEN RETURN false; END IF;
+ INSERT INTO ace_doubles_review_private.priority_original_days_v1 VALUES(p_id,m.abs_day) ON CONFLICT DO NOTHING;
+ SELECT original_day INTO v_orig FROM ace_doubles_review_private.priority_original_days_v1 WHERE match_id=p_id;
+ v_base:=(m.season_number-1)*366+2;
+ v_end:=least(w.end_absolute_day,v_orig+1,v_base+52*7-1);
+ -- Full-week qualifications must finish before the first main round.
+ IF m.phase='qualification' THEN
+   IF m.doubles THEN RETURN false; END IF; -- legacy doubles qualification feeder mapping requires manual reconciliation
+   SELECT least(v_end,coalesce(min(abs_day),v_end)) INTO v_end
+   FROM ace_doubles_review_private.priority_fixtures_v1 f WHERE f.competition_id=m.competition_id AND NOT f.doubles AND f.phase='main_draw';
+ END IF;
+ -- Include every still possible feeder participant, not only already populated slots.
+ WITH RECURSIVE feeders AS (
+ SELECT m.id AS id UNION
+ SELECT f.id FROM feeders a JOIN ace_doubles_review_private.priority_fixtures_v1 f
+ ON f.competition_id=m.competition_id AND f.doubles=m.doubles AND f.status IN ('scheduled','in_progress')
+ WHERE ace_doubles_review_private.priority_successor_v1(f.id)=a.id
+ )
+ SELECT array_agg(DISTINCT p) INTO v_people FROM feeders a JOIN ace_doubles_review_private.priority_fixtures_v1 f ON f.id=a.id CROSS JOIN LATERAL unnest(f.players) p;
+ v_people:=coalesce(v_people,m.players);
+ v_next:=ace_doubles_review_private.priority_successor_v1(p_id);
+ FOR d IN m.abs_day..v_end LOOP
+ FOR s IN SELECT DISTINCT x FROM unnest(r.regular_slot_minutes||r.late_slot_minutes) x ORDER BY x LOOP
+   v_start:=d::bigint*1440+s;
+   IF v_start<greatest(p_ready,m.abs_day::bigint*1440+m.scheduled_start_minute,public.current_game_second_v1()/60+10) THEN CONTINUE; END IF;
+   IF s+m.duration>1440 THEN CONTINUE; END IF;
+   IF NOT EXISTS(SELECT 1 FROM public.tournament_schedule_slots sl JOIN public.tournament_world_competitions wc ON wc.tournament_edition_id=sl.tournament_edition_id WHERE wc.id=m.competition_id AND sl.season_week=(d-v_base)/7+1 AND sl.phase IN (m.phase,'full')) THEN CONTINUE; END IF;
+   IF EXISTS(SELECT 1 FROM ace_doubles_review_private.priority_fixtures_v1 f WHERE f.id<>p_id AND f.id<>p_final AND f.status='in_progress' AND f.players&&v_people) THEN CONTINUE; END IF;
+   IF EXISTS(SELECT 1 FROM public.player_calendar_commitments k WHERE k.player_id=ANY(v_people) AND k.status='committed'
+       AND k.competition_id IS DISTINCT FROM m.competition_id AND k.source_type IN ('training_camp','national_team') AND d BETWEEN k.starts_absolute_day AND k.ends_absolute_day) THEN CONTINUE; END IF;
+   -- No overlapping match, more than two matches/day, or geographically separate
+   -- commitment for anyone who could feed this match. The direct predecessor and
+   -- successor are checked separately (the latter may be moved atomically).
+   IF EXISTS(SELECT 1 FROM unnest(v_people) p WHERE
+       (SELECT count(*) FROM ace_doubles_review_private.priority_fixtures_v1 f WHERE f.id<>p_id AND f.id<>p_final AND f.status IN ('scheduled','in_progress','completed') AND f.abs_day=d AND p=ANY(f.players))>=2
+       OR EXISTS(SELECT 1 FROM ace_doubles_review_private.priority_fixtures_v1 f WHERE f.id<>p_id AND f.id<>p_final AND f.id IS DISTINCT FROM v_next
+         AND f.status IN ('scheduled','in_progress','completed') AND p=ANY(f.players)
+         AND f.scheduled_start_minute IS NOT NULL AND (
+           (f.competition_id<>m.competition_id AND abs(f.abs_day-d)<=1)
+           OR (v_start<f.abs_day::bigint*1440+f.scheduled_start_minute+f.duration+180
+              AND f.abs_day::bigint*1440+f.scheduled_start_minute<v_start+m.duration+180)))) THEN CONTINUE; END IF;
+   -- Predecessors must finish and recover; for doubles, on an earlier day.
+   IF EXISTS(SELECT 1 FROM ace_doubles_review_private.priority_fixtures_v1 f
+      WHERE f.competition_id=m.competition_id AND f.doubles=m.doubles AND f.status IN ('scheduled','in_progress','completed') AND ace_doubles_review_private.priority_successor_v1(f.id)=p_id
+      AND (f.scheduled_start_minute IS NULL OR (m.doubles AND f.abs_day>=d)
+        OR f.abs_day::bigint*1440+f.scheduled_start_minute+f.duration+180>v_start)) THEN CONTINUE; END IF;
+   FOR c IN 1..r.court_count LOOP
+     IF EXISTS(SELECT 1 FROM ace_doubles_review_private.priority_fixtures_v1 f WHERE f.id<>p_id AND f.id<>p_final AND f.competition_id=m.competition_id
+       AND f.status IN ('scheduled','in_progress','completed') AND f.abs_day=d AND f.court_number=c AND f.scheduled_start_minute IS NOT NULL
+       AND s<f.scheduled_start_minute+f.duration+15 AND f.scheduled_start_minute<s+m.duration+15) THEN CONTINUE; END IF;
+     BEGIN
+       IF m.doubles THEN
+         UPDATE public.tournament_doubles_matches SET scheduled_season_week=(d-v_base)/7+1,scheduled_day=(d-v_base)%7+1,
+           scheduled_start_minute=s,court_number=c,schedule_reason='conflict_rescheduled',updated_at=now() WHERE id=p_id AND status='scheduled';
+       ELSE
+         UPDATE public.tournament_matches SET scheduled_season_week=(d-v_base)/7+1,scheduled_day=(d-v_base)%7+1,
+           scheduled_start_minute=s,court_number=c,schedule_reason='travel_accommodation',updated_at=now() WHERE id=p_id AND status='scheduled';
+       END IF;
+       IF NOT FOUND THEN RAISE SQLSTATE 'PZ001'; END IF;
+       IF v_next IS NOT NULL THEN
+         SELECT * INTO v_next_row FROM ace_doubles_review_private.priority_fixtures_v1 WHERE id=v_next;
+         v_player_ready:=greatest(v_start+m.duration+180,case when m.doubles then (d+1)::bigint*1440 else 0 end);
+         IF v_next_row.scheduled_start_minute IS NULL OR v_next_row.abs_day::bigint*1440+v_next_row.scheduled_start_minute<v_player_ready THEN
+           IF NOT ace_doubles_review_private.priority_move_v1(v_next,v_player_ready,p_final,p_depth+1) THEN RAISE SQLSTATE 'PZ001'; END IF;
+         END IF;
+       END IF;
+       RETURN true;
+     EXCEPTION WHEN SQLSTATE 'PZ001' THEN NULL;
+     END;
+   END LOOP;
+ END LOOP; END LOOP;
+ RETURN false;
+END;
+$;
+CREATE TABLE ace_doubles_review_private.priority_inflight_v1(match_id uuid PRIMARY KEY);
+REVOKE ALL ON ace_doubles_review_private.priority_inflight_v1 FROM PUBLIC,anon,authenticated;
+
+-- Exactly one blocked side may be withdrawn; never invent a winner if both
+-- sides are unable to attend, never touch a started match or a simulation.
+CREATE FUNCTION ace_doubles_review_private.priority_withdraw_v1(p_id uuid,p_blocked uuid[])
+RETURNS boolean LANGUAGE plpgsql SET search_path TO public,pg_temp AS $
+DECLARE m record; t record; v_side uuid; v_other uuid; v_p record;
+BEGIN
+ SELECT * INTO m FROM ace_doubles_review_private.priority_fixtures_v1 WHERE id=p_id;
+ IF m.id IS NULL OR m.status<>'scheduled' OR m.side1 IS NULL OR m.side2 IS NULL THEN RETURN false; END IF;
+ IF m.doubles THEN
+   IF EXISTS(SELECT 1 FROM public.tournament_doubles_matches WHERE id=m.id AND started_at IS NOT NULL) THEN RETURN false; END IF;
+   SELECT * INTO t FROM public.tournament_doubles_teams WHERE id=m.side1;
+   IF array[t.player1_id,t.player2_id]&&p_blocked THEN v_side:=m.side1;v_other:=m.side2; END IF;
+   SELECT * INTO t FROM public.tournament_doubles_teams WHERE id=m.side2;
+   IF array[t.player1_id,t.player2_id]&&p_blocked THEN
+      IF v_side IS NOT NULL THEN RETURN false; END IF; v_side:=m.side2;v_other:=m.side1;
+   END IF;
+   IF v_side IS NULL THEN RETURN false; END IF;
+   SELECT * INTO t FROM public.tournament_doubles_teams WHERE id=v_side AND status='active' FOR UPDATE;
+   IF NOT FOUND THEN RETURN false; END IF;
+   UPDATE public.tournament_doubles_teams SET status='withdrawn',withdrawn_at=now(),updated_at=now() WHERE id=v_side;
+   UPDATE public.tournament_doubles_partner_invitations SET status='cancelled',responded_at=now(),updated_at=now()
+    WHERE competition_id=m.competition_id AND status='pending' AND (inviter_player_id IN(t.player1_id,t.player2_id) OR invitee_player_id IN(t.player1_id,t.player2_id));
+   UPDATE public.tournament_doubles_matches SET status='walkover',winner_team_id=v_other,completion_reason='team_withdrawal',completed_at=now(),updated_at=now()
+    WHERE id=m.id AND status='scheduled';
+   IF NOT FOUND THEN RAISE SQLSTATE 'PZ001'; END IF;
+   p_blocked:=array[t.player1_id,t.player2_id];
+ ELSE
+   IF m.side1=ANY(p_blocked) AND m.side2=ANY(p_blocked) THEN RETURN false; END IF;
+   IF m.side1=ANY(p_blocked) THEN v_side:=m.side1;v_other:=m.side2; ELSIF m.side2=ANY(p_blocked) THEN v_side:=m.side2;v_other:=m.side1; ELSE RETURN false; END IF;
+   IF EXISTS(SELECT 1 FROM public.tournament_match_simulations WHERE match_id=m.id) THEN RETURN false; END IF;
+   UPDATE public.tournament_matches SET status='completed',winner_id=v_other,completion_reason='travel_no_show',
+    started_at=coalesce(started_at,now()),completed_at=now(),actual_duration_minutes=null,updated_at=now()
+    WHERE id=m.id AND status='scheduled' AND started_at IS NULL;
+   IF NOT FOUND THEN RETURN false; END IF;
+   p_blocked:=array[v_side];
+ END IF;
+ FOR v_p IN SELECT id,owner_user_id FROM public.players WHERE id=ANY(p_blocked) AND owner_user_id IS NOT NULL LOOP
+   PERFORM public.emit_notification_v1(v_p.owner_user_id,v_p.id,'tournament.match.travel_no_show',
+    'Tournament withdrawal — unfinished final','Your previous tournament final takes priority. The next match could not be postponed safely.',
+    '/game/calendar?tab=tournament-calendar',jsonb_build_object('match_id',m.id,'competition_id',m.competition_id),
+    'final-priority-withdraw:'||m.id::text||':'||v_p.id::text);
+ END LOOP;
+ RETURN true;
+END;
+$;
+
+-- Evaluate every finalist's first published match in the following event.
+-- Hard non-tournament commitments and ambiguous/unpublished entries fail closed.
+CREATE FUNCTION ace_doubles_review_private.final_priority_v1(p_final uuid,p_start bigint,p_end bigint)
+RETURNS boolean LANGUAGE plpgsql SET search_path TO public,pg_temp AS $
+DECLARE f record; src record; dst record; l record; m record; p uuid; v_ready bigint; v_quote jsonb;
+ v_original_end int; v_blocked uuid[]; v_affected uuid[]; v_moved boolean; v_p record;
+BEGIN
+ PERFORM pg_advisory_xact_lock(171106,20261117);
+ SELECT * INTO f FROM ace_doubles_review_private.priority_fixtures_v1 WHERE id=p_final AND doubles;
+ IF f.id IS NULL OR f.round_number<>ceil(log(2::numeric,f.bracket_size::numeric))::int OR cardinality(f.players)<>4 THEN RETURN false; END IF;
+ SELECT s.*,w.end_absolute_day INTO src FROM public.tournament_world_competitions c JOIN public.tournament_editions e ON e.id=c.tournament_edition_id
+ JOIN public.tournament_series s ON s.id=e.tournament_series_id CROSS JOIN LATERAL public.get_competition_window_v1(c.id) w WHERE c.id=f.competition_id;
+ IF src.end_absolute_day IS NULL THEN RETURN false; END IF;
+ INSERT INTO ace_doubles_review_private.priority_inflight_v1 VALUES(p_final) ON CONFLICT DO NOTHING;
+ IF NOT FOUND THEN RETURN false; END IF;
+ BEGIN
+ FOREACH p IN ARRAY f.players LOOP
+   IF EXISTS(SELECT 1 FROM public.player_calendar_commitments k WHERE k.player_id=p AND k.status='committed'
+      AND k.competition_id IS DISTINCT FROM f.competition_id AND k.source_type IN ('training_camp','national_team')
+      AND k.starts_absolute_day<=p_end/1440+1 AND k.ends_absolute_day>=p_start/1440-1) THEN RAISE SQLSTATE 'PZ001'; END IF;
+   FOR l IN SELECT * FROM public.player_commitment_locations_v1(p) x
+      WHERE x.reference_id<>f.competition_id::text AND x.start_absolute_day<=p_end/1440+3 AND x.end_absolute_day>=p_start/1440-1
+   LOOP
+     IF l.commitment_type<>'tournament' THEN RAISE SQLSTATE 'PZ001'; END IF;
+     SELECT s.*,w.start_absolute_day INTO dst FROM public.tournament_world_competitions c JOIN public.tournament_editions e ON e.id=c.tournament_edition_id
+     JOIN public.tournament_series s ON s.id=e.tournament_series_id CROSS JOIN LATERAL public.get_competition_window_v1(c.id) w WHERE c.id=l.reference_id::uuid;
+     IF dst.start_absolute_day IS NULL OR dst.start_absolute_day<=src.end_absolute_day THEN RAISE SQLSTATE 'PZ001'; END IF;
+     v_quote:=public.travel_leg_quote_v1(src.city,src.country_code,src.latitude,src.longitude,dst.city,dst.country_code,dst.latitude,dst.longitude);
+     IF v_quote->>'estimated_hours_one_way' IS NULL THEN RAISE SQLSTATE 'PZ001'; END IF;
+     v_ready:=p_end+180+ceil((v_quote->>'estimated_hours_one_way')::numeric*60)::bigint;
+     IF EXISTS(SELECT 1 FROM ace_doubles_review_private.priority_fixtures_v1 x WHERE x.competition_id=l.reference_id::uuid AND p=ANY(x.players)
+      AND x.status IN ('in_progress','completed') AND x.completion_reason IS DISTINCT FROM 'travel_no_show' AND x.abs_day>=src.end_absolute_day AND x.abs_day::bigint*1440+coalesce(x.scheduled_start_minute,600)<v_ready)
+      THEN RAISE SQLSTATE 'PZ001'; END IF;
+     IF NOT EXISTS(SELECT 1 FROM ace_doubles_review_private.priority_fixtures_v1 x WHERE x.competition_id=l.reference_id::uuid AND p=ANY(x.players)
+      AND x.status IN ('scheduled','in_progress','completed')) THEN
+       -- No concrete fixture to move; if the tournament's first day is safely
+       -- later, leave it alone, otherwise require an operator.
+       IF l.start_absolute_day::bigint*1440<v_ready THEN RAISE SQLSTATE 'PZ001'; END IF;
+       CONTINUE;
+     END IF;
+     FOR m IN SELECT * FROM ace_doubles_review_private.priority_fixtures_v1 x
+       WHERE x.competition_id=l.reference_id::uuid AND p=ANY(x.players) AND x.status='scheduled'
+       AND (x.scheduled_start_minute IS NULL OR x.abs_day::bigint*1440+x.scheduled_start_minute<v_ready)
+       ORDER BY x.abs_day,x.scheduled_start_minute,x.id
+     LOOP
+       -- Re-read after earlier finalists' changes, then plan for all finalists in this fixture.
+       SELECT * INTO m FROM ace_doubles_review_private.priority_fixtures_v1 WHERE id=m.id;
+       IF m.status<>'scheduled' OR m.abs_day::bigint*1440+m.scheduled_start_minute>=v_ready THEN CONTINUE; END IF;
+       v_blocked:=array(SELECT unnest(f.players) INTERSECT SELECT unnest(m.players));
+       IF m.scheduled_start_minute IS NULL THEN RAISE SQLSTATE 'PZ001'; END IF;
+       BEGIN
+         IF NOT ace_doubles_review_private.priority_move_v1(m.id,v_ready,p_final) THEN RAISE SQLSTATE 'PZ001'; END IF;
+         v_moved:=true;
+       EXCEPTION WHEN SQLSTATE 'PZ001' THEN v_moved:=false;
+       END;
+       IF NOT v_moved THEN
+         -- Only a first playable match is eligible for automatic withdrawal.
+         IF EXISTS(SELECT 1 FROM ace_doubles_review_private.priority_fixtures_v1 x WHERE x.competition_id=m.competition_id
+          AND x.doubles=m.doubles AND x.status IN ('completed','in_progress') AND x.completion_reason IS DISTINCT FROM 'travel_no_show' AND x.players&&v_blocked) THEN RAISE SQLSTATE 'PZ001'; END IF;
+         IF NOT ace_doubles_review_private.priority_withdraw_v1(m.id,v_blocked) THEN RAISE SQLSTATE 'PZ001'; END IF;
+       ELSE
+         FOR v_p IN SELECT id,owner_user_id FROM public.players WHERE id=ANY(m.players) AND owner_user_id IS NOT NULL LOOP
+           PERFORM public.emit_notification_v1(v_p.owner_user_id,v_p.id,'tournament.match.rescheduled',
+           'Match rescheduled — previous tournament final','The match was moved to allow completion of the previous tournament final and travel.',
+           '/game/calendar?tab=tournament-calendar',jsonb_build_object('match_id',m.id,'competition_id',m.competition_id),
+           'final-priority-move:'||m.id::text||':'||v_p.id::text);
+         END LOOP;
+       END IF;
+     END LOOP;
+   END LOOP;
+ END LOOP;
+ EXCEPTION WHEN SQLSTATE 'PZ001' THEN
+   DELETE FROM ace_doubles_review_private.priority_inflight_v1 WHERE match_id=p_final; RETURN false;
+ END;
+ DELETE FROM ace_doubles_review_private.priority_inflight_v1 WHERE match_id=p_final;
+ RETURN true;
+END;
+$;
+REVOKE ALL ON FUNCTION ace_doubles_review_private.priority_successor_v1(uuid),
+ ace_doubles_review_private.priority_move_v1(uuid,bigint,uuid,integer),
+ ace_doubles_review_private.priority_withdraw_v1(uuid,uuid[]),
+ ace_doubles_review_private.final_priority_v1(uuid,bigint,bigint) FROM PUBLIC,anon,authenticated;
+
 CREATE OR REPLACE FUNCTION public.schedule_doubles_match_v1(p_match_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -72,12 +342,14 @@ declare
   v_earliest_abs integer;v_search_end integer;v_floor integer;v_feeder_day integer;v_event_start integer;v_event_end integer;
   v_week integer;v_day integer;v_base integer;v_duration integer;v_recovery integer;v_courts integer;
   v_slots smallint[];v_slot integer;v_court integer;v_player uuid;v_players uuid[];v_conflict boolean;v_surface text;
-  v_game_minute bigint:=public.current_game_second_v1()/60;
+  v_game_minute bigint:=public.current_game_second_v1()/60; v_final boolean;
   t1 public.tournament_doubles_teams%rowtype;t2 public.tournament_doubles_teams%rowtype;
 begin
   PERFORM pg_advisory_xact_lock(171106,20261117);
   select * into m from public.tournament_doubles_matches where id=p_match_id for update;
   if m.id is null then return jsonb_build_object('status','missing'); end if;
+  if exists(select 1 from ace_doubles_review_private.priority_inflight_v1 where match_id=m.id) then return jsonb_build_object('status','priority_inflight'); end if;
+  v_final:=m.round_number=ceil(log(2::numeric,m.bracket_size::numeric))::int;
   if m.status<>'scheduled' or m.team1_id is null or m.team2_id is null then return jsonb_build_object('status','not_ready'); end if;
   select * into t1 from public.tournament_doubles_teams where id=m.team1_id;
   select * into t2 from public.tournament_doubles_teams where id=m.team2_id;
@@ -115,7 +387,7 @@ begin
     order by case when d=v_preferred_abs then 0 when d<v_preferred_abs then 1 else 2 end,
              case when d<v_preferred_abs then -d else d end
   loop
-    if v_abs>v_end_abs and exists(select 1 from unnest(v_players) p
+    if v_abs>v_end_abs and not v_final and exists(select 1 from unnest(v_players) p
        where not ace_doubles_review_private.doubles_extension_safe_v2(p,m.competition_id,v_abs)) then continue; end if;
     v_week:=floor((v_abs-v_base)::numeric/7)::integer+1;v_day:=mod(v_abs-v_base,7)+1;
     if v_week<1 or v_day not between 1 and 7 then continue; end if;
@@ -139,6 +411,10 @@ begin
             and v_slot < dm.scheduled_start_minute+15+coalesce(dm.actual_duration_minutes,dm.estimated_duration_minutes,v_duration)
             and dm.scheduled_start_minute < v_slot+v_duration+15
         ) then continue; end if;
+        BEGIN
+        if v_final and v_abs>=v_end_abs-1 then
+          if not ace_doubles_review_private.final_priority_v1(m.id,v_abs::bigint*1440+v_slot,v_abs::bigint*1440+v_slot+v_duration) then raise SQLSTATE 'PZ001'; end if;
+        end if;
         v_conflict:=false;
         foreach v_player in array v_players loop
           if public.player_match_count_on_game_day_v1(v_player,v_season,v_week,v_day,m.id)>=2
@@ -153,6 +429,9 @@ begin
           where id=m.id;
           return jsonb_build_object('status','scheduled','season_week',v_week,'day',v_day,'start_minute',v_slot,'court_number',v_court);
         end if;
+        raise SQLSTATE 'PZ001';
+        EXCEPTION WHEN SQLSTATE 'PZ001' THEN NULL;
+        END;
       end loop;
     end loop;
   end loop;
@@ -193,7 +472,7 @@ BEGIN
  END LOOP;
 
  FOR m IN
-   SELECT dm.id,dm.competition_id,dm.round_number,dm.scheduled_season_week,dm.scheduled_day,
+   SELECT dm.id,dm.competition_id,dm.round_number,dm.bracket_size,dm.scheduled_season_week,dm.scheduled_day,
           dm.scheduled_start_minute,dm.court_number,
           coalesce(dm.estimated_duration_minutes,105) duration_minutes,
           ed.season_number,
@@ -223,7 +502,7 @@ BEGIN
       OR (m.round_number NOT IN (101,102) AND (v_window.earliest_start IS NULL
            OR v_booked_day NOT BETWEEN v_window.earliest_start AND least(v_window.normal_end+2,(m.season_number-1)*366+2+52*7-1)
            OR (v_feeder_day IS NOT NULL AND v_booked_day<=v_feeder_day)
-           OR (v_booked_day>v_window.normal_end AND EXISTS(SELECT 1 FROM unnest(v_players) pid
+           OR (v_booked_day>v_window.normal_end AND m.round_number<>ceil(log(2::numeric,m.bracket_size::numeric))::int AND EXISTS(SELECT 1 FROM unnest(v_players) pid
               WHERE NOT ace_doubles_review_private.doubles_extension_safe_v2(pid,m.competition_id,v_booked_day))))) THEN
      UPDATE public.tournament_doubles_matches SET scheduled_start_minute=NULL,court_number=NULL,schedule_reason='conflict_pending',updated_at=now() WHERE id=m.id AND status='scheduled';
      v_result:=public.schedule_doubles_match_v1(m.id);
@@ -245,6 +524,11 @@ BEGIN
    END IF;
 
    v_conflict:=false;
+   IF m.round_number=ceil(log(2::numeric,m.bracket_size::numeric))::int AND v_booked_day>=v_window.normal_end-1 THEN
+     IF NOT ace_doubles_review_private.final_priority_v1(m.id,v_now/60,v_now/60+m.duration_minutes) THEN
+       v_held:=v_held+1; CONTINUE;
+     END IF;
+   END IF;
    FOREACH v_player IN ARRAY v_players LOOP
      IF v_player IS NULL THEN CONTINUE; END IF;
      IF public.player_match_count_on_game_day_v1(v_player,m.season_number,m.scheduled_season_week,m.scheduled_day,m.id)>=2 OR public.player_match_slot_conflict_v1(
@@ -506,3 +790,27 @@ union all
 select * from national;
 $function$
 ;
+
+CREATE FUNCTION ace_doubles_review_private.priority_after_settlement_v1()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO public,pg_temp AS $$
+DECLARE f record; v_ok boolean:=false;
+BEGIN
+ IF NOT NEW.settled OR NEW.settled_game_second IS NULL THEN RETURN NEW; END IF;
+ IF TG_OP='UPDATE' AND OLD.settled THEN RETURN NEW; END IF;
+ SELECT * INTO f FROM ace_doubles_review_private.priority_fixtures_v1 WHERE id=NEW.match_id AND doubles;
+ IF f.id IS NULL OR f.round_number<>ceil(log(2::numeric,f.bracket_size::numeric))::int THEN RETURN NEW; END IF;
+ BEGIN
+ v_ok:=ace_doubles_review_private.final_priority_v1(f.id,f.abs_day::bigint*1440+coalesce(f.scheduled_start_minute,600),NEW.settled_game_second/60);
+ EXCEPTION WHEN OTHERS THEN v_ok:=false;
+ END;
+ IF NOT v_ok THEN
+   PERFORM public.raise_system_incident_v1('process:tennis-match-scheduling','high','Final priority travel unresolved',
+   'A settled doubles final requires review of the next tournament itinerary.',
+   'business:final-priority:'||f.id::text,jsonb_build_object('match_id',f.id,'competition_id',f.competition_id));
+ END IF;
+ RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION ace_doubles_review_private.priority_after_settlement_v1() FROM PUBLIC,anon,authenticated;
+CREATE TRIGGER priority_after_settlement_v1 AFTER INSERT OR UPDATE OF settled ON ace_doubles_review_private.archives
+FOR EACH ROW EXECUTE FUNCTION ace_doubles_review_private.priority_after_settlement_v1();
