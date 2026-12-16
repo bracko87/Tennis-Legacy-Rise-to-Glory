@@ -58,6 +58,8 @@ jobs:
         run: node --test tests/matchReplayHealthAndGrandSlamDraw.test.mjs
       - name: Verify due rankings are published before tournament incident checks
         run: node --test tests/tournamentRankingEarlyPublication.test.mjs
+      - name: Verify own-rank pagination and decorative accent cleanup
+        run: node --test tests/rankingPaginationAndAccentCleanup.test.mjs
       - name: Verify new human ranking starts at the bottom with no seeded sponsor windfall
         run: node --test tests/newHumanRankingStartsLast.test.mjs
       - name: Verify Stripe subscription period ends display correctly for paid Premium

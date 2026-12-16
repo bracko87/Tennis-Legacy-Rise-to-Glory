@@ -835,7 +835,7 @@ a.tlg-tour-result-link:focus-visible { outline: 2px solid #1979b4; outline-offse
 }
 /* Ranking protection reads as a single restrained status strip rather than a large banner. */
 .tlg-overview-ranking-protection-head{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:16px;padding:14px 20px 14px 23px;background:#fff}
-.tlg-overview-ranking-protection-head::before{content:'';position:absolute;inset:14px auto 14px 0;width:3px;border-radius:0 3px 3px 0;background:#4185b3}
+
 .tlg-overview-ranking-protection-copy{min-width:0}
 .tlg-overview-ranking-protection-toggle{background:#f5f9fc;min-height:34px;padding:7px 12px;white-space:nowrap;justify-self:end}
 .tlg-overview-ranking-protection.is-open .tlg-overview-ranking-protection-head{border-bottom:1px solid #e3ebf2}

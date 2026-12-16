@@ -384,10 +384,10 @@
 
 /* Distinguish disciplines without replacing the match-state colours. */
 .tlg-calendar-day-doubles-discipline {
-  box-shadow: inset 3px 0 #31916c;
+  box-shadow: inset 0 0 0 1px #31916c;
 }
 .tlg-calendar-day-both-disciplines {
-  box-shadow: inset 3px 0 #7954a8;
+  box-shadow: inset 0 0 0 1px #7954a8;
 }
 /* Keep all same-day competitions visible rather than clipping the fifth row.
    Existing day minimum heights and travel controls still apply. */

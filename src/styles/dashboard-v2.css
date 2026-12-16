@@ -199,7 +199,7 @@
   color: #f6fbff;
   background: linear-gradient(90deg, rgba(10, 111, 200, 0.28), rgba(7, 40, 70, 0.72));
   border-color: rgba(75, 173, 242, 0.16);
-  box-shadow: inset 3px 0 #32a7f6;
+  
 }
 
 .tlg-v2-nav-icon {
@@ -259,9 +259,7 @@
   padding: 7px;
 }
 
-.tlg-v2-sidebar-collapsed .tlg-v2-nav-link-active {
-  box-shadow: inset 2px 0 #32a7f6;
-}
+
 
 .tlg-v2-sidebar-footer {
   padding: 12px;

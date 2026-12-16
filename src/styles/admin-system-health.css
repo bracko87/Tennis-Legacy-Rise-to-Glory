@@ -451,7 +451,7 @@
 }
 
 .incident-card.unread {
-  box-shadow: inset 3px 0 0 #0b6fc8;
+  background: #f0f7fc;
 }
 
 .incident-card .topline {
@@ -956,7 +956,7 @@
 }
 
 .tlg-tournament-ops-row.has-problem {
-  box-shadow: inset 3px 0 0 #c94b4b;
+  background: #fff3f3;
 }
 
 .tlg-tournament-ops-row .tournament,

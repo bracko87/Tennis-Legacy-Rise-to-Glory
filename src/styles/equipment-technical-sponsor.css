@@ -75,7 +75,7 @@
 .tlg-technical-inline-alert{margin:14px 18px 0}
 .tlg-technical-contract-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:16px 18px 18px;border-bottom:1px solid #e5ebef;background:#f8fbfd}
 .tlg-technical-contract-slot{display:grid;align-content:start;gap:12px;min-width:0;padding:15px;border:1px solid #dce6ed;border-radius:12px;background:#fff;box-shadow:0 4px 15px rgba(25,55,76,.035)}
-.tlg-technical-contract-slot.active{border-color:#b9dcef;box-shadow:inset 0 3px 0 #1884bf,0 5px 16px rgba(24,92,130,.06)}
+.tlg-technical-contract-slot.active{border-color:#b9dcef;box-shadow:0 5px 16px rgba(24,92,130,.06)}
 .tlg-technical-contract-slot-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .tlg-technical-contract-slot-head span{color:#1675b7;font-size:.53rem;font-weight:850;letter-spacing:.08em}
 .tlg-technical-contract-slot-head b{padding:4px 7px;border-radius:999px;color:#647b8c;background:#edf3f6;font-size:.48rem;white-space:nowrap}
@@ -106,7 +106,7 @@
 .tlg-technical-brand-pool{margin-top:16px}
 
 /* Sponsor pricing in the marketplace */
-.tlg-equipment-market-card-v2.sponsor-priced{border-color:#b7d9eb;box-shadow:inset 0 3px 0 #1884bf,0 5px 17px rgba(24,92,130,.07)}
+.tlg-equipment-market-card-v2.sponsor-priced{border-color:#b7d9eb;box-shadow:0 5px 17px rgba(24,92,130,.07)}
 .tlg-equipment-sponsor-price-badge{margin:9px 17px 0;padding:6px 8px;border:1px solid #c9e4f2;border-radius:7px;color:#0f6fa8;background:#eff9fd;font-size:.53rem;font-weight:800}
 .tlg-equipment-list-price{display:inline-block!important;margin:0 7px 2px 0!important;color:#8394a1!important;font-size:.54rem!important;text-decoration:line-through}
 .tlg-equipment-detail-price .tlg-equipment-list-price{padding-bottom:3px}
@@ -147,7 +147,7 @@
 
 
 /* Discount-only technical sponsor marketplace presentation */
-.tlg-equipment-market-card-v2.sponsor-priced{border-color:#a9d8bd;box-shadow:inset 0 3px 0 #2f9a68,0 7px 20px rgba(32,118,77,.09)}
+.tlg-equipment-market-card-v2.sponsor-priced{border-color:#a9d8bd;box-shadow:0 7px 20px rgba(32,118,77,.09)}
 .tlg-equipment-sponsor-price-badge{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 17px 0;padding:8px 10px;border:1px solid #efbbbb;border-radius:8px;color:#9d3434;background:#fff2f2;font-size:.56rem;font-weight:850;letter-spacing:.02em}
 .tlg-equipment-sponsor-price-badge strong{font-size:.55rem;letter-spacing:.07em}
 .tlg-equipment-sponsor-price-badge span{font-size:.68rem;font-weight:900;white-space:nowrap}

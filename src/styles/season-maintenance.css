@@ -49,7 +49,7 @@
 .tlg-season-maintenance-timing strong { display: block; line-height: 1.45; font-size: 15px; }
 .tlg-season-maintenance-timing small { color: #65798a; line-height: 1.6; display: block; margin-top: 6px; }
 .tlg-season-maintenance-note {
-  padding: 12px 15px; background: #fff9e9; border-left: 3px solid #dcad44;
+  padding: 12px 15px; background: #fff9e9; 
   margin: 15px 0 0; border-radius: 6px; font-size: 13px; line-height: 1.65;
 }
 .tlg-season-maintenance-reassurance {

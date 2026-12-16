@@ -364,7 +364,7 @@ body {
 .tlg-birthday-panel-heading > span { width: 36px; height: 36px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; color: #79c8ff; background: rgba(17, 96, 169, .13); }
 .tlg-birthday-panel-heading h3 { color: #dfeefb; font-size: .82rem; font-weight: 750; }
 .tlg-birthday-panel-heading p { margin-top: .2rem; color: #6f879d; font-size: .72rem; line-height: 1.48; }
-.tlg-birthday-warning { margin: .8rem 0; padding: .62rem .75rem; border-left: 2px solid #2389da; background: rgba(17, 101, 178, .08); color: #86a4bf; font-size: .7rem; }
+.tlg-birthday-warning { margin: .8rem 0; padding: .62rem .75rem;  background: rgba(17, 101, 178, .08); color: #86a4bf; font-size: .7rem; }
 .tlg-birthday-fields { display: grid; grid-template-columns: 1.25fr .8fr 1fr; gap: .55rem; }
 .tlg-auth-status { display: flex; gap: .65rem; align-items: flex-start; padding: .78rem .85rem; border-radius: 11px; font-size: .76rem; line-height: 1.45; }
 .tlg-auth-status-information { color: #bad9f2; background: rgba(28, 109, 177, .11); border: 1px solid rgba(70, 158, 229, .17); }
@@ -487,7 +487,7 @@ body {
 }
 .tlg-sidebar-nav-link:hover { color: #d5e8f8; background: rgba(16, 54, 87, .28); }
 .tlg-sidebar-nav-link > span:first-child { background: rgba(10, 30, 50, .8) !important; color: #7999b5 !important; border: 1px solid rgba(112, 163, 205, .07); }
-.tlg-sidebar-nav-link-active { color: #eaf6ff !important; background: linear-gradient(90deg, rgba(13, 93, 164, .34), rgba(7, 43, 76, .18)) !important; box-shadow: inset 2px 0 #2798e8; }
+.tlg-sidebar-nav-link-active { color: #eaf6ff !important; background: linear-gradient(90deg, rgba(13, 93, 164, .34), rgba(7, 43, 76, .18)) !important;  }
 .tlg-sidebar-nav-link-active > span:first-child { color: #6cc5ff !important; background: rgba(13, 94, 165, .24) !important; border-color: rgba(82, 172, 237, .16) !important; }
 .tlg-game-main { flex: 1; min-width: 0; }
 .tlg-game-main-inner { width: min(1420px, calc(100% - 44px)); margin: 0 auto; padding: 2rem 0 3.2rem; }

@@ -92,11 +92,11 @@
 }
 
 .tlg-detail-day-plan-qualification {
-  box-shadow: inset 3px 0 0 #6baedf;
+  box-shadow: inset 0 0 0 1px #6baedf;
 }
 
 .tlg-detail-day-plan-main {
-  box-shadow: inset 3px 0 0 #0b6fc8;
+  box-shadow: inset 0 0 0 1px #0b6fc8;
 }
 
 .tlg-detail-day-plan-rest,

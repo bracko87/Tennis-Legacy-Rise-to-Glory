@@ -743,7 +743,7 @@ button {
 }
 
 .tlg-marketing-language-menu button.active {
-  box-shadow: inset 2px 0 0 #4aa7f1;
+  background: rgba(74, 167, 241, .14);
 }
 
 .tlg-marketing-language-menu button small {
@@ -3930,8 +3930,7 @@ select.tlg-input {
   margin: 13px 0 16px;
   padding: 10px 11px;
 
-  border-left:
-    3px solid var(--tlg-blue-light);
+  
 
   color: #536d86;
   background:

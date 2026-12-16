@@ -8,6 +8,7 @@ import CountryFlag from '../../components/common/CountryFlag'
 import GameLayout from '../../components/layout/GameLayout'
 import { useLocalization } from '../../i18n/LocalizationProvider'
 import { supabase } from '../../lib/supabase'
+import { PAGE_SIZE, pageFromSearch, resolveDefaultRankingPage } from '../../lib/rankingPagination.mjs'
 import '../../styles/rankings-live.css'
 import '../../styles/shared-segmented-tabs.css'
 
@@ -58,14 +59,6 @@ interface RankingPaginationProps {
   placement?: 'top' | 'bottom'
   onPrevious: () => void
   onNext: () => void
-}
-
-const PAGE_SIZE = 50
-
-function pageFromSearch(value: string | null) {
-  if (!value) return 0
-  const parsed = Number.parseInt(value, 10)
-  return Number.isInteger(parsed) && parsed > 0 ? parsed - 1 : 0
 }
 
 type RankingDiscipline = 'singles' | 'doubles'
@@ -152,7 +145,9 @@ export default function RankingsPage() {
   const world = player?.world ?? 'ATP'
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
-  const page = pageFromSearch(searchParams.get('page'))
+  const requestedPage = pageFromSearch(searchParams.get('page'))
+  const page = requestedPage ?? 0
+  const playerId = player?.id
   const discipline: RankingDiscipline = searchParams.get('discipline') === 'doubles' ? 'doubles' : 'singles'
   const [rows, setRows] = useState<RankingRow[]>([])
   const [rankingProtection, setRankingProtection] = useState<RankingProtectionResponse | null>(null)
@@ -166,7 +161,7 @@ export default function RankingsPage() {
   const returnScrollKey = returnState?.rankingReturnScrollKey ?? null
   const returnPath = `${location.pathname}${location.search}${location.hash}`
 
-  const loadRankings = useCallback(async () => {
+  const loadRankings = useCallback(async (signal: AbortSignal) => {
     setLoading(true)
     setError(null)
 
@@ -176,16 +171,18 @@ export default function RankingsPage() {
           p_world: world,
           p_offset: page * PAGE_SIZE,
           p_limit: PAGE_SIZE,
-        })
+        }).abortSignal(signal)
         : supabase.rpc('get_world_rankings_v3', {
           p_world: world,
           p_offset: page * PAGE_SIZE,
           p_limit: PAGE_SIZE,
-        }),
+        }).abortSignal(signal),
       discipline === 'doubles'
-        ? supabase.rpc('get_premium_doubles_ranking_protection_v1')
-        : supabase.rpc('get_premium_ranking_protection_v1'),
+        ? supabase.rpc('get_premium_doubles_ranking_protection_v1').abortSignal(signal)
+        : supabase.rpc('get_premium_ranking_protection_v1').abortSignal(signal),
     ])
+
+    if (signal.aborted) return
 
     if (rankingResponse.error) {
       setError(rankingResponse.error.message)
@@ -204,6 +201,7 @@ export default function RankingsPage() {
   }, [discipline, page, world])
 
   const setDiscipline = useCallback((nextDiscipline: RankingDiscipline) => {
+    if (nextDiscipline === discipline) return
     setRankingProtectionOpen(false)
     setSearchParams((current) => {
       const next = new URLSearchParams(current)
@@ -212,14 +210,14 @@ export default function RankingsPage() {
       else next.set('discipline', 'doubles')
       return next
     })
-  }, [setSearchParams])
+  }, [discipline, setSearchParams])
 
   const goToPage = useCallback((nextPage: number) => {
     const safePage = Math.max(0, nextPage)
     setSearchParams((current) => {
       const next = new URLSearchParams(current)
-      if (safePage === 0) next.delete('page')
-      else next.set('page', String(safePage + 1))
+      // Page 1 is explicit too; otherwise it would jump back to the user's rank.
+      next.set('page', String(safePage + 1))
       return next
     })
   }, [setSearchParams])
@@ -235,8 +233,54 @@ export default function RankingsPage() {
   }, [setSearchParams, world])
 
   useEffect(() => {
-    void loadRankings()
-  }, [loadRankings])
+    const controller = new AbortController()
+    const { signal } = controller
+    // An explicit URL page (including page 1) always wins over auto-positioning.
+    if (requestedPage !== null) {
+      void loadRankings(signal)
+      return () => controller.abort()
+    }
+
+    setLoading(true)
+    setError(null)
+    async function openOwnRankingPage() {
+      if (!playerId) return
+      let defaultPage = 0
+      try {
+        defaultPage = await resolveDefaultRankingPage({
+          playerId,
+          discipline,
+          signal,
+          fetchSinglesRank: async () => {
+            const response = await supabase.rpc('get_player_profile_v2', { p_player_id: playerId }).abortSignal(signal)
+            if (response.error) throw response.error
+            const row = Array.isArray(response.data) ? response.data[0] : response.data
+            return row?.rank_position
+          },
+          fetchRows: async (offset: number, limit: number) => {
+            const response = await supabase.rpc(
+              discipline === 'doubles' ? 'get_world_doubles_rankings_v1' : 'get_world_rankings_v3',
+              { p_world: world, p_offset: offset, p_limit: limit },
+            ).select('player_id,rank_position').abortSignal(signal)
+            if (response.error) throw response.error
+            return response.data ?? []
+          },
+        })
+      } catch (reason) {
+        if (signal.aborted) return
+        // If the rank lookup fails, the ordinary list remains available.
+        console.warn('Unable to locate own ranking; opening page one.', reason)
+      }
+      if (signal.aborted) return
+      setSearchParams((current) => {
+        const next = new URLSearchParams(current)
+        next.set('page', String(defaultPage + 1))
+        return next
+      }, { replace: true, state: location.state })
+    }
+    void openOwnRankingPage()
+    return () => controller.abort()
+  }, [discipline, loadRankings, location.state, playerId, requestedPage, setSearchParams, world])
 
   useEffect(() => {
     if (loading || !returnPlayerId) return

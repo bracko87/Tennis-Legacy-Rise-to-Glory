@@ -738,7 +738,7 @@
 .nt-fixture-list button.active {
   border-color: #a9d2ec;
   background: #eef7fd;
-  box-shadow: inset 3px 0 #1681c4;
+  
 }
 .nt-fixture-list button > span { display: grid; gap: 2px; }
 .nt-fixture-list button small { color: #7d8f9e; }
@@ -2261,7 +2261,7 @@
 .nt-election-phase.active {
   border-color: #9fc9e4;
   background: #eef7fd;
-  box-shadow: inset 3px 0 #1681c4;
+  ;
 }
 
 .nt-election-phase.active .nt-election-phase-number {

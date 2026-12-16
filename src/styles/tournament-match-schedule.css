@@ -22,7 +22,7 @@
 .tlg-match-schedule-row.travel_accommodation .note{color:#966d1d;font-weight:800}
 .tlg-match-schedule-row.travel_risk{background:#fff4f2}
 .tlg-match-schedule-row.travel_risk .note{color:#b84d42;font-weight:850}
-.tlg-match-schedule-row.status-in_progress{box-shadow:inset 3px 0 0 #d74b43}
+.tlg-match-schedule-row.status-in_progress{background:#fff3f2}
 .tlg-match-schedule-row .replay-action{min-height:28px;margin:6px 8px;padding:0 8px;border:1px solid #d4e1e9;border-radius:7px;background:#fff;color:#48677d;font-size:.55rem;font-weight:820;cursor:pointer}
 .tlg-match-schedule-row .replay-action.in_progress{border-color:#e5aaa5;background:#fff3f2;color:#b8423b}
 .tlg-match-schedule-row .replay-action.completed{border-color:#b9dccf;background:#f1faf6;color:#28745b}
@@ -75,7 +75,7 @@
   }
 
   .tlg-detail-page .tlg-match-schedule-mobile-card.status-in_progress {
-    box-shadow: inset 3px 0 0 #d74b43;
+    background: #fff3f2;
   }
 
   .tlg-detail-page .tlg-match-schedule-mobile-card.travel_accommodation {

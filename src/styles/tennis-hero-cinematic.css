@@ -423,19 +423,7 @@
   color: transparent;
 }
 
-.tlg-home-main .tlg-hero .tlg-hero-title strong::after {
-  content: "";
-  position: absolute;
-  pointer-events: none;
-  left: 1%;
-  right: 1%;
-  bottom: -11px;
-  height: 13px;
-  border-top: 3px solid #7ad2ff;
-  border-radius: 50% 48% 0 0;
-  transform: rotate(-1.5deg);
-  filter: drop-shadow(0 1px 7px rgba(119, 209, 255, .34));
-}
+
 
 .tlg-home-main .tlg-hero .tlg-hero-description {
   max-width: 560px;

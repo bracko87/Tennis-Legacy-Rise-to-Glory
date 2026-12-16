@@ -27,7 +27,7 @@
 .tlg-applicant-field-head strong{color:#274960;font-size:.68rem}
 .tlg-applicant-field-head p{max-width:620px;margin:0;color:#718797;font-size:.56rem;line-height:1.4;text-align:right}
 .tlg-applicant-scroll{max-height:310px;overflow-y:auto;overscroll-behavior:contain}
-.tlg-applicant-group>header{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 10px;border-top:2px solid #8dbbd9;border-bottom:1px solid #dfe8ee;background:#f5faff}
+.tlg-applicant-group>header{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 10px;border-bottom:1px solid #dfe8ee;background:#f5faff}
 .tlg-applicant-group:first-child>header{border-top:0}
 .tlg-applicant-group.qualification>header{border-top-color:#d6a13a;background:#fff9ec}
 .tlg-applicant-group.outside>header{border-top-color:#bdc9d1;background:#f8fafb}
@@ -39,7 +39,7 @@
 .tlg-applicant-row>strong{min-width:0;overflow:hidden;color:#294b62;font-size:.6rem;text-overflow:ellipsis;white-space:nowrap}
 .tlg-applicant-row>span{text-align:right;color:#627e91}
 .tlg-applicant-row>small{text-align:right;color:#7d909d;text-transform:capitalize}
-.tlg-applicant-row.is-user{background:#eef7fd;box-shadow:inset 3px 0 0 #0b6fc8}
+.tlg-applicant-row.is-user{background:#eef7fd;}
 .tlg-applicant-row.is-user>strong{color:#0b609a}
 
 /* Main Draw / Qualification remains available after draw publication. */
@@ -74,7 +74,7 @@
 .tlg-match-schedule-day-tabs button span{font-size:.57rem!important;font-weight:850!important;letter-spacing:.04em!important}
 .tlg-match-schedule-day-tabs button strong{font-size:.64rem!important;color:#365a72!important}
 .tlg-match-schedule-day-tabs button small{font-size:.55rem!important;color:#7c909e!important}
-.tlg-match-schedule-day-tabs button.active{border-bottom:2px solid #0b6fc8!important;color:#0b6fc8!important}
+.tlg-match-schedule-day-tabs button.active{background:#eef7fd!important;color:#0b6fc8!important}
 .tlg-match-schedule-day-tabs button.active span,.tlg-match-schedule-day-tabs button.active strong,.tlg-match-schedule-day-tabs button.active small{color:#0b6fc8!important}
 
 /* Tournament preparation must sit above both the fixed header and fixed game footer. */

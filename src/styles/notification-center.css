@@ -157,11 +157,11 @@
 
 .tlg-notification-item.expanded {
   background: #fbfdff;
-  box-shadow: inset 3px 0 0 #1886ce;
+  
 }
 
 .tlg-notification-item.severity-warning.expanded {
-  box-shadow: inset 3px 0 0 #d08b30;
+  background: #fffaf1;
 }
 
 .tlg-notification-item.severity-error {
@@ -169,7 +169,7 @@
 }
 
 .tlg-notification-item.severity-error.expanded {
-  box-shadow: inset 3px 0 0 #c94c4c;
+  background: #fff4f3;
 }
 
 .tlg-notification-status {

@@ -20,6 +20,11 @@ These repository instructions are the **source of truth for every coding assista
 - **Do not disable monitoring or Control Centre push:** `tennis-system-health-watchdog-v1` (job 27) remains active; the `gcc_direct_system_issue_push_v1` trigger on `public.system_incidents` remains enabled and delegates to `control_center_private.gcc_notify_new_system_incident_v1()`. Other transactional/gameplay email flows, including `tennis-birthday-email-dispatch-v1`, were deliberately left intact.
 - The independent underlying watchdog incident reported `connection failed` and remains to be diagnosed; turning off email is not a claim that the health issue is fixed. A future code release must preserve these owner-selected channels and avoid recreating incident-email schedules.
 
+## Permanent visual design rule (2026-12-16)
+
+- Do not use decorative horizontal or vertical accent lines, one-sided colored borders, inset edge bars or short rules under headings on any game screen. Use spacing, restrained background colors, regular typography, visible state labels and uniform borders instead.
+- Preserve real tennis-court markings, illustrations, charts, progress indicators, functional table separators, accessible focus outlines and necessary game-state distinctions. Replace accent bars used to indicate a state with an equivalent surface, label or uniform border; do not make current, selected, warning or live states indistinguishable.
+
 ## Validation and release safeguards
 
 - Preserve all existing game features and premium modules. Continue critical checks: `npm run check:pt`, `npm run check:preferences`, `npm run check:seo`, `npm run build`, and the CPX Earn Free Coins assertion in CI.
