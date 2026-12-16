@@ -1,6 +1,6 @@
 # Unfinished final priority over next tournament — agreed 2026-12-16
 
-## Required behavior (pending automated integration)
+## Required behavior
 
 1. Complete a pending tournament final before the player starts another tournament. Keep the final's participants, bracket, scoring, rewards and fatigue accounting unchanged.
 2. First search for a valid final slot in the existing tournament window or approved exceptional extension. Check actual completion, rest, daily limits, courts, medical availability, and the next tournament's earliest playable match.
@@ -26,4 +26,12 @@
 - Confirm an already-started match is never reverted, and withdrawal is idempotent and gives the correct opponent progression without duplicate points/prize/fatigue.
 - Verify result settlement, player schedules/travel, ranking contribution and prize ledger, and incident reconciliation in staging before production activation.
 
-The previous weekly doubles scheduling migration and tests are a separate candidate. This document records the newly approved priority rule; the automatic cross-tournament delay/withdrawal orchestrator still needs implementation and end-to-end testing. No Netlify deployment.
+## Implementation status — release candidate, not deployed
+
+The weekly scheduling candidate now includes a private final-priority orchestrator. It evaluates late doubles finals, uses the game's estimated travel time plus 180 minutes of recovery, and checks published matches in the following event. It can postpone the affected fixture and its dependent feeder path by at most one day per match (recorded against the original day), or use the existing singles travel-no-show and doubles team-withdrawal outcomes. It guards later match starts while an earlier final remains unfinished and rechecks on actual final settlement. Schedule and withdrawal decisions share the existing scheduler lock. Failed scheduling attempts roll back their related next-event edits.
+
+The isolated SQL workflow tests fixture scheduling, the daily limit, rest, Grand Slam windows, qualification retention, the Rosario-like qualifier/feeder move, travel withdrawal, notification deduplication, doubles partner withdrawal and actual overrun. It uses stubbed notification/incident handlers and a stubbed doubles worker, not a full production match engine. It does not prove live prize, ranking, equipment, fatigue, injury, travel, alternate or bracket side effects.
+
+Safety boundaries: unmaterialized entries, legacy doubles qualification feeder mappings, hard national/training commitments, both sides blocked, a started match, or an already-prepared singles simulation that cannot safely be withdrawn remain operator-review cases rather than fabricated results. The start gate prevents the later match from starting while the earlier final is pending. A settled final that cannot reconcile the later event raises an incident; the check must be verified against a full staging schema before activation. The policy is for doubles finals; other finals are not changed.
+
+No production migration, main branch merge or Netlify deployment. Full-schema staging validation and release review remain required.
