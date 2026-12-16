@@ -536,10 +536,11 @@ BEGIN
      CONTINUE;
    END IF;
 
+   BEGIN
    v_conflict:=false;
    IF m.round_number=ceil(log(2::numeric,m.bracket_size::numeric))::int AND v_booked_day>=v_window.normal_end-1 THEN
      IF NOT ace_doubles_review_private.final_priority_v1(m.id,v_now/60,v_now/60+m.duration_minutes) THEN
-       v_held:=v_held+1; CONTINUE;
+       RAISE SQLSTATE 'PZ002';
      END IF;
    END IF;
    FOREACH v_player IN ARRAY v_players LOOP
@@ -591,6 +592,10 @@ BEGIN
       ) INTO v_conflict;
    END IF;
 
+   IF v_conflict THEN RAISE SQLSTATE 'PZ001'; END IF;
+   EXCEPTION WHEN SQLSTATE 'PZ001' THEN v_conflict:=true;
+   WHEN SQLSTATE 'PZ002' THEN v_held:=v_held+1; CONTINUE;
+   END;
    IF v_conflict THEN
      UPDATE public.tournament_doubles_matches
        SET scheduled_start_minute=NULL,court_number=NULL,
@@ -812,6 +817,7 @@ BEGIN
  IF TG_OP='UPDATE' AND OLD.settled THEN RETURN NEW; END IF;
  SELECT * INTO f FROM ace_doubles_review_private.priority_fixtures_v1 WHERE id=NEW.match_id AND doubles;
  IF f.id IS NULL OR f.round_number<>ceil(log(2::numeric,f.bracket_size::numeric))::int THEN RETURN NEW; END IF;
+ IF EXISTS(SELECT 1 FROM public.get_competition_window_v1(f.competition_id) w WHERE NEW.settled_game_second/86400<w.end_absolute_day-1) THEN RETURN NEW; END IF;
  BEGIN
  v_ok:=ace_doubles_review_private.final_priority_v1(f.id,f.abs_day::bigint*1440+coalesce(f.scheduled_start_minute,600),NEW.settled_game_second/60);
  EXCEPTION WHEN OTHERS THEN v_ok:=false;
