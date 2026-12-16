@@ -294,3 +294,16 @@ union all
 select * from national;
 $function$
 ;
+
+-- Additional schema for the private priority candidate; notifications and incident logging are isolated stubs.
+ALTER TABLE tournament_matches ADD round_number smallint default 1,ADD match_number smallint default 1,ADD bracket_size smallint default 32,
+ ADD started_at timestamptz,ADD completed_at timestamptz,ADD updated_at timestamptz,ADD completion_reason text,ADD schedule_reason text;
+ALTER TABLE tournament_doubles_matches ADD started_at timestamptz,ADD completed_at timestamptz,ADD winner_team_id uuid,ADD completion_reason text;
+ALTER TABLE tournament_doubles_teams ADD withdrawn_at timestamptz,ADD updated_at timestamptz;
+CREATE TABLE tournament_qualifier_slots(competition_id uuid,section_number int,bracket_slot int);
+CREATE TABLE tournament_doubles_partner_invitations(competition_id uuid,status text,responded_at timestamptz,updated_at timestamptz,inviter_player_id uuid,invitee_player_id uuid);
+CREATE TABLE players(id uuid PRIMARY KEY,owner_user_id uuid);
+CREATE TABLE fixture_notices(key text PRIMARY KEY);
+CREATE FUNCTION public.emit_notification_v1(uuid,uuid,text,text,text,text,jsonb,text) RETURNS void LANGUAGE sql AS $$INSERT INTO fixture_notices VALUES($8) ON CONFLICT DO NOTHING$$;
+CREATE FUNCTION public.raise_system_incident_v1(text,text,text,text,text,jsonb) RETURNS void LANGUAGE sql AS $$INSERT INTO fixture_notices VALUES($5) ON CONFLICT DO NOTHING$$;
+CREATE FUNCTION public.travel_leg_quote_v1(text,text,float8,float8,text,text,float8,float8) RETURNS jsonb LANGUAGE sql AS $$ SELECT jsonb_build_object('estimated_hours_one_way',case when $5='Rosario' then 16.4 when $5='Impossible' then 80 else 1 end) $$;
