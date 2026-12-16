@@ -101,3 +101,196 @@ AS $function$
 $function$
 ;
 create function fixture_uuid(text) returns uuid language sql immutable as $$select md5($1)::uuid$$;
+
+CREATE OR REPLACE FUNCTION public.player_commitment_locations_v1(p_player_id uuid)
+ RETURNS TABLE(commitment_type text, reference_id text, start_absolute_day integer, end_absolute_day integer, city text, country_code text, continent text, latitude double precision, longitude double precision)
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+with camps as (
+  select
+    'training_camp'::text,
+    b.id::text,
+    b.start_absolute_day,
+    b.end_absolute_day,
+    l.city,
+    l.country_code,
+    l.continent,
+    l.latitude,
+    l.longitude
+  from public.player_training_camp_bookings b
+  join public.training_camp_programs p on p.id=b.program_id
+  join public.training_camp_locations l on l.id=p.location_id
+  where b.player_id=p_player_id
+    and b.status in ('booked','active','completed')
+), event_ids as (
+  select competition_id from public.tournament_entries where player_id=p_player_id and entry_status in ('active','eliminated','champion')
+  union
+  select competition_id from public.tournament_doubles_teams where p_player_id in (player1_id,player2_id) and status in ('active','eliminated','champion','withdrawn')
+), event_calendar as (
+  select wc.id competition_id,ed.season_number,ts.category_code,
+    coalesce(
+      (select min((ed.season_number-1)*366+2+(m.scheduled_season_week-1)*7+m.scheduled_day-1) from public.tournament_matches m where m.competition_id=wc.id and m.draw_type='main_draw'),
+      (select (ed.season_number-1)*366+2+(s.season_week-1)*7+case when s.phase='full' then tc.qualification_rounds_max when tc.main_draw_rest_day_first then 1 else 0 end
+       from public.tournament_schedule_slots s where s.tournament_edition_id=ed.id and s.phase in ('main_draw','full') order by case when s.phase='main_draw' then 0 else 1 end,s.slot_order limit 1)
+    )::integer main_start,
+    (select (ed.season_number-1)*366+2+(min(s.season_week)-1)*7+case when tc.qualification_rest_day_first then 1 else 0 end
+     from public.tournament_schedule_slots s where s.tournament_edition_id=ed.id and s.phase='qualification')::integer qual_start,
+    w.start_absolute_day event_start,w.end_absolute_day event_end,
+    ts.city,ts.country_code,public.country_continent_v1(ts.country_code) continent,ts.latitude,ts.longitude
+  from event_ids i join public.tournament_world_competitions wc on wc.id=i.competition_id
+  join public.tournament_editions ed on ed.id=wc.tournament_edition_id
+  join public.tournament_series ts on ts.id=ed.tournament_series_id
+  join public.tournament_categories tc on tc.code=ts.category_code
+  cross join lateral public.get_competition_window_v1(wc.id) w
+  where wc.status<>'canceled' and ed.status<>'canceled' and not public.is_national_team_engine_competition_v1(wc.id)
+), tournament_base as (
+  select
+    e.competition_id,
+    e.draw_type,
+    e.entry_status,
+    te.season_number,
+    ts.city,
+    ts.country_code,
+    public.country_continent_v1(ts.country_code) continent,
+    ts.latitude,
+    ts.longitude
+  from public.tournament_entries e
+  join public.tournament_world_competitions wc on wc.id=e.competition_id
+  join public.tournament_editions te on te.id=wc.tournament_edition_id
+  join public.tournament_series ts on ts.id=te.tournament_series_id
+  where e.player_id=p_player_id
+    and e.entry_status in ('active','eliminated','champion')
+    and wc.status<>'canceled'
+    and te.status<>'canceled'
+    and not public.is_national_team_engine_competition_v1(e.competition_id)
+), tournaments as (
+  select
+    'tournament'::text commitment_type,
+    tb.competition_id::text reference_id,
+    coalesce(first_player.first_day,case when tb.draw_type='main_draw' then ec.main_start end,window_dates.start_absolute_day)::integer start_absolute_day,
+    case
+      when tb.entry_status='eliminated'
+        then coalesce(elimination.elimination_absolute_day,completion.last_completed_absolute_day,first_player.first_day)::integer
+      when tb.entry_status='champion'
+        then coalesce(completion.last_completed_absolute_day,schedule_end.last_possible_day,first_player.first_day)::integer
+      else coalesce(schedule_end.last_possible_day,first_player.first_day,window_dates.end_absolute_day)::integer
+    end end_absolute_day,
+    tb.city,
+    tb.country_code,
+    tb.continent,
+    tb.latitude,
+    tb.longitude
+  from tournament_base tb
+  join event_calendar ec on ec.competition_id=tb.competition_id
+  left join lateral (
+    select min(
+      ((tb.season_number-1)*366)+2+((m.scheduled_season_week-1)*7)+(m.scheduled_day-1)
+    )::integer first_day
+    from public.tournament_matches m
+    where m.competition_id=tb.competition_id
+      and (m.player1_id=p_player_id or m.player2_id=p_player_id)
+      and m.status not in ('bye','cancelled')
+  ) first_player on true
+  left join lateral (
+    select max(
+      ((tb.season_number-1)*366)+2+((m.scheduled_season_week-1)*7)+(m.scheduled_day-1)
+    )::integer last_possible_day
+    from public.tournament_matches m
+    where m.competition_id=tb.competition_id
+      and m.draw_type=tb.draw_type
+      and m.status<>'cancelled'
+  ) schedule_end on true
+  left join lateral (
+    select max(
+      ((tb.season_number-1)*366)+2+((m.scheduled_season_week-1)*7)+(m.scheduled_day-1)
+    )::integer elimination_absolute_day
+    from public.tournament_matches m
+    where m.competition_id=tb.competition_id
+      and m.status='completed'
+      and (m.player1_id=p_player_id or m.player2_id=p_player_id)
+      and m.winner_id is not null
+      and m.winner_id<>p_player_id
+  ) elimination on true
+  left join lateral (
+    select max(
+      ((tb.season_number-1)*366)+2+((m.scheduled_season_week-1)*7)+(m.scheduled_day-1)
+    )::integer last_completed_absolute_day
+    from public.tournament_matches m
+    where m.competition_id=tb.competition_id
+      and m.status='completed'
+      and (m.player1_id=p_player_id or m.player2_id=p_player_id)
+  ) completion on true
+  left join lateral public.get_competition_window_v1(tb.competition_id) window_dates on true
+  where first_player.first_day is not null
+    or (tb.entry_status='active'
+      and window_dates.start_absolute_day is not null
+      and tb.season_number=(select season from public.get_current_game_day_internal_v1()))
+), doubles_base as (
+  select t.id,t.status,ec.*,
+    (select count(*) from public.tournament_doubles_teams a where a.competition_id=t.competition_id and a.status='active') active_count,
+    (select count(*) from public.tournament_doubles_teams a where a.competition_id=t.competition_id and a.status='active'
+       and (a.entry_strength_snapshot,a.combined_ranking_points_snapshot,-extract(epoch from a.created_at))
+        >(t.entry_strength_snapshot,t.combined_ranking_points_snapshot,-extract(epoch from t.created_at)))+
+    (select count(*) from public.tournament_doubles_teams a where a.competition_id=t.competition_id and a.status='active' and a.entry_strength_snapshot=t.entry_strength_snapshot and a.combined_ranking_points_snapshot=t.combined_ranking_points_snapshot and a.created_at=t.created_at and a.id<t.id)+1 entry_rank,
+    exists(select 1 from public.tournament_doubles_draw_publications p where p.competition_id=t.competition_id) published
+  from public.tournament_doubles_teams t join event_calendar ec on ec.competition_id=t.competition_id
+  where p_player_id in(t.player1_id,t.player2_id) and t.status in ('active','eliminated','champion','withdrawn')
+), doubles_stays as (
+  select 'tournament'::text commitment_type,d.id_competition::text reference_id,
+    coalesce(m.first_day,
+      case when not d.published and d.qual_start is not null and
+         ((d.category_code='grand_slam_2000' and d.active_count>64 and d.entry_rank>56)
+          or (d.category_code='masters_1000' and d.active_count>32 and d.entry_rank>28))
+       then d.qual_start else d.main_start end,d.event_start)::integer start_absolute_day,
+    case when d.status='active' then d.event_end else m.last_day end::integer end_absolute_day,
+    d.city,d.country_code,d.continent,d.latitude,d.longitude
+  from (select b.id,b.status,b.competition_id as id_competition,b.season_number,b.category_code,b.main_start,b.qual_start,b.event_start,b.event_end,b.city,b.country_code,b.continent,b.latitude,b.longitude,b.active_count,b.entry_rank,b.published from doubles_base b) d
+  left join lateral (
+    select min((d.season_number-1)*366+2+(m.scheduled_season_week-1)*7+m.scheduled_day-1)::integer first_day,
+           max((d.season_number-1)*366+2+(m.scheduled_season_week-1)*7+m.scheduled_day-1)::integer last_day
+    from public.tournament_doubles_matches m
+    where m.competition_id=d.id_competition and d.id in(m.team1_id,m.team2_id)
+      and (m.status in ('completed','in_progress') or (d.status='active' and m.status='scheduled'))
+  ) m on true
+  where d.status='active' or m.first_day is not null
+), combined_tournaments as (
+  select u.commitment_type,u.reference_id,min(u.start_absolute_day)::integer start_absolute_day,max(u.end_absolute_day)::integer end_absolute_day,
+         u.city,u.country_code,u.continent,u.latitude,u.longitude
+  from (select * from tournaments union all select * from doubles_stays) u
+  where u.start_absolute_day is not null and u.end_absolute_day is not null
+  group by u.commitment_type,u.reference_id,u.city,u.country_code,u.continent,u.latitude,u.longitude
+), national as (
+  select distinct on(c.source_id)
+    'national_team'::text,
+    c.source_id::text,
+    c.starts_absolute_day,
+    c.ends_absolute_day,
+    f.host_city,
+    f.host_country_code,
+    public.country_continent_v1(f.host_country_code),
+    f.host_latitude,
+    f.host_longitude
+  from public.player_calendar_commitments c
+  join public.national_team_fixtures f
+    on f.window_id=c.source_id
+   and exists(
+     select 1
+     from public.national_team_callups nc
+     where nc.fixture_id=f.id
+       and nc.player_id=p_player_id
+       and nc.status='accepted'
+   )
+  where c.player_id=p_player_id
+    and c.source_type='national_team'
+    and c.status in ('committed','completed')
+  order by c.source_id,f.tie_start_absolute_day
+)
+select * from camps
+union all
+select * from combined_tournaments
+union all
+select * from national;
+$function$
+;
