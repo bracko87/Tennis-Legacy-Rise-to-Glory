@@ -1,0 +1,27 @@
+name: Weekly doubles scheduling SQL (isolated, no deploy)
+on:
+  push:
+    branches: [fix/doubles-weekly-scheduling-20261216]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sql:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local_test_only
+          POSTGRES_DB: fixture
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      PGPASSWORD: local_test_only
+    steps:
+      - uses: actions/checkout@v4
+      - run: psql -h 127.0.0.1 -U postgres -d fixture -v ON_ERROR_STOP=1 -f tests/doubles-weekly-scheduling-fixture.sql -f supabase/migrations/20261216072000_weekly_doubles_direct_entry_recovery.sql -f tests/doubles-weekly-scheduling-smoke.sql
