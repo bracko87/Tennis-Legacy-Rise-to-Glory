@@ -75,3 +75,35 @@ DO $$ DECLARE j jsonb; BEGIN
  j:=public.process_due_doubles_matches_v1(); IF NOT EXISTS(select 1 from tournament_doubles_matches where id=fixture_uuid('final') and status='in_progress') THEN RAISE EXCEPTION 'Extended match rejected at start %',j;END IF;
 END $$;
 select 'weekly scheduling fixture passed' result;
+
+-- Final priority: after an extended final a next-day qualifier and feeder can be moved.
+UPDATE fixture_clock SET value=29*86400+18*3600;
+UPDATE tournament_doubles_matches SET status='scheduled' WHERE id=fixture_uuid('final');
+INSERT INTO tournament_series VALUES(fixture_uuid('ros'),'challenger_125','hard','Rosario','AR',0,0);
+INSERT INTO tournament_editions VALUES(fixture_uuid('re'),fixture_uuid('ros'),1,'scheduled',30,36);
+INSERT INTO tournament_world_competitions VALUES(fixture_uuid('rc'),fixture_uuid('re'),'ATP','scheduled');
+INSERT INTO tournament_schedule_slots VALUES(fixture_uuid('re'),5,'full',1);
+INSERT INTO tournament_entries VALUES(fixture_uuid('p1'),fixture_uuid('rc'),'active','qualification');
+INSERT INTO tournament_matches(id,competition_id,draw_type,round_number,match_number,bracket_size,scheduled_season_week,scheduled_day,scheduled_start_minute,court_number,estimated_duration_minutes,status,player1_id,player2_id)
+VALUES(fixture_uuid('qr1'),fixture_uuid('rc'),'qualification',1,1,16,5,1,600,1,150,'scheduled',fixture_uuid('p1'),fixture_uuid('qop')),
+(fixture_uuid('qr2'),fixture_uuid('rc'),'qualification',2,1,16,5,2,600,1,150,'scheduled',null,null);
+INSERT INTO players VALUES(fixture_uuid('qop'),fixture_uuid('owner'));
+DO $$ DECLARE j jsonb; BEGIN
+ j:=public.schedule_doubles_match_v1(fixture_uuid('final'));
+ IF j->>'status'<>'scheduled' THEN RAISE EXCEPTION 'Final priority refused %',j; END IF;
+ IF NOT EXISTS(SELECT 1 FROM tournament_matches WHERE id=fixture_uuid('qr1') AND scheduled_day=2 AND status='scheduled') THEN RAISE EXCEPTION 'Qualifier did not move'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM tournament_matches WHERE id=fixture_uuid('qr2') AND scheduled_day=2 AND scheduled_start_minute>=930) THEN RAISE EXCEPTION 'Feeder did not move safely'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM fixture_notices WHERE key='final-priority-move:'||fixture_uuid('qr1')::text||':'||fixture_uuid('qop')::text) THEN RAISE EXCEPTION 'Missing opponent notification'; END IF;
+ IF NOT ace_doubles_review_private.final_priority_v1(fixture_uuid('final'),30*1440+600,30*1440+705) THEN RAISE EXCEPTION 'Retry failed'; END IF;
+END $$;
+-- Impossible long-haul next entry: use normal travel no-show outcome, no fabricated simulation.
+DELETE FROM tournament_matches WHERE id IN (fixture_uuid('qr1'),fixture_uuid('qr2'));
+UPDATE tournament_series SET city='Impossible' WHERE id=fixture_uuid('ros');
+INSERT INTO tournament_matches(id,competition_id,draw_type,round_number,match_number,bracket_size,scheduled_season_week,scheduled_day,scheduled_start_minute,court_number,estimated_duration_minutes,status,player1_id,player2_id)
+VALUES(fixture_uuid('impossible'),fixture_uuid('rc'),'main_draw',1,1,32,5,1,600,1,150,'scheduled',fixture_uuid('p1'),fixture_uuid('qop'));
+DO $$ BEGIN
+ IF NOT ace_doubles_review_private.final_priority_v1(fixture_uuid('final'),30*1440+600,30*1440+705) THEN RAISE EXCEPTION 'Impossible entry unresolved'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM tournament_matches WHERE id=fixture_uuid('impossible') AND status='completed' AND winner_id=fixture_uuid('qop') AND completion_reason='travel_no_show') THEN RAISE EXCEPTION 'Incorrect walkover'; END IF;
+ IF EXISTS(SELECT 1 FROM tournament_match_simulations WHERE match_id=fixture_uuid('impossible')) THEN RAISE EXCEPTION 'Fabricated simulation'; END IF;
+END $$;
+SELECT 'final priority smoke passed' result;
