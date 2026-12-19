@@ -9,6 +9,15 @@ import { useLocalization } from '../../i18n/LocalizationProvider'
 import { supabase } from '../../lib/supabase'
 import '../../styles/player-inbox.css'
 
+interface OfficialMessage {
+  id: string
+  sender_label: string
+  subject: string
+  body: string
+  created_at: string
+  read_at: string | null
+}
+
 interface SupportMessage {
   delivery_id: string
   page_label: string
@@ -104,7 +113,41 @@ export default function InboxPage() {
   const { formatRealDate } = useLocalization()
   const [searchParams, setSearchParams] = useSearchParams()
   const supportSelected = searchParams.get('support') === '1'
-  const selectedId = supportSelected ? null : searchParams.get('conversation')
+  const officialSelected = searchParams.get('official') === '1'
+  const selectedId = supportSelected || officialSelected ? null : searchParams.get('conversation')
+  const [officialMessages, setOfficialMessages] = useState<OfficialMessage[]>([])
+  const [officialError, setOfficialError] = useState<string | null>(null)
+  const [officialLoading, setOfficialLoading] = useState(true)
+  const officialUnread = officialMessages.filter(item => !item.read_at).length
+  useEffect(() => {
+    let cancelled = false
+    async function loadOfficial() {
+      const { data, error } = await supabase.from('official_inbox_messages')
+        .select('id,sender_label,subject,body,created_at,read_at')
+        .order('created_at', { ascending: false })
+      if (cancelled) return
+      setOfficialLoading(false)
+      if (error) { setOfficialError(error.message); return }
+      const items = (data ?? []) as OfficialMessage[]
+      setOfficialError(null)
+      setOfficialMessages(items)
+      if (officialSelected) {
+        const ids = items.filter(item => !item.read_at).map(item => item.id)
+        if (ids.length) {
+          const readAt = new Date().toISOString()
+          const { error: readError } = await supabase.from('official_inbox_messages')
+            .update({ read_at: readAt }).in('id', ids).is('read_at', null)
+          if (cancelled) return
+          if (readError) { setOfficialError(readError.message); return }
+          setOfficialMessages(current => current.map(item => ids.includes(item.id) ? { ...item, read_at: readAt } : item))
+          window.dispatchEvent(new Event('tlg-support-inbox-changed'))
+        }
+      }
+    }
+    void loadOfficial()
+    const timer = window.setInterval(() => void loadOfficial(), 10000)
+    return () => { cancelled = true; window.clearInterval(timer) }
+  }, [officialSelected])
   const [supportMessages, setSupportMessages] = useState<SupportMessage[]>([])
   const [supportError, setSupportError] = useState<string | null>(null)
   const [supportLoading, setSupportLoading] = useState(true)
@@ -221,13 +264,18 @@ export default function InboxPage() {
         </header>
 
         <div className="tlg-inbox-layout">
-          <aside className={`tlg-inbox-sidebar ${selectedId || supportSelected ? 'tlg-inbox-sidebar-mobile-hidden' : ''}`}>
+          <aside className={`tlg-inbox-sidebar ${selectedId || supportSelected || officialSelected ? 'tlg-inbox-sidebar-mobile-hidden' : ''}`}>
             <div className="tlg-inbox-sidebar-head"><strong>{t('inbox.conversations')}</strong><span>{conversations.length}</span></div>
             <button type="button" className={`tlg-inbox-conversation ${supportSelected ? 'tlg-inbox-conversation-active' : ''}`} onClick={() => setSearchParams({ support: '1' })}>
               <span className="tlg-inbox-avatar"><Mail size={22}/></span>
               <span className="tlg-inbox-conversation-copy"><strong>{t('inbox.support.title')}</strong><small>{t('inbox.support.subtitle')}</small></span>
               {supportUnread > 0 && <span className="tlg-inbox-unread">{supportUnread}</span>}
             </button>
+            {(officialMessages.length > 0 || officialSelected) && <button type="button" className={`tlg-inbox-conversation ${officialSelected ? 'tlg-inbox-conversation-active' : ''}`} onClick={() => setSearchParams({ official: '1' })}>
+              <span className="tlg-inbox-avatar"><Mail size={22}/></span>
+              <span className="tlg-inbox-conversation-copy"><strong>Next Quest Studio</strong><small>{officialMessages[0]?.subject}</small></span>
+              {officialUnread > 0 && <span className="tlg-inbox-unread">{officialUnread}</span>}
+            </button>}
             {loadingInbox ? (
               <div className="tlg-inbox-empty">{t('inbox.loadingConversations')}</div>
             ) : conversations.length === 0 ? (
@@ -248,8 +296,25 @@ export default function InboxPage() {
             )}
           </aside>
 
-          <section className={`tlg-inbox-thread ${!selectedId && !supportSelected ? 'tlg-inbox-thread-mobile-hidden' : ''}`}>
-            {supportSelected ? (
+          <section className={`tlg-inbox-thread ${!selectedId && !supportSelected && !officialSelected ? 'tlg-inbox-thread-mobile-hidden' : ''}`}>
+            {officialSelected ? (
+              <>
+                <header className="tlg-inbox-thread-head">
+                  <button type="button" className="tlg-inbox-mobile-back" onClick={() => setSearchParams({})}><ArrowLeft size={16}/></button>
+                  <span className="tlg-inbox-avatar"><Mail size={22}/></span>
+                  <div><strong>Next Quest Studio</strong></div>
+                </header>
+                <div className="tlg-inbox-messages">
+                  {officialError ? <p role="alert" className="tlg-inbox-error">{officialError}</p> : officialLoading ? <p>{t('inbox.loadingMessages')}</p> : officialMessages.map(item => (
+                    <article key={item.id} className="tlg-support-message">
+                      <strong>{item.subject}</strong>
+                      <small>{item.sender_label} · {formatRealDate(item.created_at, { dateStyle: 'short', timeStyle: 'short' })}</small>
+                      <p className="tlg-support-body" style={{ whiteSpace: 'pre-wrap' }}>{item.body}</p>
+                    </article>
+                  ))}
+                </div>
+              </>
+            ) : supportSelected ? (
               <>
                 <header className="tlg-inbox-thread-head">
                   <button type="button" className="tlg-inbox-mobile-back" onClick={() => setSearchParams({})}><ArrowLeft size={16}/></button>
