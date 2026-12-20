@@ -1949,6 +1949,9 @@ export default {
     "invalid": "Questo link di invito non è disponibile. Reindirizzamento a Tennis Legacy…"
   },
   "commercePage": {
+    sixMonths: "6 mesi",
+    chooseSixMonths: "Scegli sei mesi",
+    perHalfYearMonthly: "per 6 mesi · {{monthly}}/mese",
     "title": "Pacchetti Pro",
     "subtitle": "Abbonamento Premium, Coins e pagamenti",
     "eyebrow": "Servizi facoltativi",
