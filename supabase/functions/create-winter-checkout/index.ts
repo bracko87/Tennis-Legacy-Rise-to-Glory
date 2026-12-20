@@ -54,8 +54,60 @@ Deno.serve(async (req) => {
         !coupon.valid || coupon.duration !== "once" || coupon.percent_off !== pct) return reply({ error: "Offer configuration mismatch" }, 503)
     const end = Math.floor(Date.parse(campaign.ends_at) / 1000)
     if (end - Math.floor(Date.now() / 1000) < 1860) return reply({ error: "Promotional checkout is closing" }, 409)
-    // Keep this endpoint fail-closed until intent snapshots and webhook validation are installed.
-    return reply({ error: "Promotional payment fulfillment is not enabled yet" }, 503)
+    // Do not create sessions until the database fulfillment migration is verified.
+    if (Deno.env.get("WINTER_PAYMENT_FULFILLMENT_READY") !== "true") {
+      return reply({ error: "Promotional payment fulfillment is not enabled yet" }, 503)
+    }
+    const { data: intent, error: intentError } = await client.rpc("create_commerce_checkout_intent_v1", { p_catalog_code: catalog_code })
+    if (intentError || !intent) return reply({ error: "Checkout authorization failed" }, 503)
+    if (intent.status === "already_premium") return reply(intent)
+    if (intent.status !== "ready" || !intent.intent_id) return reply({ error: "Checkout authorization failed" }, 503)
+    const expires = Math.min(end, Math.floor(Date.now() / 1000) + 3600)
+    const amount = Math.round(item.price_eur_cents * (100 - pct) / 100)
+    const { data: authorized, error: authorizationError } = await admin.from("commerce_checkout_intents")
+      .update({
+        campaign_key: campaign.campaign_key,
+        authorized_amount_cents: amount,
+        authorized_regular_amount_cents: item.price_eur_cents,
+        authorized_coupon_id: coupon.id,
+        authorized_price_id: price.id,
+        authorized_at: new Date().toISOString(),
+        expires_at: new Date(expires * 1000).toISOString(),
+      })
+      .eq("id", intent.intent_id).eq("user_id", user.id).eq("catalog_code", catalog_code)
+      .eq("status", "open").is("campaign_key", null).select("id").single()
+    if (authorizationError || !authorized) return reply({ error: "Checkout authorization failed" }, 503)
+    const metadata = {
+      game: "tennis_legacy", kind: "premium", plan_code: catalog_code,
+      billing_months: String(months), coins: String(item.coins),
+      campaign_key: campaign.campaign_key, campaign_coupon_id: coupon.id,
+      checkout_intent_id: intent.intent_id,
+    }
+    const session = await stripe.checkout.sessions.create({
+      mode: "subscription",
+      line_items: [{ price: price.id, quantity: 1 }],
+      discounts: [{ coupon: coupon.id }],
+      allow_promotion_codes: false,
+      client_reference_id: intent.intent_id,
+      customer_email: user.email,
+      metadata,
+      subscription_data: { metadata },
+      expires_at: expires,
+      success_url: "https://tennislegacygame.com/game/pro-packages?checkout=success&session_id={CHECKOUT_SESSION_ID}",
+      cancel_url: "https://tennislegacygame.com/game/pro-packages",
+    }, { idempotencyKey: "winter_tennis_" + intent.intent_id })
+    if (!session.url || session.amount_total !== amount || session.currency !== "eur") {
+      await stripe.checkout.sessions.expire(session.id)
+      return reply({ error: "Promotional price verification failed" }, 503)
+    }
+    const { data: bound, error: bindError } = await admin.from("commerce_checkout_intents")
+      .update({ stripe_checkout_session_id: session.id })
+      .eq("id", intent.intent_id).eq("status", "open").select("id").single()
+    if (bindError || !bound) {
+      await stripe.checkout.sessions.expire(session.id)
+      return reply({ error: "Checkout session authorization failed" }, 503)
+    }
+    return reply({ status: "ready", url: session.url })
   } catch (error) {
     console.error("Winter checkout:", error)
     return reply({ error: "Promotional checkout unavailable" }, 503)
