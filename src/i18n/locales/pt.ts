@@ -2750,6 +2750,9 @@ export const portugueseTranslations = {
     surface: { hard: 'Dura', clay: 'Saibro', grass: 'Grama' },
   },
   commercePage: {
+    sixMonths: "6 meses",
+    chooseSixMonths: "Escolher seis meses",
+    perHalfYearMonthly: "por 6 meses · {{monthly}}/mês",
     title: 'Pacotes Pro', subtitle: 'Assinatura Premium, Coins e pagamentos',
     eyebrow: 'Serviços opcionais', heading: 'Premium e pagamentos',
     intro: 'O jogo normal é gratuito. A assinatura Premium e os pacotes de Coins são opcionais.',
