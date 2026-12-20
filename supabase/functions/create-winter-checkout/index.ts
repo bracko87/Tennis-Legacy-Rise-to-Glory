@@ -27,7 +27,7 @@ Deno.serve(async (req) => {
     if (authError || !user || user.is_anonymous !== false) return reply({ error: "Permanent account required" }, 403)
     const { catalog_code } = await req.json()
     const percentages: Record<string, number> = { premium_quarterly: 20, premium_half_yearly: 25, premium_yearly: 30 }
-    if (typeof catalog_code !== "string" || !Object.hasOwn(percentages, catalog_code)) return reply({ error: "Unsupported offer" }, 400)
+    if (typeof catalog_code !== "string" || !catalog_code) return reply({ error: "Unsupported offer" }, 400)
     const admin = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } })
     const now = new Date().toISOString()
     const { data: campaign, error: campaignError } = await admin.from("studio_promotional_campaigns")
@@ -35,6 +35,62 @@ Deno.serve(async (req) => {
       .eq("enabled", true).lte("starts_at", now).gt("ends_at", now).maybeSingle()
     if (campaignError) throw campaignError
     if (!campaign) return reply({ status: "inactive" })
+    const isCoin = !Object.hasOwn(percentages, catalog_code)
+    if (isCoin) {
+      const { data: item, error: itemError } = await admin.from("commerce_catalog_items")
+        .select("code,kind,coins,price_eur_cents,stripe_price_id,stripe_product_id")
+        .eq("code", catalog_code).eq("is_active", true).eq("kind", "coin_pack").single()
+      const { data: offer, error: offerError } = await admin.from("studio_campaign_payment_offers")
+        .select("discount_percent").eq("campaign_key", campaign.campaign_key)
+        .eq("offer_code", "coin_packs").eq("enabled", true).single()
+      if (itemError || !item || offerError || offer?.discount_percent !== 20 ||
+          Deno.env.get("WINTER_COIN_FULFILLMENT_READY") !== "true")
+        return reply({ error: "Coin offer unavailable" }, 503)
+      const stripe = new Stripe(env("STRIPE_SECRET_KEY"))
+      const price = await stripe.prices.retrieve(item.stripe_price_id)
+      if (!price.active || price.type !== "one_time" || price.currency !== "eur" ||
+          price.unit_amount !== item.price_eur_cents ||
+          (typeof price.product === "string" ? price.product : price.product.id) !== item.stripe_product_id)
+        return reply({ error: "Coin price mismatch" }, 503)
+      const nowSeconds = Math.floor(Date.now() / 1000)
+      const expires = Math.min(Math.floor(Date.parse(campaign.ends_at) / 1000), nowSeconds + 3600)
+      if (expires - nowSeconds < 1860) return reply({ error: "Promotion checkout closing" }, 409)
+      const amount = Math.round(item.price_eur_cents * 0.8)
+      const { data: intent, error: intentError } = await client.rpc("create_commerce_checkout_intent_v1", { p_catalog_code: catalog_code })
+      if (intentError || intent?.status !== "ready" || !intent.intent_id)
+        return reply({ error: "Checkout authorization failed" }, 503)
+      const { data: authorized, error: authorizationError } = await admin.from("commerce_checkout_intents")
+        .update({ campaign_key: campaign.campaign_key, authorized_amount_cents: amount,
+          authorized_regular_amount_cents: item.price_eur_cents, authorized_coupon_id: "server_coin_discount_20",
+          authorized_price_id: price.id, authorized_at: new Date().toISOString(),
+          expires_at: new Date(expires * 1000).toISOString() })
+        .eq("id", intent.intent_id).eq("user_id", user.id).eq("catalog_code", catalog_code)
+        .eq("status", "open").is("campaign_key", null).select("id").single()
+      if (authorizationError || !authorized) return reply({ error: "Checkout authorization failed" }, 503)
+      const session = await stripe.checkout.sessions.create({
+        mode: "payment",
+        line_items: [{ price_data: { currency: "eur", product: item.stripe_product_id, unit_amount: amount }, quantity: 1 }],
+        client_reference_id: intent.intent_id, customer_email: user.email,
+        metadata: { game: "tennis_legacy", kind: "coin_pack", coins: String(item.coins),
+          catalog_code, campaign_key: campaign.campaign_key, campaign_coupon_id: "server_coin_discount_20",
+          checkout_intent_id: intent.intent_id },
+        expires_at: expires,
+        success_url: "https://tennislegacygame.com/game/pro-packages?checkout=success&session_id={CHECKOUT_SESSION_ID}",
+        cancel_url: "https://tennislegacygame.com/game/pro-packages",
+      }, { idempotencyKey: "winter_tennis_coin_" + intent.intent_id })
+      if (!session.url || session.amount_total !== amount || session.currency !== "eur") {
+        if (session.status === "open") await stripe.checkout.sessions.expire(session.id)
+        return reply({ error: "Promotional price verification failed" }, 503)
+      }
+      const { data: bound, error: bindError } = await admin.from("commerce_checkout_intents")
+        .update({ stripe_checkout_session_id: session.id }).eq("id", intent.intent_id)
+        .eq("status", "open").select("id").single()
+      if (bindError || !bound) {
+        if (session.status === "open") await stripe.checkout.sessions.expire(session.id)
+        return reply({ error: "Checkout session authorization failed" }, 503)
+      }
+      return reply({ status: "ready", url: session.url })
+    }
     const { data: offer, error: offerError } = await admin.from("studio_campaign_payment_offers")
       .select("stripe_coupon_id,discount_percent,first_payment_only").eq("campaign_key", campaign.campaign_key)
       .eq("offer_code", catalog_code).eq("enabled", true).maybeSingle()
@@ -87,7 +143,6 @@ Deno.serve(async (req) => {
       mode: "subscription",
       line_items: [{ price: price.id, quantity: 1 }],
       discounts: [{ coupon: coupon.id }],
-      allow_promotion_codes: false,
       client_reference_id: intent.intent_id,
       customer_email: user.email,
       metadata,
