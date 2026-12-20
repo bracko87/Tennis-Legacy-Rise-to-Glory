@@ -1932,6 +1932,9 @@ const russianTranslations = {
     }
   },
   "commercePage": {
+    sixMonths: "6 месяцев",
+    chooseSixMonths: "Выбрать шесть месяцев",
+    perHalfYearMonthly: "за 6 месяцев · {{monthly}}/мес.",
     "title": "Пакеты Pro",
     "subtitle": "Премиум-подписка, монеты и оплата",
     "eyebrow": "Необязательные услуги",
