@@ -71,6 +71,23 @@ export default function GameHeader({
     window.addEventListener('tlg-support-inbox-changed', refreshSupport)
     return () => { active = false; window.clearInterval(timer); window.removeEventListener('tlg-support-inbox-changed', refreshSupport) }
   }, [user?.id])
+  const [officialUnread, setOfficialUnread] = useState(0)
+  useEffect(() => {
+    let active = true
+    setOfficialUnread(0)
+    if (!user?.id) return
+    async function refreshOfficial() {
+      const { count, error } = await supabase.from('official_inbox_messages')
+        .select('id', { count: 'exact', head: true }).is('read_at', null)
+      if (active && !error) setOfficialUnread(count ?? 0)
+    }
+    void refreshOfficial()
+    const timer = window.setInterval(() => void refreshOfficial(), 15000)
+    window.addEventListener('tlg-support-inbox-changed', refreshOfficial)
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener('tlg-support-inbox-changed', refreshOfficial) }
+  }, [user?.id])
+  const inboxUnread = supportUnread + officialUnread
+  const inboxBadge = inboxUnread > 99 ? '99+' : formatNumber(inboxUnread)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [currentRank, setCurrentRank] = useState<number | null>(null)
   const settingsRef = useRef<HTMLDivElement | null>(null)
@@ -244,6 +261,7 @@ export default function GameHeader({
           >
             <Settings size={16} />
             <span>{t('header.settings')}</span>
+            {inboxUnread > 0 && <span className="tlg-v4-notification-badge" style={{ backgroundColor: '#dc2626', color: '#fff' }} aria-label={t('header.inbox') + ': ' + inboxBadge}>{inboxBadge}</span>}
             <ChevronDown size={13} className={settingsOpen ? 'tlg-v4-chevron-open' : ''} />
           </button>
 
@@ -261,6 +279,7 @@ export default function GameHeader({
 
               <button type="button" className="tlg-v4-settings-row" onClick={() => openManagerPage('/game/inbox')}>
                 <span><strong>{t('header.inbox')}</strong><small>{t('header.inboxDesc')}</small></span>
+                {inboxUnread > 0 && <span className="tlg-v4-notification-badge" style={{ backgroundColor: '#dc2626', color: '#fff' }}>{inboxBadge}</span>}
               </button>
 
               <button type="button" className="tlg-v4-settings-row" onClick={() => openManagerPage('/game/help')}>
