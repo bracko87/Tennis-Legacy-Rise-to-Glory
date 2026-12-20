@@ -2096,6 +2096,9 @@ export default {
     },
   },
   commercePage: {
+    sixMonths: "6 meseci",
+    chooseSixMonths: "Izaberi šest meseci",
+    perHalfYearMonthly: "za 6 meseci · {{monthly}}/mesec",
     title: 'Pro paketi',
     subtitle: 'Premium članstvo, Coini i naplata',
     eyebrow: 'Opcione usluge',
