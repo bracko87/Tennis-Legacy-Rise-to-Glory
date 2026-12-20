@@ -3985,6 +3985,9 @@ export default {
     },
   },
   commercePage: {
+    sixMonths: "6 Monate",
+    chooseSixMonths: "6 Monate wählen",
+    perHalfYearMonthly: "pro 6 Monate · {{monthly}}/Monat",
     title: 'Pro-Pakete',
     subtitle: 'Premium-Mitgliedschaft, Coins und Abrechnung',
     eyebrow: 'Optionale Dienste',
