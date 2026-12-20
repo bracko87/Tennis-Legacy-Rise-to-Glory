@@ -20,7 +20,7 @@ export interface PremiumMembershipRecord {
   cancel_at_period_end: boolean
   monthly_price_eur_cents: number
   monthly_coin_reward: number
-  billing_plan_code: 'premium_monthly' | 'premium_quarterly' | 'premium_yearly' | null
+  billing_plan_code: 'premium_monthly' | 'premium_quarterly' | 'premium_half_yearly' | 'premium_yearly' | null
   billing_period_months: number | null
   billing_amount_eur_cents: number | null
   coins_per_payment: number | null
