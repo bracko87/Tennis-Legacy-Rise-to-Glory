@@ -194,6 +194,38 @@ export default function ProPackagesPage() {
       return
     }
 
+    // Promotional checkout is server-authorized; never fall back to a
+    // full-price payment when an active promotional checkout fails.
+    if (['premium_quarterly', 'premium_half_yearly', 'premium_yearly'].includes(catalogCode)) {
+      const { data: promotion, error: promotionError } = await supabase.rpc('get_winter_promotion_v1', { p_claim_popup: false })
+      if (promotionError) {
+        showStripeNotice(t('commercePage.checkoutUnavailable'))
+        return
+      }
+      if ((promotion as { active?: boolean } | null)?.active === true) {
+        const { data: promotional, error: promotionalError } = await supabase.functions.invoke('create-winter-checkout', {
+          body: { catalog_code: catalogCode },
+        })
+        if (promotionalError || !promotional) {
+          showStripeNotice(t('commercePage.checkoutUnavailable'))
+          return
+        }
+        if (promotional.status === 'already_premium' && promotional.portal_url) {
+          window.location.assign(promotional.portal_url)
+          return
+        }
+        if (promotional.status === 'ready' && typeof promotional.url === 'string') {
+          const url = new URL(promotional.url)
+          if (url.protocol === 'https:' && url.hostname === 'checkout.stripe.com') {
+            window.location.assign(url.toString())
+            return
+          }
+        }
+        showStripeNotice(t('commercePage.checkoutRefresh'))
+        return
+      }
+    }
+
     const { data, error: intentError } = await supabase.rpc('create_commerce_checkout_intent_v1', {
       p_catalog_code: catalogCode,
     })
