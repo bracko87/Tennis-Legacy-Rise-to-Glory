@@ -80,7 +80,7 @@ interface CoinPack {
 }
 
 interface PremiumOffer {
-  code: 'premium_monthly' | 'premium_quarterly' | 'premium_yearly'
+  code: 'premium_monthly' | 'premium_quarterly' | 'premium_half_yearly' | 'premium_yearly'
   labelKey: string
   months: number
   fallbackPriceCents: number
@@ -100,6 +100,7 @@ const fallbackCoinPacks: readonly CoinPack[] = [
 const premiumOffers: readonly PremiumOffer[] = [
   { code: 'premium_quarterly', labelKey: 'commercePage.threeMonths', months: 3, fallbackPriceCents: 949, fallbackCoins: 90, badgeKey: 'commercePage.mostPopular' },
   { code: 'premium_monthly', labelKey: 'commercePage.monthly', months: 1, fallbackPriceCents: 329, fallbackCoins: 30 },
+  { code: 'premium_half_yearly', labelKey: 'commercePage.sixMonths', months: 6, fallbackPriceCents: 1849, fallbackCoins: 180 },
   { code: 'premium_yearly', labelKey: 'commercePage.twelveMonths', months: 12, fallbackPriceCents: 3349, fallbackCoins: 360, badgeKey: 'commercePage.save15' },
 ] as const
 
@@ -239,7 +240,7 @@ export default function ProPackagesPage() {
     ? prelaunchTrialCopy.description
     : t('premiumTrial.trialEnds', { date: date(commerce.trial?.expires_at) })
   const planName = trialPendingLaunch ? prelaunchTrialCopy.status : commerce.isTrial ? t('premiumTrial.planName') : commerce.isPaidPremium ? t('commercePage.premiumName') : earnedActive ? voteCopy[0] : t('commercePage.freeName')
-  const resolvedPremiumOffers = premiumOffers.map((offer) => {
+  const resolvedPremiumOffers = premiumOffers.filter((offer) => offer.code !== 'premium_half_yearly' || catalog.some((item) => item.code === offer.code)).map((offer) => {
     const item = catalog.find((candidate) => candidate.code === offer.code)
     const priceCents = item?.price_eur_cents ?? offer.fallbackPriceCents
     const coins = item?.coins ?? offer.fallbackCoins
@@ -424,7 +425,7 @@ export default function ProPackagesPage() {
                       }
                     }}
                   >
-                    {commerce.isPaidPremium ? t('commercePage.manage') : offer.months === 1 ? t('commercePage.chooseMonthly') : t('commercePage.chooseAnnual')}
+                    {commerce.isPaidPremium ? t('commercePage.manage') : offer.months === 1 ? t('commercePage.chooseMonthly') : offer.months === 6 ? t('commercePage.chooseSixMonths') : t('commercePage.chooseAnnual')}
                   </button>
                 </div>
               ))}
@@ -510,7 +511,7 @@ export default function ProPackagesPage() {
             <MembershipStat label={t('commercePage.started')} value={trialPendingLaunch ? '—' : date(commerce.isTrial ? commerce.trial?.started_at : earnedActive ? commerce.votePremium?.started_at : membership?.started_at)} />
             <MembershipStat label={t('commercePage.currentPeriodEndsLabel')} value={trialPendingLaunch ? '—' : date(commerce.isTrial ? commerce.trial?.expires_at : earnedActive ? commerce.votePremium?.expires_at : membership?.current_period_end)} />
             <MembershipStat label={t('commercePage.nextRenewal')} value={commerce.isPaidPremium && !membership?.cancel_at_period_end ? date(membership?.current_period_end) : '—'} />
-            <MembershipStat label={t('commercePage.billingPlan')} value={(commerce.isTrial || earnedActive) ? t('premiumTrial.noBillingPlan') : commerce.isPaidPremium ? activeBillingMonths === 12 ? t('commercePage.months12') : activeBillingMonths === 3 ? t('commercePage.months3') : t('commercePage.monthly') : t('commercePage.free')} />
+            <MembershipStat label={t('commercePage.billingPlan')} value={(commerce.isTrial || earnedActive) ? t('premiumTrial.noBillingPlan') : commerce.isPaidPremium ? activeBillingMonths === 12 ? t('commercePage.months12') : activeBillingMonths === 6 ? t('commercePage.sixMonths') : activeBillingMonths === 3 ? t('commercePage.months3') : t('commercePage.monthly') : t('commercePage.free')} />
             <MembershipStat label={t('commercePage.pricePerPeriod')} value={money(activeBillingAmount)} />
             <MembershipStat label={t('commercePage.monthlyEquivalent')} value={money(activeMonthlyEquivalent)} />
             <MembershipStat label={t('commercePage.coinRewardPerPayment')} value={(commerce.isTrial || earnedActive) ? t('premiumTrial.noPaidCoins') : t('commercePage.coinsCount', { count: activeCoinsPerPayment })} />
