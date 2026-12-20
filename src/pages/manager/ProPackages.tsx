@@ -126,6 +126,7 @@ export default function ProPackagesPage() {
   const [historyOpen, setHistoryOpen] = useState<Record<string, boolean>>({})
   const [historyLoading, setHistoryLoading] = useState(true)
   const [checkoutNotice, setCheckoutNotice] = useState<string | null>(null)
+  const [winterActive, setWinterActive] = useState(false)
   const [catalog, setCatalog] = useState<CommerceCatalogItem[]>([])
   const [commerceSettings, setCommerceSettings] = useState<CommerceSettings | null>(null)
 
@@ -196,10 +197,15 @@ export default function ProPackagesPage() {
 
     // Promotional checkout is server-authorized; never fall back to a
     // full-price payment when an active promotional checkout fails.
-    if (['premium_quarterly', 'premium_half_yearly', 'premium_yearly'].includes(catalogCode)) {
+    if (catalogCode !== 'premium_monthly') {
       const { data: promotion, error: promotionError } = await supabase.rpc('get_winter_promotion_v1', { p_claim_popup: false })
       if (promotionError) {
         showStripeNotice(t('commercePage.checkoutUnavailable'))
+        return
+      }
+      if (winterActive && (promotion as { active?: boolean } | null)?.active !== true) {
+        setWinterActive(false)
+        showStripeNotice(t('commercePage.checkoutRefresh'))
         return
       }
       if ((promotion as { active?: boolean } | null)?.active === true) {
@@ -320,6 +326,10 @@ export default function ProPackagesPage() {
 
   const money = (cents: number) => formatPurchasePrice(cents / 100, localeTag, 'EUR')
 
+  const discount = (code: string) => winterActive && catalog.some(item => item.code === code) ? (code === 'premium_monthly' ? 0 : code === 'premium_half_yearly' ? 25 : code === 'premium_yearly' ? 30 : 20) : 0
+  const saleCents = (code: string, cents: number) => Math.round(cents * (100 - discount(code)) / 100)
+  const offerPrice = (code: string, cents: number) => discount(code) ? <><del style={{fontSize:'0.65em',opacity:0.75}}>{money(cents)}</del>{' '}{money(saleCents(code,cents))}{' '}<small style={{fontSize:'0.6em',whiteSpace:'nowrap'}}>−{discount(code)}%</small></> : money(cents)
+
   return (
     <GameLayout title={t('commercePage.title')} subtitle={t('commercePage.subtitle')}>
       <div className="tlg-commerce-page">
@@ -335,7 +345,7 @@ export default function ProPackagesPage() {
           </button>
         </section>
 
-        <WinterShopBanner />
+        <WinterShopBanner onActive={setWinterActive} />
 
         {checkoutNotice && (
           <div className="tlg-commerce-notice" role="status">
@@ -357,8 +367,8 @@ export default function ProPackagesPage() {
           <Info size={19} aria-hidden="true" />
           <p>
             {locale === 'de'
-              ? 'Premium wird nach bestätigter Zahlung für den gewählten Zeitraum (1, 3 oder 12 Monate) freigeschaltet. Gekaufte Coins bleiben bis zur Verwendung im Spielkonto. Für korrekt erbrachte Käufe gibt es grundsätzlich keine freiwillige Rückerstattung; gesetzliche Verbraucherrechte bleiben bestehen.'
-              : 'Premium starts after confirmed payment for the chosen period (1, 3 or 12 months). Purchased Coins remain in your wallet until spent. Correctly delivered purchases are generally not eligible for voluntary refunds; statutory consumer rights remain unaffected.'}{' '}
+              ? 'Premium wird nach bestätigter Zahlung für den gewählten Zeitraum (1, 3, 6 oder 12 Monate) freigeschaltet. Gekaufte Coins bleiben bis zur Verwendung im Spielkonto. Für korrekt erbrachte Käufe gibt es grundsätzlich keine freiwillige Rückerstattung; gesetzliche Verbraucherrechte bleiben bestehen.'
+              : 'Premium starts after confirmed payment for the chosen period (1, 3, 6 or 12 months). Purchased Coins remain in your wallet until spent. Correctly delivered purchases are generally not eligible for voluntary refunds; statutory consumer rights remain unaffected.'}{' '}
             <Link to="/legal/refunds">{locale === 'de' ? 'Erstattungs- und Kündigungsrichtlinie' : 'Refund & Cancellation Policy'}</Link>
           </p>
         </aside>
@@ -396,7 +406,7 @@ export default function ProPackagesPage() {
               </span>
             </div>
             <h2>{t('commercePage.premiumName')}</h2>
-            <div className="tlg-commerce-price"><strong>{money(mainPremiumOffer.priceCents)}</strong><span>{t('commercePage.everyThreeMonths', { monthly: money(mainPremiumOffer.monthlyEquivalentCents) })}</span></div>
+            <div className="tlg-commerce-price"><strong>{offerPrice(mainPremiumOffer.code, mainPremiumOffer.priceCents)}</strong><span>{t('commercePage.everyThreeMonths', { monthly: money(mainPremiumOffer.monthlyEquivalentCents) })}</span></div>
             <ul className="tlg-commerce-benefits">
               <li><Check size={15} /> {t('commercePage.compareAnalysis')}</li>
               <li><Check size={15} /> {t('developmentPremium.title')} · {developmentOutlook.title}</li>
@@ -418,7 +428,7 @@ export default function ProPackagesPage() {
             <span>{t('commercePage.premiumMembership')}</span>
             <div className="tlg-commerce-premium-featured">
               <span className="tlg-commerce-plan-badge">{t('commercePage.mostPopular')}</span>
-              <strong>{money(mainPremiumOffer.priceCents)}</strong>
+              <strong>{offerPrice(mainPremiumOffer.code, mainPremiumOffer.priceCents)}</strong>
               <small>{t('commercePage.everyThreeMonths', { monthly: money(mainPremiumOffer.monthlyEquivalentCents) })}</small>
               <button
                 type="button"
@@ -444,7 +454,7 @@ export default function ProPackagesPage() {
                     <span>{t(offer.labelKey)}</span>
                     {offer.badgeKey && <small className="tlg-commerce-plan-saving">{t(offer.badgeKey)}</small>}
                   </div>
-                  <strong>{money(offer.priceCents)}</strong>
+                  <strong>{offerPrice(offer.code, offer.priceCents)}</strong>
                   <small>{offer.months === 1 ? t('commercePage.perMonth') : t(offer.months === 6 ? 'commercePage.perHalfYearMonthly' : 'commercePage.perYearMonthly', { monthly: money(offer.monthlyEquivalentCents) })}</small>
                   <button
                     type="button"
@@ -503,8 +513,8 @@ export default function ProPackagesPage() {
                 <span>{t('commercePage.coinPack')}</span>
                 <h3><Coins size={28} /> {pack.coins}</h3>
                 <p>{t(pack.helperKey)}</p>
-                <strong>{formatPurchasePrice(pack.price, localeTag, 'EUR')}</strong>
-                <small>{t('commercePage.perCoin', { price: formatPurchasePrice(pack.price / pack.coins, localeTag, 'EUR') })}</small>
+                <strong>{offerPrice(pack.code, Math.round(pack.price * 100))}</strong>
+                <small>{t('commercePage.perCoin', { price: formatPurchasePrice(saleCents(pack.code, Math.round(pack.price * 100)) / 100 / pack.coins, localeTag, 'EUR') })}</small>
                 <button
                   type="button"
                   disabled={isGuest}
@@ -658,7 +668,7 @@ function BillingRows({ rows, loading, empty, t, formatDateValue, formatMoneyValu
 }
 
 
-function WinterShopBanner() {
+function WinterShopBanner({ onActive }: { onActive: (active: boolean) => void }) {
   const { i18n } = useTranslation()
   const [active, setActive] = useState(false)
   const copy: Record<string, [string,string]> = {
@@ -681,9 +691,9 @@ function WinterShopBanner() {
       busy = true
       try {
         const { data, error } = await supabase.rpc('get_winter_promotion_v1', { p_claim_popup: false })
-        if (alive) setActive(!error && data?.active === true)
+        if (alive) { const next = !error && data?.active === true; setActive(next); onActive(next) }
       } catch {
-        if (alive) setActive(false)
+        if (alive) { setActive(false); onActive(false) }
       } finally { busy = false }
     }
     void refresh()
