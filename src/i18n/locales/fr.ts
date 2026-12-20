@@ -2271,6 +2271,9 @@ const frenchTranslations = {
     "historyAria": "Historique de progression technique, physique et de préparation"
   },
   "commercePage": {
+    sixMonths: "6 mois",
+    chooseSixMonths: "Choisir six mois",
+    perHalfYearMonthly: "pour 6 mois · {{monthly}}/mois",
     "title": "Offres Pro",
     "subtitle": "Abonnement Premium, Coins et facturation",
     "eyebrow": "Services facultatifs",
