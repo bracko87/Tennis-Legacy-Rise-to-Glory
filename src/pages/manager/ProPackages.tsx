@@ -411,7 +411,7 @@ export default function ProPackagesPage() {
                     {offer.badgeKey && <small className="tlg-commerce-plan-saving">{t(offer.badgeKey)}</small>}
                   </div>
                   <strong>{money(offer.priceCents)}</strong>
-                  <small>{offer.months === 1 ? t('commercePage.perMonth') : t('commercePage.perYearMonthly', { monthly: money(offer.monthlyEquivalentCents) })}</small>
+                  <small>{offer.months === 1 ? t('commercePage.perMonth') : t(offer.months === 6 ? 'commercePage.perHalfYearMonthly' : 'commercePage.perYearMonthly', { monthly: money(offer.monthlyEquivalentCents) })}</small>
                   <button
                     type="button"
                     disabled={isGuest}
