@@ -28,10 +28,12 @@ const NEXT_QUEST_STUDIO_URL = 'https://www.nextqueststudio.net/'
 const PROPELOTON_URL = 'https://propelotonmanager.com/?source=tennis_legacy'
 export interface MarketingFooterProps {
   readonly children?: ReactNode
+  readonly holiday?: boolean
 }
 
 export default function MarketingFooter({
   children,
+  holiday = false,
 }: MarketingFooterProps) {
   const navigate = useNavigate()
   const { t } = useTranslation()
@@ -71,7 +73,7 @@ export default function MarketingFooter({
   }
 
   return (
-    <footer className="tlg-marketing-footer">
+    <footer className="tlg-marketing-footer" style={holiday ? { position: "relative", paddingBottom: 24 } : undefined}>
       <div className="tlg-marketing-footer-glow" />
 
       <div className="tlg-marketing-footer-inner">
@@ -302,6 +304,14 @@ export default function MarketingFooter({
           </div>
         </div>
       </div>
+      {holiday && (
+        <div aria-hidden="true" style={{ pointerEvents: "none", position: "absolute", left: 0, right: 0, bottom: 0, height: 20 }}>
+          <svg style={{ display: "block", width: "100%", height: "100%" }} viewBox="0 0 240 20" preserveAspectRatio="none">
+            <path d="M0 11 Q10 2 20 9 T40 8 T60 12 T80 5 T100 10 T120 6 T140 11 T160 7 T180 12 T200 5 T220 9 T240 8 V20 H0Z" fill="#dbeaf5" />
+            <path d="M0 14 Q12 8 24 13 T48 12 T72 15 T96 10 T120 13 T144 11 T168 14 T192 10 T216 13 T240 12 V20 H0Z" fill="#f8fcff" />
+          </svg>
+        </div>
+      )}
     </footer>
   )
 }
