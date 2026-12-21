@@ -709,7 +709,7 @@ function WinterShopBanner({ onActive }: { onActive: (active: boolean) => void })
   }, [])
   if (!active) return null
   return <section aria-label={title} style={{margin:'16px 0',padding:12,borderRadius:12,background:'#fff',color:'#111'}}>
-    <img src="https://okuravitxocyevkexfgi.supabase.co/storage/v1/object/public/Admin%20Staff/Others/Tennis%20Legacy%20main%20promotion.png" alt={title} style={{display:'block',width:'100%',maxHeight:480,objectFit:'contain',borderRadius:8}} />
+    <img src="https://okuravitxocyevkexfgi.supabase.co/storage/v1/object/public/Admin%20Staff/Others/Tennis%20Legacy%20main%20promotion.png" alt={title} style={{display:'block',width:'100%',height:'auto',borderRadius:8}} />
     {winterLocalPreview() && <p style={{textAlign:"center",fontWeight:600}}>LOCAL PREVIEW — payments disabled</p>}
     <p style={{fontSize:13,textAlign:'center',margin:'8px 0 0'}}>{terms}</p>
   </section>
