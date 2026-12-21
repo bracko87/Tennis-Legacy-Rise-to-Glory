@@ -5,7 +5,7 @@ const fixture=()=>[
  {stripe_subscription_id:"sub_test",stripe_customer_id:"cus_test",user_id:"user_test"},
  {id:"sub_test",customer:"cus_test",status:"active",latest_invoice:"in_test",current_period_start:100,current_period_end:300,items:{data:[{price:"price_test"}],has_more:false}},
  {id:"in_test",subscription:"sub_test",customer:"cus_test",status:"paid",currency:"eur",amount_paid:1387,lines:{data:[{subscription:"sub_test",price:"price_test",period:{start:100,end:300},proration:false}],has_more:false}},
- {status:"completed",kind:"premium",stripe_invoice_id:"in_test",user_id:"user_test",stripe_subscription_id:"sub_test",stripe_customer_id:"cus_test",amount_eur_cents:1387}
+ {status:"paid",kind:"premium_invoice",stripe_invoice_id:"in_test",user_id:"user_test",stripe_subscription_id:"sub_test",stripe_customer_id:"cus_test",amount_eur_cents:1387}
 ];
 test("matching discounted paid invoice",()=>assert.equal(verifyPayment(...fixture(),200),true));
 test("matching regular paid invoice",()=>{const f=fixture();f[2].amount_paid=f[3].amount_eur_cents=1849;assert.equal(verifyPayment(...f,200),true)});
