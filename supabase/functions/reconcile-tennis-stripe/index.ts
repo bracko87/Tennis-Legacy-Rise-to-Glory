@@ -1,3 +1,4 @@
+import { verifyPayment } from "./verify-payment.mjs";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 
 Deno.serve(async (req) => {
@@ -34,12 +35,12 @@ Deno.serve(async (req) => {
          invoice.amount_paid > 0 && objectId(invoice.subscription) === sub.id &&
          objectId(invoice.customer) === row.stripe_customer_id) {
         const {data: bill,error: billError} = await db.from("billing_transactions")
-          .select("id,status,kind,amount_eur_cents")
+          .select("id,status,kind,amount_eur_cents,stripe_invoice_id,user_id,stripe_subscription_id,stripe_customer_id")
           .eq("stripe_invoice_id",invoice.id).eq("user_id",row.user_id)
           .eq("stripe_subscription_id",sub.id)
           .eq("stripe_customer_id",row.stripe_customer_id).maybeSingle();
         if(billError) throw new Error("billing_lookup_failed");
-        verified = !!bill && bill.amount_eur_cents === invoice.amount_paid;
+        verified = verifyPayment(row, sub, invoice, bill);
       }
       results.push({subscription:sub.id,status:sub.status,
         matchingBillingRecord:verified,mode:"preview_only"});
