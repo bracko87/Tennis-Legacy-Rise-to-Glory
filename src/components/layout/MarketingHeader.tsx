@@ -49,7 +49,7 @@ const REGISTER_LABEL: Record<AppLocale, string> = {
   ru: 'Регистрация',
 }
 
-export default function MarketingHeader() {
+export default function MarketingHeader({ holiday = false }: { holiday?: boolean } = {}) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { user, player, authLoading, signOut } = useAuth()
@@ -120,7 +120,7 @@ export default function MarketingHeader() {
   }
 
   return (
-    <header className="tlg-marketing-header">
+    <header className="tlg-marketing-header" style={holiday ? { position: "relative" } : undefined}>
       <div className="tlg-marketing-header-inner">
         <Link
           to="/"
@@ -128,7 +128,7 @@ export default function MarketingHeader() {
           aria-label="Tennis Legacy home"
           onClick={() => setMobileMenuOpen(false)}
         >
-          <span className="tlg-brand-mark"><TennisLogoMark /></span>
+          <span className="tlg-brand-mark"><img src="https://okuravitxocyevkexfgi.supabase.co/storage/v1/object/public/Admin%20Staff/Others/tenis%205556.png" alt="" aria-hidden="true" className="tlg-brand-logo-svg" style={{ width: "100%", height: "100%", objectFit: "contain" }} /></span>
           <span className="tlg-brand-copy">
             <strong className="tlg-brand-name">Tennis Legacy</strong>
             <span className="tlg-brand-subtitle">Rise to Glory</span>
@@ -286,23 +286,17 @@ export default function MarketingHeader() {
         </div>
       )}
 
+      {holiday && (
+        <div aria-hidden="true" style={{ pointerEvents: "none", position: "absolute", left: 0, right: 0, top: 0, height: 20, overflow: "hidden" }}>
+          <svg style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }} viewBox="0 0 1200 20" preserveAspectRatio="none">
+            <path d="M0 1 Q50 17 100 1 T200 1 T300 1 T400 1 T500 1 T600 1 T700 1 T800 1 T900 1 T1000 1 T1100 1 T1200 1" fill="none" stroke="#64745b" strokeWidth="1" />
+          </svg>
+          {Array.from({ length: 25 }, (_, i) => (
+            <span key={i} style={{ position: "absolute", borderRadius: "999px", left: `${i * 4}%`, top: i % 2 ? 9 : 3, width: 4, height: 6, background: '#ffe6a0', boxShadow: '0 0 5px 2px #eebc5666' }} />
+          ))}
+        </div>
+      )}
     </header>
   )
 }
 
-function TennisLogoMark() {
-  return (
-    <svg viewBox="0 0 48 48" aria-hidden="true" className="tlg-brand-logo-svg">
-      <defs>
-        <linearGradient id="tlgLogoBackground" x1="5" y1="4" x2="44" y2="46" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#0874D1" />
-          <stop offset="1" stopColor="#001D3F" />
-        </linearGradient>
-      </defs>
-      <rect x="2" y="2" width="44" height="44" rx="12" fill="url(#tlgLogoBackground)" />
-      <circle cx="24" cy="24" r="12.5" fill="none" stroke="#FFFFFF" strokeWidth="2" />
-      <path d="M15.8 14.6c5.5 3.1 9.4 8.2 11.2 14.7" fill="none" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" />
-      <path d="M21 33.9c3.1-5.9 7.1-10.1 12-12.5" fill="none" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  )
-}
