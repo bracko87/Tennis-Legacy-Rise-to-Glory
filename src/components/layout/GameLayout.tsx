@@ -164,7 +164,7 @@ function WinterCampaign() {
   return <>
     <style>{`
       @keyframes tlWinterNudge { 0%, 94%, 100% { transform: translateY(0) scale(1); } 96% { transform: translateY(-4px) scale(1.05); } 98% { transform: translateY(0) scale(1.02); } }
-      .tl-winter-dialog-grid { display:grid; grid-template-columns:minmax(0, 1.15fr) minmax(0, 1fr); gap:24px; align-items:start; }
+      .tl-winter-dialog-grid { display:grid; grid-template-columns:minmax(0, 1.15fr) minmax(0, 1fr); gap:16px 24px; align-items:start; }
       @media (max-width: 760px) { .tl-winter-dialog-grid { grid-template-columns:1fr; gap:16px; } }
       .tl-winter-shortcut { animation: tlWinterNudge 30s ease-in-out infinite; }
       @media (prefers-reduced-motion: reduce) { .tl-winter-shortcut { animation: none; } }
@@ -185,14 +185,16 @@ function WinterCampaign() {
           <p>From December 24, 2026 through January 2, 2027, enjoy ten days of special offers for your tennis career.</p>
           <h3 style={{fontSize:17,marginTop:18}}>Premium membership — save up to 30%</h3>
           <ul style={{paddingLeft:22}}>
-            <li>3 months: €9.49 → €7.59 (20% off), including 90 coins.</li>
-            <li>6 months: €18.49 → €13.87 (25% off), including 180 coins.</li>
-            <li>12 months: €33.49 → €23.44 (30% off), including 360 coins.</li>
+            <li><strong>3 months:</strong> <del style={{color:'#64748b'}}>€9.49</del> <strong style={{color:'#167044'}}>€7.59</strong> <strong style={{color:'#b42318'}}>−20%</strong> · 90 coins included.</li>
+            <li><strong>6 months:</strong> <del style={{color:'#64748b'}}>€18.49</del> <strong style={{color:'#167044'}}>€13.87</strong> <strong style={{color:'#b42318'}}>−25%</strong> · 180 coins included.</li>
+            <li><strong>12 months:</strong> <del style={{color:'#64748b'}}>€33.49</del> <strong style={{color:'#167044'}}>€23.44</strong> <strong style={{color:'#b42318'}}>−30%</strong> · 360 coins included.</li>
           </ul>
           <p>Discounts apply to the first billing period only. Regular renewal prices apply afterwards. The monthly Premium plan is not discounted.</p>
-          <h3 style={{fontSize:17,marginTop:18}}>20% off all coin packages</h3>
+          </div>
+          <div style={{gridColumn:'1 / -1',borderTop:'1px solid #dce5eb',paddingTop:12}}>
+          <h3 style={{fontSize:17,marginTop:0,color:'#167044'}}>20% off all coin packages</h3>
           <p>Every coin package is discounted by 20% during the campaign. Purchased coins remain in your wallet until spent.</p>
-          <h3 style={{fontSize:17,marginTop:18}}>Free national association activation</h3>
+          <h3 style={{fontSize:17,marginTop:18,color:'#167044'}}>Free national association activation</h3>
           <p>Eligible permanent-account players can activate a national association without the usual 30-coin fee during the campaign. Only one eligible founder is required. After the campaign the regular fee returns, but the one-founder rule remains.</p>
           <p>Guest accounts must register a permanent account before purchasing or founding an association.</p>
           <p>This announcement is shown only once per account during the campaign. You can return to the offers anytime using the Christmas shortcut.</p>
