@@ -531,15 +531,15 @@
 .tlg-notification-item{cursor:default}
 .tlg-notification-title-button{border:0;background:transparent;color:inherit;font:inherit;text-align:left;padding:0;cursor:pointer;line-height:1.45}
 .tlg-notification-title-button:hover{text-decoration:underline}
-.tlg-notification-copy h3{font-size:1rem;font-weight:600;line-height:1.4}
-.tlg-notification-meta{font-size:.68rem}
-.tlg-notification-summary-message{font-size:.85rem;line-height:1.55;color:#425e73}
-.tlg-notification-card-badges>span{font-size:.65rem;font-weight:500}
+.tlg-notification-copy h3{font-size:.86rem;font-weight:600;line-height:1.4}
+.tlg-notification-meta{font-size:.62rem}
+.tlg-notification-summary-message{font-size:.74rem;line-height:1.5;color:#425e73}
+.tlg-notification-card-badges>span{font-size:.59rem;font-weight:500}
 .tlg-notification-row-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 .tlg-notification-detail-actions button,.tlg-notification-detail-footer button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:8px 13px;border:1px solid #c9dbe8;border-radius:8px;background:#fff;color:#24516f;font-size:.81rem;font-weight:500;line-height:1.35;cursor:pointer}
 .tlg-notification-detail-actions button.primary{background:#0874bd;border-color:#0874bd;color:#fff}
 .tlg-notification-detail-actions button.primary:hover{background:#065f9f;border-color:#065f9f}
-.tlg-notification-expand{min-height:40px;font-size:.76rem;font-weight:500}
+.tlg-notification-expand{min-height:40px;font-size:.7rem;font-weight:500}
 .tlg-notification-detail{padding:18px;gap:0}
 .tlg-notification-detail-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start}
 .tlg-notification-narrative{display:grid;gap:18px;min-width:0}
@@ -565,7 +565,7 @@
 /* One reading style across expanded notices, matching the original event message.
    Titles and controls keep their semantic role; facts use the same legible body font. */
 .tlg-notification-detail{
-  --tlg-notice-reading-size:.8rem;
+  --tlg-notice-reading-size:.74rem;
   --tlg-notice-reading-color:#36566d;
   --tlg-notice-reading-line:1.6;
 }
@@ -587,3 +587,8 @@
   font-family:inherit;font-size:var(--tlg-notice-reading-size);line-height:var(--tlg-notice-reading-line);color:#36566d;
 }
 .tlg-notification-detail h4{font-family:inherit;font-size:var(--tlg-notice-reading-size);line-height:var(--tlg-notice-reading-line);font-weight:600;letter-spacing:normal;color:var(--tlg-notice-reading-color)}
+
+/* Keep notification typography consistent with compact dashboard content. */
+.tlg-notification-panel .tlg-notification-copy h3,
+.tlg-notification-panel .tlg-notification-title-button { font-size: .86rem; }
+.tlg-notification-panel .tlg-notification-copy .tlg-notification-summary-message { font-size: .74rem; }
