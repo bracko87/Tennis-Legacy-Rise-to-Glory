@@ -164,6 +164,8 @@ function WinterCampaign() {
   return <>
     <style>{`
       @keyframes tlWinterNudge { 0%, 94%, 100% { transform: translateY(0) scale(1); } 96% { transform: translateY(-4px) scale(1.05); } 98% { transform: translateY(0) scale(1.02); } }
+      .tl-winter-dialog-grid { display:grid; grid-template-columns:minmax(0, 1.15fr) minmax(0, 1fr); gap:24px; align-items:start; }
+      @media (max-width: 760px) { .tl-winter-dialog-grid { grid-template-columns:1fr; gap:16px; } }
       .tl-winter-shortcut { animation: tlWinterNudge 30s ease-in-out infinite; }
       @media (prefers-reduced-motion: reduce) { .tl-winter-shortcut { animation: none; } }
     `}</style>
@@ -176,8 +178,9 @@ function WinterCampaign() {
           <strong style={{fontSize:20}}>Christmas &amp; New Year Special</strong>
           <button autoFocus onClick={()=>setPopup(false)} aria-label="Close promotion" style={{width:36,height:36,border:'1px solid #dce5eb',borderRadius:8,background:'#f3f6f8',color:'#123',fontSize:24,cursor:'pointer'}}>×</button>
         </header>
-        <div style={{overflowY:'auto',minHeight:0,padding:'18px 24px',lineHeight:1.55}}>
-          <img src={winterImage} alt="Christmas and New Year offers" style={{width:'100%',maxWidth:680,maxHeight:'34vh',objectFit:'contain',display:'block',margin:'0 auto 18px'}} />
+        <div className="tl-winter-dialog-grid" style={{overflowY:'auto',minHeight:0,padding:'18px 24px',lineHeight:1.55}}>
+          <img src={winterImage} alt="Christmas and New Year offers" style={{width:'100%',height:'auto',display:'block',borderRadius:8}} />
+          <div>
           <h2 style={{fontSize:22,margin:'0 0 8px'}}>Celebrate the holidays with Tennis Legacy!</h2>
           <p>From December 24, 2026 through January 2, 2027, enjoy ten days of special offers for your tennis career.</p>
           <h3 style={{fontSize:17,marginTop:18}}>Premium membership — save up to 30%</h3>
@@ -193,6 +196,7 @@ function WinterCampaign() {
           <p>Eligible permanent-account players can activate a national association without the usual 30-coin fee during the campaign. Only one eligible founder is required. After the campaign the regular fee returns, but the one-founder rule remains.</p>
           <p>Guest accounts must register a permanent account before purchasing or founding an association.</p>
           <p>This announcement is shown only once per account during the campaign. You can return to the offers anytime using the Christmas shortcut.</p>
+          </div>
         </div>
         <footer style={{padding:'12px 24px',borderTop:'1px solid #dce5eb',textAlign:'center',flexShrink:0}}>
           {preview && <p style={{margin:'0 0 8px'}}>LOCAL PREVIEW — payments disabled</p>}
