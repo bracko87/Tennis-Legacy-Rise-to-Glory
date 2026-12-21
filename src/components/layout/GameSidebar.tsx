@@ -31,7 +31,7 @@ import { useTennisClubAlerts } from '../../hooks/useTennisClubAlerts'
 import './tennis-club-alerts.css'
 import { GAME_VERSION, GAME_VERSION_LABEL, GAME_BUILD_COMMIT } from '../../lib/gameVersion'
 
-const TENNIS_LEGACY_LOGO_URL = 'https://cwfznmroiqcyhfkfcrow.supabase.co/storage/v1/object/sign/Admin/Branding/logo%20333.png?token=eyJraWQiOiJmYWIyM2E5ZS02NDA1LTQxNjUtODVmNC0wNzZjZjA4NDgyYmQiLCJhbGciOiJIUzUxMiJ9.eyJ1cmwiOiJBZG1pbi9CcmFuZGluZy9sb2dvIDMzMy5wbmciLCJzY29wZSI6ImRvd25sb2FkIiwiaWF0IjoxNzg3OTQ1MDc5LCJleHAiOjQ5MTAwMDkwNzl9.Q7Ocay_B1kouWo_XmmgtVcGOCh0xtzhzaIm713AhU-ci-xJPY3JanaT3xhdkptAuKV5kUJGHov34fSM2TGjmcQ'
+const TENNIS_LEGACY_LOGO_URL = 'https://okuravitxocyevkexfgi.supabase.co/storage/v1/object/public/Admin%20Staff/Others/tenis%205556.png'
 
 export interface GameSidebarProps {
   isCollapsed: boolean
