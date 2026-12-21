@@ -279,7 +279,7 @@ export default function ProPackagesPage() {
     ? prelaunchTrialCopy.description
     : t('premiumTrial.trialEnds', { date: date(commerce.trial?.expires_at) })
   const planName = trialPendingLaunch ? prelaunchTrialCopy.status : commerce.isTrial ? t('premiumTrial.planName') : commerce.isPaidPremium ? t('commercePage.premiumName') : earnedActive ? voteCopy[0] : t('commercePage.freeName')
-  const resolvedPremiumOffers = premiumOffers.filter((offer) => offer.code !== 'premium_half_yearly' || catalog.some((item) => item.code === offer.code)).map((offer) => {
+  const resolvedPremiumOffers = premiumOffers.filter((offer) => winterLocalPreview() || offer.code !== 'premium_half_yearly' || catalog.some((item) => item.code === offer.code)).map((offer) => {
     const item = catalog.find((candidate) => candidate.code === offer.code)
     const priceCents = item?.price_eur_cents ?? offer.fallbackPriceCents
     const coins = item?.coins ?? offer.fallbackCoins
@@ -327,7 +327,7 @@ export default function ProPackagesPage() {
 
   const money = (cents: number) => formatPurchasePrice(cents / 100, localeTag, 'EUR')
 
-  const discount = (code: string) => winterActive && catalog.some(item => item.code === code) ? (code === 'premium_monthly' ? 0 : code === 'premium_half_yearly' ? 25 : code === 'premium_yearly' ? 30 : 20) : 0
+  const discount = (code: string) => winterActive && (winterLocalPreview() || catalog.some(item => item.code === code)) ? (code === 'premium_monthly' ? 0 : code === 'premium_half_yearly' ? 25 : code === 'premium_yearly' ? 30 : 20) : 0
   const saleCents = (code: string, cents: number) => Math.round(cents * (100 - discount(code)) / 100)
   const offerPrice = (code: string, cents: number) => discount(code) ? <><del style={{fontSize:'0.65em',opacity:0.75}}>{money(cents)}</del>{' '}{money(saleCents(code,cents))}{' '}<small style={{fontSize:'0.6em',whiteSpace:'nowrap'}}>−{discount(code)}%</small></> : money(cents)
 
@@ -669,7 +669,8 @@ function BillingRows({ rows, loading, empty, t, formatDateValue, formatMoneyValu
 }
 
 
-const winterLocalPreview = () => import.meta.env.DEV && ["localhost", "127.0.0.1"].includes(window.location.hostname) && new URLSearchParams(window.location.search).get("winterPreview") === "1"
+declare const __TL_VOTE_PREVIEW__: boolean
+const winterLocalPreview = () => typeof __TL_VOTE_PREVIEW__ !== "undefined" && __TL_VOTE_PREVIEW__ && ["localhost", "127.0.0.1"].includes(window.location.hostname) && new URLSearchParams(window.location.search).get("winterPreview") === "1"
 
 function WinterShopBanner({ onActive }: { onActive: (active: boolean) => void }) {
   const { i18n } = useTranslation()
