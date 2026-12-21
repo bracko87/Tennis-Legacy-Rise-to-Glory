@@ -173,17 +173,17 @@ function WinterCampaign() {
       <img src="https://okuravitxocyevkexfgi.supabase.co/storage/v1/object/public/Admin%20Staff/Others/Tennis%20Legacy%20dashboard%20icon.png" alt="Christmas offers" style={{width:'100%',height:'auto',display:'block'}} />
     </a>
     {popup && <div role="dialog" aria-modal="true" aria-label="Christmas and New Year offers" style={{position:'fixed',inset:0,zIndex:10000,background:'#0009',display:'flex',alignItems:'center',justifyContent:'center',padding:16}} onKeyDown={e=>{if(e.key==='Escape')setPopup(false)}}>
-      <div style={{background:'white',borderRadius:14,width:'min(1080px, 96vw)',maxHeight:'90vh',display:'flex',flexDirection:'column',overflow:'hidden',color:'#123',boxShadow:'0 12px 48px #0005'}}>
+      <div style={{background:'white',borderRadius:14,width:'min(1080px, 96vw)',maxHeight:'90vh',display:'flex',flexDirection:'column',overflow:'hidden',fontFamily:'inherit',fontSize:14,color:'#123',boxShadow:'0 12px 48px #0005'}}>
         <header style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'12px 24px',borderBottom:'1px solid #dce5eb',gap:12}}>
-          <strong style={{fontSize:20}}>Christmas &amp; New Year Special</strong>
+          <strong style={{fontSize:17}}>Christmas &amp; New Year Special</strong>
           <button autoFocus onClick={()=>setPopup(false)} aria-label="Close promotion" style={{width:36,height:36,border:'1px solid #dce5eb',borderRadius:8,background:'#f3f6f8',color:'#123',fontSize:24,cursor:'pointer'}}>×</button>
         </header>
         <div className="tl-winter-dialog-grid" style={{overflowY:'auto',minHeight:0,padding:'18px 24px',lineHeight:1.55}}>
           <img src={winterImage} alt="Christmas and New Year offers" style={{width:'100%',height:'auto',display:'block',borderRadius:8}} />
           <div>
-          <h2 style={{fontSize:22,margin:'0 0 8px'}}>Celebrate the holidays with Tennis Legacy!</h2>
+          <h2 style={{fontSize:18,margin:'0 0 8px'}}>Celebrate the holidays with Tennis Legacy!</h2>
           <p>From December 24, 2026 through January 2, 2027, enjoy ten days of special offers for your tennis career.</p>
-          <h3 style={{fontSize:17,marginTop:18}}>Premium membership — save up to 30%</h3>
+          <h3 style={{fontSize:15,marginTop:18}}>Premium membership — save up to 30%</h3>
           <ul style={{paddingLeft:22}}>
             <li><strong>3 months:</strong> <del style={{color:'#64748b'}}>€9.49</del> <strong style={{color:'#167044'}}>€7.59</strong> <strong style={{color:'#b42318'}}>−20%</strong> · 90 coins included.</li>
             <li><strong>6 months:</strong> <del style={{color:'#64748b'}}>€18.49</del> <strong style={{color:'#167044'}}>€13.87</strong> <strong style={{color:'#b42318'}}>−25%</strong> · 180 coins included.</li>
@@ -192,9 +192,9 @@ function WinterCampaign() {
           <p>Discounts apply to the first billing period only. Regular renewal prices apply afterwards. The monthly Premium plan is not discounted.</p>
           </div>
           <div style={{gridColumn:'1 / -1',borderTop:'1px solid #dce5eb',paddingTop:12}}>
-          <h3 style={{fontSize:17,marginTop:0,color:'#167044'}}>20% off all coin packages</h3>
+          <h3 style={{fontSize:15,marginTop:0,color:'#167044'}}>20% off all coin packages</h3>
           <p>Every coin package is discounted by 20% during the campaign. Purchased coins remain in your wallet until spent.</p>
-          <h3 style={{fontSize:17,marginTop:18,color:'#167044'}}>Free national association activation</h3>
+          <h3 style={{fontSize:15,marginTop:18,color:'#167044'}}>Free national association activation</h3>
           <p>Eligible permanent-account players can activate a national association without the usual 30-coin fee during the campaign. Only one eligible founder is required. After the campaign the regular fee returns, but the one-founder rule remains.</p>
           <p>Guest accounts must register a permanent account before purchasing or founding an association.</p>
           <p>This announcement is shown only once per account during the campaign. You can return to the offers anytime using the Christmas shortcut.</p>
@@ -202,7 +202,7 @@ function WinterCampaign() {
         </div>
         <footer style={{padding:'12px 24px',borderTop:'1px solid #dce5eb',textAlign:'center',flexShrink:0}}>
           {preview && <p style={{margin:'0 0 8px'}}>LOCAL PREVIEW — payments disabled</p>}
-          <a href={href} style={{display:'inline-block',background:'#12558a',color:'white',padding:'12px 32px',borderRadius:8,textDecoration:'none',fontWeight:600}}>View offers</a>
+          <a href={href} style={{display:'inline-block',background:'#12558a',color:'white',padding:'12px 32px',borderRadius:8,textDecoration:'none',fontFamily:'inherit',fontSize:14,fontWeight:600}}>View offers</a>
         </footer>
       </div>
     </div>}
