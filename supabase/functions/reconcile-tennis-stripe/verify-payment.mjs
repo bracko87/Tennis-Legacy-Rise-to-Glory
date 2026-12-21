@@ -7,7 +7,7 @@ export function verifyPayment(history, sub, invoice, bill, now = Math.floor(Date
       invoice.currency !== "eur" || !Number.isSafeInteger(invoice.amount_paid) ||
       invoice.amount_paid <= 0 || id(invoice.subscription) !== sub.id ||
       id(invoice.customer) !== history.stripe_customer_id) return false;
-  if (!bill || bill.status !== "completed" || bill.kind !== "premium" ||
+  if (!bill || bill.status !== "paid" || bill.kind !== "premium_invoice" ||
       bill.stripe_invoice_id !== invoice.id || bill.user_id !== history.user_id ||
       bill.stripe_subscription_id !== sub.id ||
       bill.stripe_customer_id !== history.stripe_customer_id ||
