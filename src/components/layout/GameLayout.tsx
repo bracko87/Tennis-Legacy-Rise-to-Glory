@@ -162,13 +162,42 @@ function WinterCampaign() {
   if (!active || !userId) return null
   const href = '/game/pro-packages' + (preview ? '?winterPreview=1' : '')
   return <>
-    <a href={href} aria-label="Christmas and New Year offers" title="Christmas and New Year offers" style={{position:'fixed',right:12,top:'42%',zIndex:100,background:'#124b78',color:'white',padding:'12px',borderRadius:12,boxShadow:'0 4px 16px #0004',fontSize:26,textDecoration:'none'}}>🎁</a>
+    <style>{`
+      @keyframes tlWinterNudge { 0%, 94%, 100% { transform: translateY(0) scale(1); } 96% { transform: translateY(-4px) scale(1.05); } 98% { transform: translateY(0) scale(1.02); } }
+      .tl-winter-shortcut { animation: tlWinterNudge 30s ease-in-out infinite; }
+      @media (prefers-reduced-motion: reduce) { .tl-winter-shortcut { animation: none; } }
+    `}</style>
+    <a className="tl-winter-shortcut" href={href} aria-label="Christmas and New Year offers" title="Christmas and New Year offers" style={{position:'fixed',right:12,top:96,zIndex:100,width:'clamp(56px, 5vw, 88px)',display:'block',textDecoration:'none'}}>
+      <img src="https://okuravitxocyevkexfgi.supabase.co/storage/v1/object/public/Admin%20Staff/Others/Tennis%20Legacy%20dashboard%20icon.png" alt="Christmas offers" style={{width:'100%',height:'auto',display:'block'}} />
+    </a>
     {popup && <div role="dialog" aria-modal="true" aria-label="Christmas and New Year offers" style={{position:'fixed',inset:0,zIndex:10000,background:'#0009',display:'flex',alignItems:'center',justifyContent:'center',padding:16}} onKeyDown={e=>{if(e.key==='Escape')setPopup(false)}}>
-      <div style={{background:'white',borderRadius:14,padding:16,width:'min(900px, 95vw)',maxHeight:'90vh',overflow:'auto',textAlign:'center',color:'#123'}}>
-        <button autoFocus onClick={()=>setPopup(false)} aria-label="Close promotion" style={{display:'block',marginLeft:'auto',fontSize:24}}>×</button>
-        <img src={winterImage} alt="Christmas and New Year offers: up to 30% off Premium, 20% off coins, free association activation" style={{width:'100%',display:'block'}} />
-        {preview && <p>LOCAL PREVIEW — payments disabled</p>}
-        <a href={href} style={{display:'inline-block',background:'#12558a',color:'white',padding:'12px 24px',borderRadius:8,marginTop:12}}>View offers</a>
+      <div style={{background:'white',borderRadius:14,width:'min(1080px, 96vw)',maxHeight:'90vh',display:'flex',flexDirection:'column',overflow:'hidden',color:'#123',boxShadow:'0 12px 48px #0005'}}>
+        <header style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'12px 24px',borderBottom:'1px solid #dce5eb',gap:12}}>
+          <strong style={{fontSize:20}}>Christmas &amp; New Year Special</strong>
+          <button autoFocus onClick={()=>setPopup(false)} aria-label="Close promotion" style={{width:36,height:36,border:'1px solid #dce5eb',borderRadius:8,background:'#f3f6f8',color:'#123',fontSize:24,cursor:'pointer'}}>×</button>
+        </header>
+        <div style={{overflowY:'auto',minHeight:0,padding:'18px 24px',lineHeight:1.55}}>
+          <img src={winterImage} alt="Christmas and New Year offers" style={{width:'100%',maxWidth:680,maxHeight:'34vh',objectFit:'contain',display:'block',margin:'0 auto 18px'}} />
+          <h2 style={{fontSize:22,margin:'0 0 8px'}}>Celebrate the holidays with Tennis Legacy!</h2>
+          <p>From December 24, 2026 through January 2, 2027, enjoy ten days of special offers for your tennis career.</p>
+          <h3 style={{fontSize:17,marginTop:18}}>Premium membership — save up to 30%</h3>
+          <ul style={{paddingLeft:22}}>
+            <li>3 months: €9.49 → €7.59 (20% off), including 90 coins.</li>
+            <li>6 months: €18.49 → €13.87 (25% off), including 180 coins.</li>
+            <li>12 months: €33.49 → €23.44 (30% off), including 360 coins.</li>
+          </ul>
+          <p>Discounts apply to the first billing period only. Regular renewal prices apply afterwards. The monthly Premium plan is not discounted.</p>
+          <h3 style={{fontSize:17,marginTop:18}}>20% off all coin packages</h3>
+          <p>Every coin package is discounted by 20% during the campaign. Purchased coins remain in your wallet until spent.</p>
+          <h3 style={{fontSize:17,marginTop:18}}>Free national association activation</h3>
+          <p>Eligible permanent-account players can activate a national association without the usual 30-coin fee during the campaign. Only one eligible founder is required. After the campaign the regular fee returns, but the one-founder rule remains.</p>
+          <p>Guest accounts must register a permanent account before purchasing or founding an association.</p>
+          <p>This announcement is shown only once per account during the campaign. You can return to the offers anytime using the Christmas shortcut.</p>
+        </div>
+        <footer style={{padding:'12px 24px',borderTop:'1px solid #dce5eb',textAlign:'center',flexShrink:0}}>
+          {preview && <p style={{margin:'0 0 8px'}}>LOCAL PREVIEW — payments disabled</p>}
+          <a href={href} style={{display:'inline-block',background:'#12558a',color:'white',padding:'12px 32px',borderRadius:8,textDecoration:'none',fontWeight:600}}>View offers</a>
+        </footer>
       </div>
     </div>}
   </>
