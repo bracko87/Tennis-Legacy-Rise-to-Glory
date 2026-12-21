@@ -157,7 +157,7 @@ export default function HomePage() {
 
   return (
     <div className="tlg-marketing-page">
-      <MarketingHeader />
+      <MarketingHeader holiday />
       {registrationAvailability === 'open' && <RegistrationLaunchNotice modal />}
       {registrationAvailability === 'closed' && <BetaDisclaimer />}
       <main className="tlg-home-main">
@@ -525,7 +525,7 @@ export default function HomePage() {
         </section>
       </main>
 
-      <MarketingFooter />
+      <MarketingFooter holiday />
     </div>
   )
 }
