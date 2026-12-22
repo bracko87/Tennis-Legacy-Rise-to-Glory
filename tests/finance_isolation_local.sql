@@ -80,8 +80,7 @@ begin
     'status','processed','through_absolute_day',v_abs,'players',v_players,'hotel_days_checked',v_days
   );
 end;
-$function$
-
+$function$;
 INSERT INTO public.players(id,player_type,owner_user_id) VALUES ('00000000-0000-0000-0000-000000000001','human','00000000-0000-0000-0000-000000000011'),('00000000-0000-0000-0000-000000000002','human','00000000-0000-0000-0000-000000000012');
 INSERT INTO public.player_career_finance_accounts VALUES ('00000000-0000-0000-0000-000000000001',4,1,now()),('00000000-0000-0000-0000-000000000002',500,1,now());
 CREATE TABLE public.game_clock(id integer,is_paused boolean);
