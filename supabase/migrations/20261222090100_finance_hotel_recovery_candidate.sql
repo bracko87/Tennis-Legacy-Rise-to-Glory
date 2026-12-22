@@ -5,7 +5,7 @@ AS $f$
 DECLARE v_balance bigint; v_n integer; v_issue_day integer; v_state private.tennis_financial_recovery_state_v1%ROWTYPE;
 BEGIN
  IF NOT coalesce((SELECT enabled FROM private.tennis_financial_recovery_control_v1 WHERE id),false) THEN RETURN false; END IF;
- IF p_required<=0 OR p_key IS NULL OR p_key NOT LIKE 'tournament-hotel:%' OR p_day IS NULL THEN RAISE EXCEPTION 'Invalid hotel obligation'; END IF;
+ IF p_required<=0 OR p_key IS NULL OR (p_key NOT LIKE 'tournament-hotel:%' AND p_key NOT LIKE 'staff-salary:%') OR p_day IS NULL THEN RAISE EXCEPTION 'Invalid mandatory obligation'; END IF;
  IF NOT EXISTS(SELECT 1 FROM public.players WHERE id=p_player AND player_type='human' AND owner_user_id IS NOT NULL) THEN RETURN false; END IF;
  PERFORM public.ensure_player_career_finance_v1(p_player);
  SELECT balance INTO STRICT v_balance FROM public.player_career_finance_accounts WHERE player_id=p_player FOR UPDATE;
