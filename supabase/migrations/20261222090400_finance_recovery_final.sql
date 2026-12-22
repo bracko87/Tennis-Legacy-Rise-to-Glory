@@ -488,3 +488,12 @@ BEGIN
   RETURN jsonb_build_object('status','processed','current_absolute_day',v_abs,'salary_events_created',v_created,'posted',v_posted,'pending',v_pending);
 END;
 $function$;
+
+REVOKE ALL ON FUNCTION private.tennis_finance_hourly_monitored_v1() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION private.tennis_hotel_recovery_issue_v1(uuid,bigint,text,integer) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION private.tennis_recovery_bankruptcy_v1(uuid,integer,bigint) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION private.tennis_recovery_collect_claims_v1(uuid,integer) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION private.tennis_recovery_global_tick_v1() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION private.tennis_recovery_hotel_claim_v1(uuid,text,bigint,integer) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION private.tennis_recovery_rent_tick_v1(uuid,integer) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION private.tennis_recovery_worker_v1(bigint) FROM PUBLIC, anon, authenticated;
