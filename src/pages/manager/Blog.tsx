@@ -8,6 +8,7 @@ export type Entry = { update_number: number; release_version: string | null; pub
 export default function BlogPage({ previewEntries }: { previewEntries?: Entry[] } = {}): JSX.Element {
   const { i18n } = useTranslation()
   const { user } = useAuth()
+  const localPreview = ['localhost','127.0.0.1'].includes(window.location.hostname) && new URLSearchParams(window.location.search).get('blogPreview') === '1'
   const [entries, setEntries] = useState<Entry[]>([])
   const [status, setStatus] = useState<'loading'|'ready'|'error'>('loading')
   const [retry, setRetry] = useState(0)
@@ -35,6 +36,10 @@ export default function BlogPage({ previewEntries }: { previewEntries?: Entry[] 
     setStatus('loading')
     setReadError(false)
     if (previewEntries) { setEntries(previewEntries); setStatus('ready'); return }
+    if (localPreview) {
+      fetch('/blog-preview-data.json').then(r => { if (!r.ok) throw new Error('Preview data unavailable'); return r.json() }).then(rows => { if (alive) { setEntries(rows); setStatus('ready') } }).catch(() => { if (alive) setStatus('error') })
+      return () => { alive = false }
+    }
     if (!user?.id) return
     async function load() {
       try {
@@ -48,9 +53,9 @@ export default function BlogPage({ previewEntries }: { previewEntries?: Entry[] 
     }
     void load()
     return () => { alive = false }
-  }, [user?.id, retry, previewEntries])
+  }, [user?.id, retry, previewEntries, localPreview])
   useEffect(() => {
-    if (previewEntries || !user?.id || status !== 'ready' || !entries.length) return
+    if (localPreview || previewEntries || !user?.id || status !== 'ready' || !entries.length) return
     let alive = true
     async function mark() {
       try {
@@ -62,11 +67,9 @@ export default function BlogPage({ previewEntries }: { previewEntries?: Entry[] 
     }
     void mark()
     return () => { alive = false }
-  }, [entries, status, user?.id, previewEntries])
+  }, [entries, status, user?.id, previewEntries, localPreview])
   return <GameLayout title={title}><section className="space-y-4">
-    <header className="flex items-center justify-between gap-3">
-      <h1 className="text-xl font-semibold text-slate-900">{title}</h1>
-    </header>
+
     {status === 'loading' && <p role="status">{loading}</p>}
     {(status === 'error' || readError) && <div role="alert" className="rounded border border-red-200 p-3 text-sm text-red-700">{status === 'error' ? failure : readFailure} <button className="underline" onClick={() => setRetry(n => n+1)}>{retryLabel}</button></div>}
     {status === 'ready' && !entries.length && <p>{empty}</p>}
