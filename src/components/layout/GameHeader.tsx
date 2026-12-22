@@ -1,5 +1,6 @@
 import {
   Bell,
+  BookOpen,
   ChevronDown,
   Crown,
   Menu,
@@ -57,6 +58,22 @@ export default function GameHeader({
   const guestTrial = useGuestTrialDisplay()
   const { isPremium } = useCommerce()
   const { unreadCount } = useUnreadNotificationCount()
+  const [blogUnread, setBlogUnread] = useState(0)
+  useEffect(() => {
+    let active = true
+    setBlogUnread(0)
+    if (!user?.id) return
+    async function refreshBlog() {
+      try {
+        const { data, error } = await supabase.rpc('tl_blog_unread_count_v1')
+        if (active && !error) setBlogUnread(Math.max(0, Number(data) || 0))
+      } catch { /* Blog availability must not interrupt gameplay. */ }
+    }
+    void refreshBlog()
+    const timer = window.setInterval(refreshBlog, 60000)
+    window.addEventListener('tl-blog-read', refreshBlog)
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener('tl-blog-read', refreshBlog) }
+  }, [user?.id])
   const [supportUnread, setSupportUnread] = useState(0)
   useEffect(() => {
     let active = true
@@ -263,6 +280,7 @@ export default function GameHeader({
             <Settings size={16} />
             <span>{t('header.settings')}</span>
             {inboxUnread > 0 && <span className="tlg-v4-notification-badge" style={{ backgroundColor: '#dc2626', color: '#fff' }} aria-label={t('header.inbox') + ': ' + inboxBadge}>{inboxBadge}</span>}
+            {blogUnread > 0 && <span style={{color:'#dc2626',display:'inline-flex',gap:3,alignItems:'center'}} aria-label={'Blog: '+blogUnread}><BookOpen size={13}/>{blogUnread > 99 ? '99+' : blogUnread}</span>}
             <ChevronDown size={13} className={settingsOpen ? 'tlg-v4-chevron-open' : ''} />
           </button>
 
@@ -285,6 +303,11 @@ export default function GameHeader({
 
               <button type="button" className="tlg-v4-settings-row" onClick={() => openManagerPage('/game/help')}>
                 <span><strong>{t('header.help')}</strong><small>{t('header.helpDesc')}</small></span>
+              </button>
+
+              <button type="button" className="tlg-v4-settings-row" onClick={() => openManagerPage('/game/blog')}>
+                <span><strong>Blog</strong><small>{t('blog.description', { defaultValue: 'Game updates and release history' })}</small></span>
+                {blogUnread > 0 && <span className="tlg-v4-notification-badge" style={{ backgroundColor: '#dc2626', color: '#fff' }}>{blogUnread > 99 ? '99+' : blogUnread}</span>}
               </button>
 
               <button type="button" className="tlg-v4-settings-row" onClick={() => openManagerPage('/game/forum')}>
