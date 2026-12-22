@@ -21,4 +21,16 @@ Rescheduling notifications explain the previous and new match slots.
 The shared game clock and footer remain accessible across dashboard pages.
 Registration and notification interfaces received usability improvements.')
 on conflict (update_number) do nothing;
+insert into public.tl_blog_entries(update_number,published_at,title,body) values
+(6,'2026-12-16 23:59:00+00','Rankings and financial reliability','Rankings open at your own position by default.
+Decorative accent strips were removed to simplify the interface.
+Tax collection was adjusted to defer unfunded periods and avoid duplicate collection on retry.'),
+(7,'2026-12-20 23:59:00+00','Premium options and studio messages','A six-month Premium membership option was prepared, including localized billing information.
+The player inbox gained read-only official studio messages.
+Holiday checkout and promotional pricing were prepared with server-side validation.'),
+(8,'2026-12-21 23:59:00+00','Holiday campaign preparations','The Christmas and New Year campaign interface was prepared for the December 24 to January 2 offer period.
+The campaign includes a responsive announcement and a shortcut to the offers.
+Notification typography was aligned with the compact dashboard design.
+National competition deadline scheduling received additional safeguards.')
+on conflict (update_number) do nothing;
 commit;
