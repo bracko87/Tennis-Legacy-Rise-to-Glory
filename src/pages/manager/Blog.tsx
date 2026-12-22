@@ -19,12 +19,14 @@ export default function BlogPage({ previewEntries }: { previewEntries?: Entry[] 
     es: ['Blog','Versión','Cargando noticias…','No se pudieron cargar las noticias.','Reintentar','Todavía no hay noticias.','No se pudo guardar el estado de lectura.'],
     it: ['Blog','Versione','Caricamento notizie…','Impossibile caricare le notizie.','Riprova','Nessuna notizia.','Impossibile salvare lo stato di lettura.'],
     ru: ['Блог','Версия','Загрузка новостей…','Не удалось загрузить новости.','Повторить','Новостей пока нет.','Не удалось сохранить статус прочтения.'],
-    hr: ['Blog','Verzija','Učitavanje vijesti…','Nije moguće učitati vijesti.','Pokušaj ponovno','Još nema vijesti.','Nije moguće spremiti status čitanja.'],
+    pt: ['Blog','Versão','A carregar notícias…','Não foi possível carregar as notícias.','Tentar novamente','Ainda não há notícias.','Não foi possível guardar o estado de leitura.'],
     sr: ['Blog','Verzija','Učitavanje vesti…','Nije moguće učitati vesti.','Pokušaj ponovo','Još nema vesti.','Nije moguće sačuvati status čitanja.']
   }
-  const [title, version, loading, failure, retryLabel, empty, readFailure] = labels[i18n.language.split('-')[0]] ?? labels.en
+  const [title, , loading, failure, retryLabel, empty, readFailure] = labels[i18n.language.split('-')[0]] ?? labels.en
   const [expanded, setExpanded] = useState<Record<number, boolean>>({})
-  const toggleLabels: Record<string, string[]> = {en:['Read full changelog','Show less'],de:['Alle Änderungen lesen','Weniger anzeigen'],fr:['Lire toutes les modifications','Afficher moins'],es:['Leer todos los cambios','Mostrar menos'],it:['Leggi tutte le modifiche','Mostra meno'],ru:['Все изменения','Свернуть'],hr:['Pročitaj sve promjene','Prikaži manje'],sr:['Pročitaj sve promene','Prikaži manje']}
+  const toggleLabels: Record<string, string[]> = {en:['Read full changelog','Show less'],de:['Alle Änderungen lesen','Weniger anzeigen'],fr:['Lire toutes les modifications','Afficher moins'],es:['Leer todos los cambios','Mostrar menos'],it:['Leggi tutte le modifiche','Mostra meno'],ru:['Все изменения','Свернуть'],pt:['Ler todas as alterações','Mostrar menos'],sr:['Pročitaj sve promene','Prikaži manje']}
+  const buildLabels: Record<string,string> = {en:'Git builds',de:'Git-Builds',fr:'Builds Git',es:'Compilaciones Git',it:'Build Git',pt:'Builds Git',ru:'Сборки Git',sr:'Git verzije'}
+  const buildLabel = buildLabels[i18n.language.split('-')[0]] ?? buildLabels.en
   const [more, less] = toggleLabels[i18n.language.split('-')[0]] ?? toggleLabels.en
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'long', timeZone: 'UTC' })
   useEffect(() => {
@@ -74,7 +76,7 @@ export default function BlogPage({ previewEntries }: { previewEntries?: Entry[] 
       const open = !!expanded[entry.update_number]
       return <article key={entry.update_number} className="rounded-lg border border-slate-200 bg-white p-4">
         <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
-          <span className="font-semibold">{entry.release_version ? `${version} ${entry.release_version}` : ""}</span>
+          <span className="font-semibold">{entry.release_version ? `${buildLabel} ${entry.release_version}` : ""}</span>
           <time dateTime={entry.published_at}>{date.format(new Date(entry.published_at))}</time>
         </div>
         <h2 className="mt-2 text-base font-semibold text-slate-900">{localized?.title ?? entry.title}</h2>
