@@ -2,7 +2,7 @@
 CREATE OR REPLACE FUNCTION private.tennis_recovery_bankruptcy_v1(p_player uuid,p_day integer,p_monthly_rent bigint)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
 AS $f$
-DECLARE a record; s record; v_balance bigint; v_debt bigint; v_paid bigint; v_price bigint; v_tx jsonb;
+DECLARE a record; s record; v_balance bigint; v_debt bigint; v_paid bigint; v_price bigint; v_tx uuid;
 BEGIN
  IF NOT coalesce((SELECT enabled FROM private.tennis_financial_recovery_control_v1 WHERE id),false) THEN RETURN jsonb_build_object('status','disabled'); END IF;
  IF p_monthly_rent<=0 THEN RAISE EXCEPTION 'Invalid rent'; END IF;
@@ -18,7 +18,7 @@ BEGIN
    v_price:=public.private_life_owned_asset_market_value_v2(a.id,p_day);
    IF v_price IS NULL OR v_price<=0 THEN RAISE EXCEPTION 'Invalid property valuation'; END IF;
    v_tx:=private.tennis_recovery_post_v1(p_player,v_price,'bankruptcy_property_sale','property:'||a.id,p_day,jsonb_build_object('asset_id',a.id));
-   UPDATE public.private_life_player_assets SET sold_absolute_day=p_day,sold_price=v_price,sale_transaction_id=(v_tx->>'transaction_id')::uuid WHERE id=a.id;
+   UPDATE public.private_life_player_assets SET sold_absolute_day=p_day,sold_price=v_price,sale_transaction_id=v_tx WHERE id=a.id;
  END LOOP;
  SELECT coalesce(sum(principal_remaining+interest_remaining),0) INTO v_debt FROM private.tennis_emergency_loans_v1 WHERE player_id=p_player AND status='active';
  SELECT balance INTO STRICT v_balance FROM public.player_career_finance_accounts WHERE player_id=p_player;
