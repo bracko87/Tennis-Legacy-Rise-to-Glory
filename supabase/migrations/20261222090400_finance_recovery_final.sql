@@ -497,3 +497,7 @@ REVOKE ALL ON FUNCTION private.tennis_recovery_global_tick_v1() FROM PUBLIC, ano
 REVOKE ALL ON FUNCTION private.tennis_recovery_hotel_claim_v1(uuid,text,bigint,integer) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION private.tennis_recovery_rent_tick_v1(uuid,integer) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION private.tennis_recovery_worker_v1(bigint) FROM PUBLIC, anon, authenticated;
+
+-- Preserve existing cron schedules and active state; update commands only.
+UPDATE cron.job SET command='SELECT private.tennis_finance_hourly_monitored_v1();' WHERE jobname='process-human-finance-hourly-v1';
+UPDATE cron.job SET command='SELECT private.tennis_recovery_worker_v1(500);' WHERE jobname='tennis-financial-recovery-pilot-v1';
