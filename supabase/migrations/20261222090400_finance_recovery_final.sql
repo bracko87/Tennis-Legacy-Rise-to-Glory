@@ -499,5 +499,5 @@ REVOKE ALL ON FUNCTION private.tennis_recovery_rent_tick_v1(uuid,integer) FROM P
 REVOKE ALL ON FUNCTION private.tennis_recovery_worker_v1(bigint) FROM PUBLIC, anon, authenticated;
 
 -- Preserve existing cron schedules and active state; update commands only.
-UPDATE cron.job SET command='SELECT private.tennis_finance_hourly_monitored_v1();' WHERE jobname='process-human-finance-hourly-v1';
-UPDATE cron.job SET command='SELECT private.tennis_recovery_worker_v1(500);' WHERE jobname='tennis-financial-recovery-pilot-v1';
+SELECT cron.alter_job(jobid, command := 'SELECT private.tennis_finance_hourly_monitored_v1();') FROM cron.job WHERE jobname='process-human-finance-hourly-v1' AND command IS DISTINCT FROM 'SELECT private.tennis_finance_hourly_monitored_v1();';
+SELECT cron.alter_job(jobid, command := 'SELECT private.tennis_recovery_worker_v1(500);') FROM cron.job WHERE jobname='tennis-financial-recovery-pilot-v1' AND command IS DISTINCT FROM 'SELECT private.tennis_recovery_worker_v1(500);';
