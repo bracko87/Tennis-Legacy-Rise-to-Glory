@@ -12,12 +12,12 @@ CREATE TABLE public.private_life_asset_sale_listings(player_id uuid,status text)
 CREATE TABLE public.player_lifestyle_state(player_id uuid primary key,active_residence_asset_id uuid,pending_residence_asset_id uuid,pending_effective_absolute_day integer,last_relocation_absolute_day integer,updated_at timestamptz);
 CREATE TABLE public.test_recovery_ledger(player_id uuid,k text,amount bigint,id uuid default gen_random_uuid(),primary key(player_id,k));
 CREATE FUNCTION public.private_life_owned_asset_market_value_v2(uuid,integer) RETURNS bigint LANGUAGE sql AS 'SELECT 20000::bigint';
-CREATE FUNCTION private.tennis_recovery_post_v1(p uuid,a bigint,c text,k text,d integer,m jsonb) RETURNS jsonb LANGUAGE plpgsql AS $f$
+CREATE FUNCTION private.tennis_recovery_post_v1(p uuid,a bigint,c text,k text,d integer,m jsonb) RETURNS uuid LANGUAGE plpgsql AS $f$
 DECLARE t uuid;
 BEGIN
  INSERT INTO public.test_recovery_ledger(player_id,k,amount) VALUES(p,k,a) ON CONFLICT DO NOTHING RETURNING id INTO t;
  IF FOUND THEN UPDATE public.player_career_finance_accounts SET balance=balance+a WHERE player_id=p; ELSE SELECT id INTO t FROM public.test_recovery_ledger WHERE player_id=p AND test_recovery_ledger.k=tennis_recovery_post_v1.k; END IF;
- RETURN jsonb_build_object('status','posted','transaction_id',t);
+ RETURN t;
 END $f$;
 CREATE FUNCTION private.tennis_recovery_notify_v1(uuid,text,text,jsonb) RETURNS void LANGUAGE plpgsql AS $f$ BEGIN RETURN; END $f$;
 \ir finance_bankruptcy_candidate.sql
