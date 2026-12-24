@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '../../auth/AuthContext'
 import { supabase } from '../../lib/supabase'
+import usePlayerAvatarUrl from '../../hooks/usePlayerAvatarUrl'
 import GameLayout from '../../components/layout/GameLayout'
 import '../../styles/community-support.css'
 import '../../styles/forum.css'
@@ -10,6 +11,12 @@ type Category = {id:string;title:string;description:string;admin_only:boolean}
 type Post = {id:string;author_id:string;author_name:string;body:string;created_at:string}
 type Thread = Post & {category_id:string;title:string;pinned:boolean;locked:boolean;updated_at:string}
 type Report = {id:string;thread_id:string;reply_id:string|null;reason:string;created_at:string}
+function ForumAvatar({name,path}:{name:string;path:string|null}){
+ const url=usePlayerAvatarUrl(path)
+ const [failed,setFailed]=useState(false)
+ useEffect(()=>setFailed(false),[url])
+ return <span className="tl-forum-avatar">{url && !failed ? <img src={url} alt={name} onError={()=>setFailed(true)} style={{width:'100%',height:'100%',objectFit:'cover',borderRadius:'50%'}}/> : name.slice(0,1)}</span>
+}
 const size=20
 function ForumLayout({children}:{children:ReactNode}){
  const {player,user,authLoading}=useAuth()
@@ -38,6 +45,7 @@ export default function ForumPage(){
  const [threads,setThreads]=useState<Thread[]>([])
  const [thread,setThread]=useState<Thread|null>(null)
  const [replies,setReplies]=useState<Post[]>([])
+ const [avatars,setAvatars]=useState<Record<string,string|null>>({})
  const [reports,setReports]=useState<Report[]>([])
  const [page,setPage]=useState(0)
  const [total,setTotal]=useState(0)
@@ -93,6 +101,9 @@ export default function ForumPage(){
  const p=await supabase.from('tl_forum_replies').select('*',{count:'exact'}).eq('thread_id',threadId).order('created_at').order('id').range(page*size,(page+1)*size-1)
  if(p.error)throw p.error
  if(alive){setThread(t.data);setReplies(p.data || []);setTotal(p.count || 0)}
+ const authors=[...new Set<string>([t.data.author_id,...(p.data || []).map((post:Post)=>post.author_id)])]
+ const images=await supabase.rpc('tl_forum_author_avatars_v1',{p_author_ids:authors})
+ if(alive)setAvatars(images.error?{}:Object.fromEntries((images.data || []).map((a:{author_id:string;image_path:string|null})=>[a.author_id,a.image_path])))
  if(canPost && alive && page===0)await supabase.rpc('tl_forum_record_view_v1',{p_thread_id:threadId})
  if(canPost && alive && (page+1)*size >= (p.count || 0)){
  const latest=(p.data || []).at(-1)?.created_at || t.data.created_at
@@ -172,8 +183,8 @@ export default function ForumPage(){
  {!loading && !threads.length && <p>No discussions yet.</p>}
  {threads.length>0 && <div className="tl-forum-board tl-forum-topic-list"><div className="tl-forum-row tl-forum-column-head"><span>Topic / Published</span><span>Replies</span><span>Views</span><span>Last reply</span></div>{threads.map(t=><div className="tl-forum-row" key={t.id}><Link className="tl-forum-name" to={'/game/forum?category='+t.category_id+'&thread='+t.id}><span className="tl-forum-symbol">▤</span><div><strong>{t.pinned?'Pinned · ':''}{t.locked?'Locked · ':''}{t.title}</strong><small>{t.author_name} · {new Date(t.created_at).toLocaleString()}</small></div></Link><span className="tl-forum-count">{topicStats[t.id]?.replies ?? '—'}</span><span className="tl-forum-count">{(topicStats[t.id]?.views ?? -1)<0?'—':topicStats[t.id].views}</span><div className="tl-forum-latest">{topicStats[t.id]?.last ? <><strong>{topicStats[t.id].last!.author_name}</strong><small>{new Date(topicStats[t.id].last!.created_at).toLocaleString()}</small></>:<small>No replies yet</small>}</div></div>)}</div>}</>}
  {threadId && thread && <><h2>{thread.title}</h2>{isAdmin && <div className="tl-forum-actions"><button disabled={busy} onClick={()=>void write('pin')}>{thread.pinned?'Unpin':'Pin'}</button><button disabled={busy} onClick={()=>void write('lock')}>{thread.locked?'Unlock':'Lock'}</button></div>}
- <article className="tl-forum-post tl-forum-message"><aside><span className="tl-forum-avatar">{thread.author_name.slice(0,1)}</span><strong>{thread.author_name}</strong></aside><div><small>{new Date(thread.created_at).toLocaleString()}</small><p>{thread.body}</p>{postActions(thread,null)}</div></article>
- {replies.map(p=><article className="tl-forum-post tl-forum-message" key={p.id}><aside><span className="tl-forum-avatar">{p.author_name.slice(0,1)}</span><strong>{p.author_name}</strong></aside><div><small>{new Date(p.created_at).toLocaleString()}</small><p>{p.body}</p>{postActions(p,p.id)}</div></article>)}
+ <article className="tl-forum-post tl-forum-message"><aside><ForumAvatar name={thread.author_name} path={avatars[thread.author_id] || null}/><strong>{thread.author_name}</strong></aside><div><small>{new Date(thread.created_at).toLocaleString()}</small><p>{thread.body}</p>{postActions(thread,null)}</div></article>
+ {replies.map(p=><article className="tl-forum-post tl-forum-message" key={p.id}><aside><ForumAvatar name={p.author_name} path={avatars[p.author_id] || null}/><strong>{p.author_name}</strong></aside><div><small>{new Date(p.created_at).toLocaleString()}</small><p>{p.body}</p>{postActions(p,p.id)}</div></article>)}
  {canPost && (!thread.locked || isAdmin) && <form onSubmit={e=>{e.preventDefault();void write('reply')}}><textarea required maxLength={10000} placeholder="Write a reply" value={body} onChange={e=>setBody(e.target.value)}/><button disabled={busy}>Post reply</button></form>}
  {thread.locked && <p>This thread is locked.</p>}</>}
  {loading && <p role="status">Loading forum…</p>}
