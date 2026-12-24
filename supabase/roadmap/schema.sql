@@ -1,0 +1,13 @@
+create function public.can_manage_tlg_roadmap_v1() returns boolean language sql stable security invoker set search_path='' as $$ select coalesce(auth.uid()='59e42a26-34c6-4ae0-955a-462b58a44274'::uuid and public.is_app_admin_v1(),false) $$;
+revoke all on function public.can_manage_tlg_roadmap_v1() from public,anon;
+grant execute on function public.can_manage_tlg_roadmap_v1() to authenticated;
+create table public.tlg_roadmap_tasks(id uuid primary key default gen_random_uuid(),title text not null check(length(trim(title)) between 1 and 300),description text not null default '',stage text not null default 'ideas' check(stage in ('ideas','planned','development','testing','ready','deployment','completed','archived')),position integer not null default 0,priority text not null default 'normal' check(priority in ('low','normal','high','urgent')),published boolean not null default false,labels text[] not null default '{}',due_at timestamptz,trello_id text unique,check(stage<>'archived' or not published));
+create table public.tlg_roadmap_private(task_id uuid primary key references public.tlg_roadmap_tasks(id) on delete cascade,internal_notes text not null default '');
+alter table public.tlg_roadmap_tasks enable row level security;
+alter table public.tlg_roadmap_private enable row level security;
+revoke all on public.tlg_roadmap_tasks,public.tlg_roadmap_private from public,anon,authenticated;
+grant select,insert,update on public.tlg_roadmap_tasks,public.tlg_roadmap_private to authenticated;
+create policy roadmap_read on public.tlg_roadmap_tasks for select to authenticated using ((published and stage<>'archived') or (select public.can_manage_tlg_roadmap_v1()));
+create policy roadmap_insert on public.tlg_roadmap_tasks for insert to authenticated with check ((select public.can_manage_tlg_roadmap_v1()));
+create policy roadmap_update on public.tlg_roadmap_tasks for update to authenticated using ((select public.can_manage_tlg_roadmap_v1())) with check ((select public.can_manage_tlg_roadmap_v1()));
+create policy roadmap_private_admin on public.tlg_roadmap_private for all to authenticated using ((select public.can_manage_tlg_roadmap_v1())) with check ((select public.can_manage_tlg_roadmap_v1()));
