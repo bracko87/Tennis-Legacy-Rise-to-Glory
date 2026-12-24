@@ -288,9 +288,9 @@ export default function GameHeader({
           >
             <Settings size={16} />
             <span>{t('header.settings')}</span>
-            {inboxUnread > 0 && <span className="tlg-v4-notification-badge" style={{ backgroundColor: '#dc2626', color: '#fff' }} aria-label={t('header.inbox') + ': ' + inboxBadge}>{inboxBadge}</span>}
-            {forumUnread > 0 && <span className="tlg-v4-notification-badge" style={{backgroundColor:'#1675c1',color:'#fff'}} aria-label={'Forum: '+forumUnread}>{forumUnread > 99 ? '99+' : forumUnread}</span>}
-             {blogUnread > 0 && <span className="tlg-v4-notification-badge" style={{backgroundColor:'#dc2626',color:'#fff'}} aria-label={'Blog: '+blogUnread}>{blogUnread > 99 ? '99+' : blogUnread}</span>}
+            {inboxUnread > 0 && <span className="tlg-v4-notification-badge" style={{ flex: '0 0 auto', width: 'auto', minWidth: 18, height: 18, padding: '0 4px', boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 999, fontSize: 10, lineHeight: 1,  backgroundColor: '#dc2626', color: '#fff' }} aria-label={t('header.inbox') + ': ' + inboxBadge}>{inboxBadge}</span>}
+            {forumUnread > 0 && <span className="tlg-v4-notification-badge" style={{ flex: '0 0 auto', width: 'auto', minWidth: 18, height: 18, padding: '0 4px', boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 999, fontSize: 10, lineHeight: 1, backgroundColor:'#1675c1',color:'#fff'}} aria-label={'Forum: '+forumUnread}>{forumUnread > 99 ? '99+' : forumUnread}</span>}
+             {blogUnread > 0 && <span className="tlg-v4-notification-badge" style={{ flex: '0 0 auto', width: 'auto', minWidth: 18, height: 18, padding: '0 4px', boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 999, fontSize: 10, lineHeight: 1, backgroundColor:'#dc2626',color:'#fff'}} aria-label={'Blog: '+blogUnread}>{blogUnread > 99 ? '99+' : blogUnread}</span>}
             <ChevronDown size={13} className={settingsOpen ? 'tlg-v4-chevron-open' : ''} />
           </button>
 
@@ -308,7 +308,7 @@ export default function GameHeader({
 
               <button type="button" className="tlg-v4-settings-row" onClick={() => openManagerPage('/game/inbox')}>
                 <span><strong>{t('header.inbox')}</strong><small>{t('header.inboxDesc')}</small></span>
-                {inboxUnread > 0 && <span className="tlg-v4-notification-badge" style={{ backgroundColor: '#dc2626', color: '#fff' }}>{inboxBadge}</span>}
+                {inboxUnread > 0 && <span className="tlg-v4-notification-badge" style={{ flex: '0 0 auto', width: 'auto', minWidth: 18, height: 18, padding: '0 4px', boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 999, fontSize: 10, lineHeight: 1,  backgroundColor: '#dc2626', color: '#fff' }}>{inboxBadge}</span>}
               </button>
 
               <button type="button" className="tlg-v4-settings-row" onClick={() => openManagerPage('/game/help')}>
@@ -317,11 +317,11 @@ export default function GameHeader({
 
               <button type="button" className="tlg-v4-settings-row" onClick={() => openManagerPage('/game/blog')}>
                 <span><strong>Blog</strong><small>{t('blog.description', { defaultValue: 'Game updates and release history' })}</small></span>
-                {blogUnread > 0 && <span className="tlg-v4-notification-badge" style={{ backgroundColor: '#dc2626', color: '#fff' }}>{blogUnread > 99 ? '99+' : blogUnread}</span>}
+                {blogUnread > 0 && <span className="tlg-v4-notification-badge" style={{ flex: '0 0 auto', width: 'auto', minWidth: 18, height: 18, padding: '0 4px', boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 999, fontSize: 10, lineHeight: 1,  backgroundColor: '#dc2626', color: '#fff' }}>{blogUnread > 99 ? '99+' : blogUnread}</span>}
               </button>
 
               <button type="button" className="tlg-v4-settings-row" onClick={() => openManagerPage('/game/forum')}>
-                <span><strong>{t('header.forum')}</strong><small>Community discussions</small></span>{forumUnread > 0 && <span className="tlg-v4-notification-badge" style={{backgroundColor:'#1675c1',color:'#fff'}}>{forumUnread > 99 ? '99+' : forumUnread}</span>}
+                <span><strong>{t('header.forum')}</strong><small>Community discussions</small></span>{forumUnread > 0 && <span className="tlg-v4-notification-badge" style={{ flex: '0 0 auto', width: 'auto', minWidth: 18, height: 18, padding: '0 4px', boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 999, fontSize: 10, lineHeight: 1, backgroundColor:'#1675c1',color:'#fff'}}>{forumUnread > 99 ? '99+' : forumUnread}</span>}
               </button>
 
               <button type="button" className="tlg-v4-settings-row" onClick={() => openManagerPage('/game/discord')}>
