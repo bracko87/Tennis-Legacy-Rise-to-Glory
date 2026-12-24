@@ -83,6 +83,7 @@ import StatisticsPage from './pages/dashboard/Statistics'
 import InjuriesPage from './pages/dashboard/Injuries'
 import ProPackagesPage from './pages/manager/ProPackages'
 import GamePreferencesPage from './pages/manager/GamePreferences'
+import RoadmapPage from './pages/Roadmap'
 import BlogPage from './pages/manager/Blog'
 import InboxPage from './pages/manager/Inbox'
 import ContactUsPage from './pages/manager/ContactUs'
@@ -251,6 +252,7 @@ export default function App() {
           <Route path="/game/notifications" element={<RequirePlayer><NotificationsPage /></RequirePlayer>} />
           <Route path="/game/player-account" element={<RequirePlayer><PlayerAccountPage /></RequirePlayer>} />
           <Route path="/game/preferences" element={<RequirePlayer><GamePreferencesPage /></RequirePlayer>} />
+          <Route path="/game/roadmap" element={<RequireAuth><RoadmapPage /></RequireAuth>} />
           <Route path="/game/blog" element={<RequirePlayer><BlogPage /></RequirePlayer>} />
           <Route path="/game/inbox" element={<RequirePlayer><InboxPage /></RequirePlayer>} />
           <Route path="/game/help" element={<RequirePlayer><HelpPage /></RequirePlayer>} />

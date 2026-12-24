@@ -317,6 +317,7 @@ export default function GameHeader({
                 <span><strong>{t('header.proPackages')}</strong><small>{t('header.proPackagesDesc')}</small></span>
               </button>
 
+              <button type="button" className="tlg-v4-settings-row" onClick={() => openManagerPage('/game/roadmap')}><span><strong>Roadmap</strong><small>Development plans and progress</small></span></button>
               <button type="button" className="tlg-v4-settings-row" onClick={() => openManagerPage('/game/contact')}>
                 <span><strong>{t('header.contactUs')}</strong><small>{t('header.contactUsDesc')}</small></span>
               </button>
