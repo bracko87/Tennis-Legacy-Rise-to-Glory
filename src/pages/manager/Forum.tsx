@@ -34,6 +34,7 @@ export default function ForumPage(){
  const threadId=params.get('thread') || ''
  const [categories,setCategories]=useState<Category[]>([])
  const [stats,setStats]=useState<Record<string,{topics:number;replies:number;latest:Thread|null}>>({})
+ const [topicStats,setTopicStats]=useState<Record<string,{replies:number;views:number;last:Post|null}>>({})
  const [threads,setThreads]=useState<Thread[]>([])
  const [thread,setThread]=useState<Thread|null>(null)
  const [replies,setReplies]=useState<Post[]>([])
@@ -74,6 +75,7 @@ export default function ForumPage(){
  const p=await supabase.from('tl_forum_replies').select('*',{count:'exact'}).eq('thread_id',threadId).order('created_at').order('id').range(page*size,(page+1)*size-1)
  if(p.error)throw p.error
  if(alive){setThread(t.data);setReplies(p.data || []);setTotal(p.count || 0)}
+ if(canPost && alive && page===0)await supabase.rpc('tl_forum_record_view_v1',{p_thread_id:threadId})
  if(canPost && alive && (page+1)*size >= (p.count || 0)){
  const latest=(p.data || []).at(-1)?.created_at || t.data.created_at
  const marked=await supabase.rpc('tl_forum_mark_read_v1',{p_thread_id:threadId,p_read_at:latest})
@@ -86,6 +88,12 @@ export default function ForumPage(){
  const t=await q.range(page*size,(page+1)*size-1)
  if(t.error)throw t.error
  if(alive){setThreads(t.data || []);setTotal(t.count || 0)}
+ const details=await Promise.all((t.data || []).map(async (topic:Thread)=>{
+ const p=await supabase.from('tl_forum_replies').select('*',{count:'exact'}).eq('thread_id',topic.id).order('created_at',{ascending:false}).limit(1)
+ const v=await supabase.rpc('tl_forum_view_count_v1',{p_thread_id:topic.id})
+ return [topic.id,{replies:p.count || 0,views:v.error ? -1 : Number(v.data)||0,last:p.data?.[0] || null}] as const
+ }))
+ if(alive)setTopicStats(Object.fromEntries(details))
  }
  if(isAdmin && showReports){
  const r=await supabase.from('tl_forum_reports').select('*').order('created_at',{ascending:false}).limit(100)
@@ -138,7 +146,7 @@ export default function ForumPage(){
  return <ForumLayout>
  <div className="tlg-community-page tl-forum">
  <section className="tlg-community-panel">
- <header className="tl-forum-heading"><div><span className="tl-forum-eyebrow">Community</span><h2>Forum</h2><p>Discuss Tennis Legacy with other players.</p></div>{canPost && <label className="tl-forum-preference"><span><input type="checkbox" checked={notifications} disabled={!preferenceReady} onChange={e=>void changeNotifications(e.target.checked)}/> Forum notifications</span><small>Notify me about new topics and replies.</small></label>}</header>
+ <header className="tl-forum-heading"><div><span className="tl-forum-eyebrow">Community</span><h2>Forum</h2><p>Discuss Tennis Legacy with other players.</p></div>{user && !user.is_anonymous && <label className="tl-forum-preference"><span><input type="checkbox" checked={notifications} disabled={!preferenceReady} onChange={e=>void changeNotifications(e.target.checked)}/> Forum notifications</span><small>Notify me about new topics and replies.</small></label>}</header>
  <nav className="tl-forum-actions"><Link to="/game/forum">All categories</Link>{current && <Link to={'/game/forum?category='+current.id}>{current.title}</Link>}{isAdmin && <><button onClick={()=>setShowReports(v=>!v)}>Moderation reports</button><button disabled={busy} onClick={()=>saveCategory()}>Add category</button>{current && <button disabled={busy} onClick={()=>saveCategory(current)}>Edit category</button>}</>}</nav>
  {!canPost && <p>Register a permanent player account to create topics and reply. <Link to={user?.is_anonymous ? "/guest/register" : "/register"}>Register</Link></p>}
  {error && <p role="alert">{error}</p>}
@@ -153,7 +161,7 @@ export default function ForumPage(){
  <input aria-label="Search topics" placeholder="Search topics" value={search} onChange={e=>{setSearch(e.target.value);setPage(0)}}/>
  {creating && <form onSubmit={e=>{e.preventDefault();void write('create')}}><input required minLength={3} maxLength={160} placeholder="Topic title" value={title} onChange={e=>setTitle(e.target.value)}/><textarea required maxLength={10000} placeholder="Your message" value={body} onChange={e=>setBody(e.target.value)}/><button disabled={busy}>Publish topic</button></form>}
  {!loading && !threads.length && <p>No discussions yet.</p>}
- {threads.map(t=><article className="tl-forum-post" key={t.id}><Link to={'/game/forum?category='+t.category_id+'&thread='+t.id}><strong>{t.pinned?'Pinned · ':''}{t.locked?'Locked · ':''}{t.title}</strong></Link><small>{t.author_name} · {new Date(t.updated_at).toLocaleString()}</small></article>)}</>}
+ {threads.length>0 && <div className="tl-forum-board tl-forum-topic-list"><div className="tl-forum-row tl-forum-column-head"><span>Topic / Published</span><span>Replies</span><span>Views</span><span>Last reply</span></div>{threads.map(t=><div className="tl-forum-row" key={t.id}><Link className="tl-forum-name" to={'/game/forum?category='+t.category_id+'&thread='+t.id}><span className="tl-forum-symbol">▤</span><div><strong>{t.pinned?'Pinned · ':''}{t.locked?'Locked · ':''}{t.title}</strong><small>{t.author_name} · {new Date(t.created_at).toLocaleString()}</small></div></Link><span className="tl-forum-count">{topicStats[t.id]?.replies ?? '—'}</span><span className="tl-forum-count">{(topicStats[t.id]?.views ?? -1)<0?'—':topicStats[t.id].views}</span><div className="tl-forum-latest">{topicStats[t.id]?.last ? <><strong>{topicStats[t.id].last!.author_name}</strong><small>{new Date(topicStats[t.id].last!.created_at).toLocaleString()}</small></>:<small>No replies yet</small>}</div></div>)}</div>}</>}
  {threadId && thread && <><h2>{thread.title}</h2>{isAdmin && <div className="tl-forum-actions"><button disabled={busy} onClick={()=>void write('pin')}>{thread.pinned?'Unpin':'Pin'}</button><button disabled={busy} onClick={()=>void write('lock')}>{thread.locked?'Unlock':'Lock'}</button></div>}
  <article className="tl-forum-post tl-forum-message"><aside><span className="tl-forum-avatar">{thread.author_name.slice(0,1)}</span><strong>{thread.author_name}</strong></aside><div><small>{new Date(thread.created_at).toLocaleString()}</small><p>{thread.body}</p>{postActions(thread,null)}</div></article>
  {replies.map(p=><article className="tl-forum-post tl-forum-message" key={p.id}><aside><span className="tl-forum-avatar">{p.author_name.slice(0,1)}</span><strong>{p.author_name}</strong></aside><div><small>{new Date(p.created_at).toLocaleString()}</small><p>{p.body}</p>{postActions(p,p.id)}</div></article>)}
