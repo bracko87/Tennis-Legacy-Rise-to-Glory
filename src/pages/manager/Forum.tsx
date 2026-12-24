@@ -111,7 +111,7 @@ export default function ForumPage(){
  {isAdmin && <button disabled={busy} onClick={()=>{if(window.confirm('Permanently delete this post?'))void write('delete',replyId)}}>Delete</button>}
  </div>
  }
- return <GameLayout title="Forum" subtitle="Tennis Legacy community">
+ return <ForumLayout>
  <div className="tlg-community-page tl-forum">
  <section className="tlg-community-panel">
  <header><span>Community</span><h2>Forum</h2><p>Discuss Tennis Legacy with other players.</p></header>
