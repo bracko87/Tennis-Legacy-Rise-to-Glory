@@ -15,7 +15,7 @@ function ForumAvatar({name,path}:{name:string;path:string|null}){
  const url=usePlayerAvatarUrl(path)
  const [failed,setFailed]=useState(false)
  useEffect(()=>setFailed(false),[url])
- return <span className="tl-forum-avatar">{url && !failed ? <img src={url} alt={name} onError={()=>setFailed(true)} style={{width:'100%',height:'100%',objectFit:'cover',borderRadius:'50%'}}/> : name.slice(0,1)}</span>
+ return <div className="tlg-v2-player-avatar tl-forum-avatar">{url && !failed ? <img src={url} alt={name} onError={()=>setFailed(true)}/> : name.slice(0,1)}</div>
 }
 const size=20
 function ForumLayout({children}:{children:ReactNode}){
