@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, useRef, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '../../auth/AuthContext'
 import { supabase } from '../../lib/supabase'
@@ -16,6 +16,14 @@ function ForumAvatar({name,path}:{name:string;path:string|null}){
  const [failed,setFailed]=useState(false)
  useEffect(()=>setFailed(false),[url])
  return <div className="tlg-v2-player-avatar tl-forum-avatar">{url && !failed ? <img src={url} alt={name} onError={()=>setFailed(true)}/> : name.slice(0,1)}</div>
+}
+function ForumText({body}:{body:string}){
+ return <p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{body.split(/(https?:\/\/[^\s<>]+|\*\*[^*\n]+\*\*|\*[^*\n]+\*|__[^\n]+?__)/g).map((part,i)=>/^https?:\/\//.test(part)?<a key={i} href={part} target="_blank" rel="noopener noreferrer nofollow">{part}</a>:part.startsWith('**')&&part.endsWith('**')?<strong key={i}>{part.slice(2,-2)}</strong>:part.startsWith('__')&&part.endsWith('__')?<u key={i}>{part.slice(2,-2)}</u>:part.startsWith('*')&&part.endsWith('*')?<em key={i}>{part.slice(1,-1)}</em>:part)}</p>
+}
+function ForumEditor({value,onChange,placeholder}:{value:string;onChange:(v:string)=>void;placeholder:string}){
+ const ref=useRef<HTMLTextAreaElement>(null)
+ function format(mark:string){const el=ref.current;if(!el)return;const a=el.selectionStart,b=el.selectionEnd;const next=value.slice(0,a)+mark+value.slice(a,b)+mark+value.slice(b);if(next.length<=10000)onChange(next);el.focus()}
+ return <div><div className="tl-forum-actions"><button type="button" onClick={()=>format('**')}><strong>B</strong></button><button type="button" onClick={()=>format('*')}><em>I</em></button><button type="button" onClick={()=>format('__')}><u>U</u></button><small>Paste a URL to create a clickable link.</small></div><textarea ref={ref} required maxLength={10000} placeholder={placeholder} value={value} onChange={e=>onChange(e.target.value)}/></div>
 }
 const size=20
 function ForumLayout({children}:{children:ReactNode}){
@@ -59,6 +67,7 @@ export default function ForumPage(){
  const [revision,setRevision]=useState(0)
  const [showReports,setShowReports]=useState(false)
  const [adminOpen,setAdminOpen]=useState(false)
+ const [rulesOpen,setRulesOpen]=useState(false)
  const [dialog,setDialog]=useState<{kind:string;id?:string;name?:string;value:string;replyId?:string|null}|null>(null)
  async function submitDialog(){
  if(!dialog)return
@@ -167,7 +176,8 @@ export default function ForumPage(){
  <div className="tlg-community-page tl-forum">
  <section className="tlg-community-panel">
  <header className="tl-forum-heading"><div><span className="tl-forum-eyebrow">Community</span><h2>Forum</h2><p>Discuss Tennis Legacy with other players.</p></div>{user && !user.is_anonymous && <label className="tl-forum-preference"><span><input type="checkbox" checked={notifications} disabled={!preferenceReady} onChange={e=>void changeNotifications(e.target.checked)}/> Forum notifications</span><small>Notify me about new topics and replies.</small></label>}</header>
- <nav className="tl-forum-actions"><Link to="/game/forum">All categories</Link>{current && <Link to={'/game/forum?category='+current.id}>{current.title}</Link>}{isAdmin && <><button onClick={()=>setAdminOpen(v=>!v)}>Forum administration</button>{adminOpen && <><button onClick={()=>setShowReports(v=>!v)}>Moderation reports</button><button disabled={busy} onClick={()=>saveCategory()}>Add category</button>{current && <button disabled={busy} onClick={()=>saveCategory(current)}>Edit category</button>}</>}</>}</nav>
+ <nav className="tl-forum-actions"><Link to="/game/forum">All categories</Link><button type="button" onClick={()=>setRulesOpen(v=>!v)}>Forum rules</button>{current && <Link to={'/game/forum?category='+current.id}>{current.title}</Link>}{isAdmin && <><button onClick={()=>setAdminOpen(v=>!v)}>Forum administration</button>{adminOpen && <><button onClick={()=>setShowReports(v=>!v)}>Moderation reports</button><button disabled={busy} onClick={()=>saveCategory()}>Add category</button>{current && <button disabled={busy} onClick={()=>saveCategory(current)}>Edit category</button>}</>}</>}</nav>
+ {rulesOpen && <section className="tl-forum-board" style={{padding:16}}><h2>Official forum rules</h2><ol><li>Respect other players. No harassment, insults or discrimination.</li><li>Keep discussions in the appropriate category.</li><li>No spam, unauthorized advertising or malicious links.</li><li>Do not share private information or inappropriate images.</li><li>Administrators may remove content that violates these rules.</li></ol><button onClick={()=>setRulesOpen(false)}>Close rules</button></section>}
  {!canPost && <p>Register a permanent player account to create topics and reply. <Link to={user?.is_anonymous ? "/guest/register" : "/register"}>Register</Link></p>}
  {error && <p role="alert">{error}</p>}
  {isAdmin && showReports && <section><h3>Reports (latest 100)</h3>{reports.map(r=><p key={r.id}><Link to={'/game/forum?thread='+r.thread_id}>View thread</Link> · {r.reason} {r.reply_id && ' · Reply report'} <button disabled={busy} onClick={()=>adminAction('report_resolve',{p_id:r.id})}>Resolve</button></p>)}{!reports.length && <p>No reports.</p>}</section>}
@@ -179,13 +189,13 @@ export default function ForumPage(){
  ].concat([{name:'Additional forums',ids:categories.filter(c=>!['announcements','general','tournaments','careers','help','suggestions','bugs','off-topic'].includes(c.id)).map(c=>c.id)}]).filter(g=>categories.some(c=>g.ids.includes(c.id))).map(g=><section className="tl-forum-board" key={g.name}><h3>{g.name}</h3><div className="tl-forum-row tl-forum-column-head"><span>Forum</span><span>Topics</span><span>Replies</span><span>Latest activity</span></div>{categories.filter(c=>g.ids.includes(c.id)).map(c=><div className="tl-forum-row" key={c.id}><Link className="tl-forum-name" to={'/game/forum?category='+c.id}><span className="tl-forum-symbol" aria-hidden="true">▤</span><div><strong>{c.title}</strong><small>{c.description}</small></div></Link><span className="tl-forum-count">{stats[c.id]?.topics ?? '—'}</span><span className="tl-forum-count">{stats[c.id]?.replies ?? '—'}</span><div className="tl-forum-latest">{stats[c.id]?.latest ? <><Link to={'/game/forum?category='+c.id+'&thread='+stats[c.id].latest!.id}>{stats[c.id].latest!.title}</Link><small>{stats[c.id].activity?.author_name} · {stats[c.id].activity && new Date(stats[c.id].activity!.created_at).toLocaleString()}</small></> : <small>No discussions yet</small>}</div></div>)}</section>)}</div>}
  {!threadId && <><div className="tl-forum-actions"><h3>{current?.title || 'Latest discussions'}</h3>{canPost && current && (!current.admin_only || isAdmin) && <button onClick={()=>setCreating(v=>!v)}>New topic</button>}</div>
  <input aria-label="Search topics" placeholder="Search topics" value={search} onChange={e=>{setSearch(e.target.value);setPage(0)}}/>
- {creating && <form onSubmit={e=>{e.preventDefault();void write('create')}}><input required minLength={3} maxLength={160} placeholder="Topic title" value={title} onChange={e=>setTitle(e.target.value)}/><textarea required maxLength={10000} placeholder="Your message" value={body} onChange={e=>setBody(e.target.value)}/><button disabled={busy}>Publish topic</button></form>}
+ {creating && <form onSubmit={e=>{e.preventDefault();void write('create')}}><input required minLength={3} maxLength={160} placeholder="Topic title" value={title} onChange={e=>setTitle(e.target.value)}/><ForumEditor placeholder="Your message" value={body} onChange={setBody}/><button disabled={busy}>Publish topic</button></form>}
  {!loading && !threads.length && <p>No discussions yet.</p>}
  {threads.length>0 && <div className="tl-forum-board tl-forum-topic-list"><div className="tl-forum-row tl-forum-column-head"><span>Topic / Published</span><span>Replies</span><span>Views</span><span>Last reply</span></div>{threads.map(t=><div className="tl-forum-row" key={t.id}><Link className="tl-forum-name" to={'/game/forum?category='+t.category_id+'&thread='+t.id}><span className="tl-forum-symbol">▤</span><div><strong>{t.pinned?'Pinned · ':''}{t.locked?'Locked · ':''}{t.title}</strong><small>{t.author_name} · {new Date(t.created_at).toLocaleString()}</small></div></Link><span className="tl-forum-count">{topicStats[t.id]?.replies ?? '—'}</span><span className="tl-forum-count">{(topicStats[t.id]?.views ?? -1)<0?'—':topicStats[t.id].views}</span><div className="tl-forum-latest">{topicStats[t.id]?.last ? <><strong>{topicStats[t.id].last!.author_name}</strong><small>{new Date(topicStats[t.id].last!.created_at).toLocaleString()}</small></>:<small>No replies yet</small>}</div></div>)}</div>}</>}
  {threadId && thread && <><h2>{thread.title}</h2>{isAdmin && <div className="tl-forum-actions"><button disabled={busy} onClick={()=>void write('pin')}>{thread.pinned?'Unpin':'Pin'}</button><button disabled={busy} onClick={()=>void write('lock')}>{thread.locked?'Unlock':'Lock'}</button></div>}
- <article className="tl-forum-post tl-forum-message"><aside><ForumAvatar name={thread.author_name} path={avatars[thread.author_id] || null}/><strong>{thread.author_name}</strong></aside><div><small>{new Date(thread.created_at).toLocaleString()}</small><p>{thread.body}</p>{postActions(thread,null)}</div></article>
- {replies.map(p=><article className="tl-forum-post tl-forum-message" key={p.id}><aside><ForumAvatar name={p.author_name} path={avatars[p.author_id] || null}/><strong>{p.author_name}</strong></aside><div><small>{new Date(p.created_at).toLocaleString()}</small><p>{p.body}</p>{postActions(p,p.id)}</div></article>)}
- {canPost && (!thread.locked || isAdmin) && <form onSubmit={e=>{e.preventDefault();void write('reply')}}><textarea required maxLength={10000} placeholder="Write a reply" value={body} onChange={e=>setBody(e.target.value)}/><button disabled={busy}>Post reply</button></form>}
+ <article className="tl-forum-post tl-forum-message"><aside><ForumAvatar name={thread.author_name} path={avatars[thread.author_id] || null}/><strong>{thread.author_name}</strong></aside><div><small>{new Date(thread.created_at).toLocaleString()}</small><ForumText body={thread.body}/>{postActions(thread,null)}</div></article>
+ {replies.map(p=><article className="tl-forum-post tl-forum-message" key={p.id}><aside><ForumAvatar name={p.author_name} path={avatars[p.author_id] || null}/><strong>{p.author_name}</strong></aside><div><small>{new Date(p.created_at).toLocaleString()}</small><ForumText body={p.body}/>{postActions(p,p.id)}</div></article>)}
+ {canPost && (!thread.locked || isAdmin) && <form onSubmit={e=>{e.preventDefault();void write('reply')}}><ForumEditor placeholder="Write a reply" value={body} onChange={setBody}/><button disabled={busy}>Post reply</button></form>}
  {thread.locked && <p>This thread is locked.</p>}</>}
  {loading && <p role="status">Loading forum…</p>}
  {total>size && <div className="tl-forum-actions"><button disabled={page===0 || loading} onClick={()=>setPage(v=>v-1)}>Previous</button><span>Page {page+1} of {Math.ceil(total/size)}</span><button disabled={(page+1)*size>=total || loading} onClick={()=>setPage(v=>v+1)}>Next</button></div>}
