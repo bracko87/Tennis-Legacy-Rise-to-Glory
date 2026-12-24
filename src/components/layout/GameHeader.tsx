@@ -310,7 +310,11 @@ export default function GameHeader({
               </button>
 
               <button type="button" className="tlg-v4-settings-row" onClick={() => openManagerPage('/game/forum')}>
-                <span><strong>{t('header.forum')}</strong><small>{t('header.forumDesc')}</small></span>
+                <span><strong>{t('header.forum')}</strong><small>Community discussions</small></span>
+              </button>
+
+              <button type="button" className="tlg-v4-settings-row" onClick={() => openManagerPage('/game/discord')}>
+                <span><strong>Discord</strong><small>Join our Discord community</small></span>
               </button>
 
               <button type="button" className="tlg-v4-settings-row" onClick={() => openManagerPage('/game/pro-packages')}>
