@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '../../auth/AuthContext'
 import { supabase } from '../../lib/supabase'
@@ -11,9 +11,15 @@ type Post = {id:string;author_id:string;author_name:string;body:string;created_a
 type Thread = Post & {category_id:string;title:string;pinned:boolean;locked:boolean;updated_at:string}
 type Report = {id:string;thread_id:string;reply_id:string|null;reason:string;created_at:string}
 const size=20
+function ForumLayout({children}:{children:ReactNode}){
+ const {player,user,authLoading}=useAuth()
+ if(authLoading)return <p role="status">Loading session…</p>
+ if(player && user)return <GameLayout title="Forum" subtitle="Tennis Legacy community">{children}</GameLayout>
+ return <main className="tl-forum-public"><nav className="tl-forum-actions"><Link to="/">Tennis Legacy</Link> · <Link to="/login">Sign in</Link> · <Link to="/register">Register</Link></nav>{children}</main>
+}
 export default function ForumPage(){
  const {user,player,isAdmin}=useAuth()
- const canPost=Boolean(user && !user.is_anonymous && player)
+ const canPost=Boolean(user && !user.is_anonymous && (player || isAdmin))
  const [params,setParams]=useSearchParams()
  const category=params.get('category') || ''
  const threadId=params.get('thread') || ''
@@ -75,9 +81,27 @@ export default function ForumPage(){
  if(error)throw error
  if(action==='create')setParams({category,thread:data})
  else if(action==='delete' && !replyId)setParams({category:thread?.category_id || category})
- setBody('');setTitle('');setCreating(false);setRevision(v=>v+1)
+ setBody('');setTitle('');setCreating(false);setRevision(v=>v+1);if(action==='report')window.alert('Report submitted')
  }catch(e){setError((e as Error).message || 'Unable to save')}
  finally{setBusy(false)}
+ }
+ async function adminAction(action:string,args:Record<string,string>){
+ if(!isAdmin || busy)return
+ setBusy(true);setError('')
+ try{
+ const result=await supabase.rpc('tl_forum_write_v1',{p_action:action,...args})
+ if(result.error)throw result.error
+ setRevision(v=>v+1)
+ }catch(e){setError((e as Error).message)}finally{setBusy(false)}
+ }
+ function saveCategory(c?:Category){
+ const id=c?.id || window.prompt('Category ID (lowercase letters, numbers, hyphens)')
+ if(!id)return
+ const name=window.prompt('Category title',c?.title || '')
+ if(!name)return
+ const description=window.prompt('Category description',c?.description || '')
+ if(!description)return
+ void adminAction('category_save',{p_category:id,p_title:name,p_body:description})
  }
  const current=categories.find(c=>c.id===category)
  function postActions(p:Post,replyId:string|null){
@@ -91,10 +115,10 @@ export default function ForumPage(){
  <div className="tlg-community-page tl-forum">
  <section className="tlg-community-panel">
  <header><span>Community</span><h2>Forum</h2><p>Discuss Tennis Legacy with other players.</p></header>
- <nav className="tl-forum-actions"><Link to="/game/forum">All categories</Link>{current && <Link to={'/game/forum?category='+current.id}>{current.title}</Link>}{isAdmin && <button onClick={()=>setShowReports(v=>!v)}>Moderation reports</button>}</nav>
- {!canPost && <p>Register a permanent player account to create topics and reply. <Link to="/guest/register">Register</Link></p>}
+ <nav className="tl-forum-actions"><Link to="/game/forum">All categories</Link>{current && <Link to={'/game/forum?category='+current.id}>{current.title}</Link>}{isAdmin && <><button onClick={()=>setShowReports(v=>!v)}>Moderation reports</button><button disabled={busy} onClick={()=>saveCategory()}>Add category</button>{current && <button disabled={busy} onClick={()=>saveCategory(current)}>Edit category</button>}</>}</nav>
+ {!canPost && <p>Register a permanent player account to create topics and reply. <Link to={user?.is_anonymous ? "/guest/register" : "/register"}>Register</Link></p>}
  {error && <p role="alert">{error}</p>}
- {isAdmin && showReports && <section><h3>Reports (latest 100)</h3>{reports.map(r=><p key={r.id}><Link to={'/game/forum?thread='+r.thread_id}>View thread</Link> · {r.reason} {r.reply_id && ' · Reply report'}</p>)}{!reports.length && <p>No reports.</p>}</section>}
+ {isAdmin && showReports && <section><h3>Reports (latest 100)</h3>{reports.map(r=><p key={r.id}><Link to={'/game/forum?thread='+r.thread_id}>View thread</Link> · {r.reason} {r.reply_id && ' · Reply report'} <button disabled={busy} onClick={()=>adminAction('report_resolve',{p_id:r.id})}>Resolve</button></p>)}{!reports.length && <p>No reports.</p>}</section>}
  {!threadId && !category && <div className="tl-forum-categories">{categories.map(c=><Link className="tlg-community-info-card" key={c.id} to={'/game/forum?category='+c.id}><strong>{c.title}</strong><p>{c.description}</p></Link>)}</div>}
  {!threadId && <><div className="tl-forum-actions"><h3>{current?.title || 'Latest discussions'}</h3>{canPost && current && (!current.admin_only || isAdmin) && <button onClick={()=>setCreating(v=>!v)}>New topic</button>}</div>
  <input aria-label="Search topics" placeholder="Search topics" value={search} onChange={e=>{setSearch(e.target.value);setPage(0)}}/>
@@ -108,5 +132,5 @@ export default function ForumPage(){
  {thread.locked && <p>This thread is locked.</p>}</>}
  {loading && <p role="status">Loading forum…</p>}
  {total>size && <div className="tl-forum-actions"><button disabled={page===0 || loading} onClick={()=>setPage(v=>v-1)}>Previous</button><span>Page {page+1} of {Math.ceil(total/size)}</span><button disabled={(page+1)*size>=total || loading} onClick={()=>setPage(v=>v+1)}>Next</button></div>}
- </section></div></GameLayout>
+ </section></div></ForumLayout>
 }
