@@ -20,6 +20,15 @@ function ForumLayout({children}:{children:ReactNode}){
 export default function ForumPage(){
  const {user,player,isAdmin}=useAuth()
  const canPost=Boolean(user && !user.is_anonymous && (player || isAdmin))
+ const [notifications,setNotifications]=useState(true)
+ const [preferenceReady,setPreferenceReady]=useState(false)
+ useEffect(()=>{setPreferenceReady(false);if(!user?.id || user.is_anonymous)return;let active=true;void supabase.rpc('tl_forum_notification_enabled_v1').then(({data,error})=>{if(active && !error){setNotifications(Boolean(data));setPreferenceReady(true)}});return()=>{active=false}},[user?.id,user?.is_anonymous])
+ async function changeNotifications(enabled:boolean){
+ setPreferenceReady(false)
+ const {error}=await supabase.rpc('tl_forum_notification_set_v1',{p_enabled:enabled})
+ if(error)setError(error.message);else{setNotifications(enabled);window.dispatchEvent(new Event('tl-forum-read'))}
+ setPreferenceReady(true)
+ }
  const [params,setParams]=useSearchParams()
  const category=params.get('category') || ''
  const threadId=params.get('thread') || ''
@@ -65,6 +74,11 @@ export default function ForumPage(){
  const p=await supabase.from('tl_forum_replies').select('*',{count:'exact'}).eq('thread_id',threadId).order('created_at').order('id').range(page*size,(page+1)*size-1)
  if(p.error)throw p.error
  if(alive){setThread(t.data);setReplies(p.data || []);setTotal(p.count || 0)}
+ if(canPost && alive && (page+1)*size >= (p.count || 0)){
+ const latest=(p.data || []).at(-1)?.created_at || t.data.created_at
+ const marked=await supabase.rpc('tl_forum_mark_read_v1',{p_thread_id:threadId,p_read_at:latest})
+ if(!marked.error)window.dispatchEvent(new Event('tl-forum-read'))
+ }
  }else{
  let q=supabase.from('tl_forum_threads').select('*',{count:'exact'}).order('pinned',{ascending:false}).order('updated_at',{ascending:false}).order('id')
  if(category)q=q.eq('category_id',category)
@@ -124,7 +138,7 @@ export default function ForumPage(){
  return <ForumLayout>
  <div className="tlg-community-page tl-forum">
  <section className="tlg-community-panel">
- <header><span>Community</span><h2>Forum</h2><p>Discuss Tennis Legacy with other players.</p></header>
+ <header className="tl-forum-heading"><div><span className="tl-forum-eyebrow">Community</span><h2>Forum</h2><p>Discuss Tennis Legacy with other players.</p></div>{canPost && <label className="tl-forum-preference"><span><input type="checkbox" checked={notifications} disabled={!preferenceReady} onChange={e=>void changeNotifications(e.target.checked)}/> Forum notifications</span><small>Notify me about new topics and replies.</small></label>}</header>
  <nav className="tl-forum-actions"><Link to="/game/forum">All categories</Link>{current && <Link to={'/game/forum?category='+current.id}>{current.title}</Link>}{isAdmin && <><button onClick={()=>setShowReports(v=>!v)}>Moderation reports</button><button disabled={busy} onClick={()=>saveCategory()}>Add category</button>{current && <button disabled={busy} onClick={()=>saveCategory(current)}>Edit category</button>}</>}</nav>
  {!canPost && <p>Register a permanent player account to create topics and reply. <Link to={user?.is_anonymous ? "/guest/register" : "/register"}>Register</Link></p>}
  {error && <p role="alert">{error}</p>}
