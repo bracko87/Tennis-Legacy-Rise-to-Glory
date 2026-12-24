@@ -17,13 +17,30 @@ function ForumAvatar({name,path}:{name:string;path:string|null}){
  useEffect(()=>setFailed(false),[url])
  return <div className="tlg-v2-player-avatar tl-forum-avatar">{url && !failed ? <img src={url} alt={name} onError={()=>setFailed(true)}/> : name.slice(0,1)}</div>
 }
+const imagePattern=/\[image:([0-9a-f-]{36}\/[0-9a-f-]{36}\.(?:png|jpg|webp))\]/g
 function ForumText({body}:{body:string}){
- return <p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{body.split(/(https?:\/\/[^\s<>]+|\*\*[^*\n]+\*\*|\*[^*\n]+\*|__[^\n]+?__)/g).map((part,i)=>/^https?:\/\//.test(part)?<a key={i} href={part} target="_blank" rel="noopener noreferrer nofollow">{part}</a>:part.startsWith('**')&&part.endsWith('**')?<strong key={i}>{part.slice(2,-2)}</strong>:part.startsWith('__')&&part.endsWith('__')?<u key={i}>{part.slice(2,-2)}</u>:part.startsWith('*')&&part.endsWith('*')?<em key={i}>{part.slice(1,-1)}</em>:part)}</p>
+ let images=0
+ return <p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{body.split(/(\[image:[0-9a-f-]{36}\/[0-9a-f-]{36}\.(?:png|jpg|webp)\]|https?:\/\/[^\s<>]+|\*\*[^*\n]+\*\*|\*[^*\n]+\*|__[^\n]+?__)/g).map((part,i)=>{
+ if(part.startsWith('[image:') && /^\[image:[0-9a-f-]{36}\/[0-9a-f-]{36}\.(png|jpg|webp)\]$/.test(part) && images++<3){const url=supabase.storage.from('forum-images').getPublicUrl(part.slice(7,-1)).data.publicUrl;return <a key={i} href={url} target="_blank" rel="noopener noreferrer"><img className="tl-forum-attachment" src={url} alt="Forum attachment" loading="lazy"/></a>}
+ return /^https?:\/\//.test(part)?<a key={i} href={part} target="_blank" rel="noopener noreferrer nofollow">{part}</a>:part.startsWith('**')&&part.endsWith('**')?<strong key={i}>{part.slice(2,-2)}</strong>:part.startsWith('__')&&part.endsWith('__')?<u key={i}>{part.slice(2,-2)}</u>:part.startsWith('*')&&part.endsWith('*')?<em key={i}>{part.slice(1,-1)}</em>:part
+ })}</p>
 }
 function ForumEditor({value,onChange,placeholder}:{value:string;onChange:(v:string)=>void;placeholder:string}){
  const ref=useRef<HTMLTextAreaElement>(null)
+ const {user}=useAuth()
+ const [uploading,setUploading]=useState(false)
+ const [error,setError]=useState('')
  function format(mark:string){const el=ref.current;if(!el)return;const a=el.selectionStart,b=el.selectionEnd;const next=value.slice(0,a)+mark+value.slice(a,b)+mark+value.slice(b);if(next.length<=10000)onChange(next);el.focus()}
- return <div><div className="tl-forum-actions"><button type="button" onClick={()=>format('**')}><strong>B</strong></button><button type="button" onClick={()=>format('*')}><em>I</em></button><button type="button" onClick={()=>format('__')}><u>U</u></button><small>Paste a URL to create a clickable link.</small></div><textarea ref={ref} required maxLength={10000} placeholder={placeholder} value={value} onChange={e=>onChange(e.target.value)}/></div>
+ async function attach(files:File[]){
+ if(uploading || !user || user.is_anonymous)return
+ setError('')
+ if(files.length+(value.match(imagePattern)||[]).length>3){setError('Maximum three images per post.');return}
+ if(files.some(f=>f.size>1048576 || !['image/png','image/jpeg','image/webp'].includes(f.type))){setError('Use PNG, JPEG or WebP images up to 1 MB.');return}
+ setUploading(true)
+ let next=value
+ try{for(const f of files){const ext=f.type==='image/png'?'png':f.type==='image/webp'?'webp':'jpg';const path=user.id+'/'+crypto.randomUUID()+'.'+ext;const token='\n[image:'+path+']';if(next.length+token.length>10000)throw Error('Message too long');const result=await supabase.storage.from('forum-images').upload(path,f,{contentType:f.type,upsert:false});if(result.error)throw result.error;next+=token;onChange(next)}}catch(e){setError((e as Error).message)}finally{setUploading(false)}
+ }
+ return <div><div className="tl-forum-actions"><button type="button" onClick={()=>format('**')}><strong>B</strong></button><button type="button" onClick={()=>format('*')}><em>I</em></button><button type="button" onClick={()=>format('__')}><u>U</u></button><label>Attach image <input type="file" accept="image/png,image/jpeg,image/webp" multiple disabled={uploading} onChange={e=>{void attach(Array.from(e.target.files || []));e.target.value=''}}/></label><small>Paste URLs or images · 3 images, 1 MB each</small></div><textarea ref={ref} required maxLength={10000} placeholder={placeholder} value={value} readOnly={uploading} onChange={e=>onChange(e.target.value)} onPaste={e=>{const files=Array.from(e.clipboardData.files).filter(f=>f.type.startsWith('image/'));if(files.length){e.preventDefault();void attach(files)}}}/>{uploading && <p role="status">Uploading image…</p>}{error && <p role="alert">{error}</p>}</div>
 }
 const size=20
 function ForumLayout({children}:{children:ReactNode}){
