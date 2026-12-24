@@ -38,14 +38,14 @@ $$;
 revoke all on function public.tl_forum_notification_enabled_v1(),public.tl_forum_notification_set_v1(boolean),public.tl_forum_mark_read_v1(uuid,timestamptz),public.tl_forum_unread_count_v1() from public,anon;
 grant execute on function public.tl_forum_notification_enabled_v1(),public.tl_forum_notification_set_v1(boolean),public.tl_forum_mark_read_v1(uuid,timestamptz),public.tl_forum_unread_count_v1() to authenticated;
 create function public.tl_blog_notification_count_v2() returns integer
-language sql stable security definer set search_path='' as $
+language sql stable security definer set search_path='' as $blog$
  select count(*)::integer
  from public.tl_blog_entries e
  join auth.users u on u.id=auth.uid()
  where e.published_at <= now()
  and e.published_at >= greatest(u.created_at,'2026-12-24 21:00:00+00'::timestamptz)
  and not exists(select 1 from public.tl_blog_reads r where r.update_number=e.update_number and r.user_id=u.id)
-$;
+$blog$;
 revoke all on function public.tl_blog_notification_count_v2() from public,anon;
 grant execute on function public.tl_blog_notification_count_v2() to authenticated;
 commit;
