@@ -24,6 +24,7 @@ export default function ForumPage(){
  const category=params.get('category') || ''
  const threadId=params.get('thread') || ''
  const [categories,setCategories]=useState<Category[]>([])
+ const [stats,setStats]=useState<Record<string,{topics:number;replies:number;latest:Thread|null}>>({})
  const [threads,setThreads]=useState<Thread[]>([])
  const [thread,setThread]=useState<Thread|null>(null)
  const [replies,setReplies]=useState<Post[]>([])
@@ -49,6 +50,15 @@ export default function ForumPage(){
  if(c.error)throw c.error
  if(!alive)return
  setCategories(c.data || [])
+ if(!category && !threadId){
+ const entries=await Promise.all((c.data || []).map(async (cat:Category)=>{
+ const t=await supabase.from('tl_forum_threads').select('*',{count:'exact'}).eq('category_id',cat.id).order('updated_at',{ascending:false}).limit(1)
+ const p=await supabase.from('tl_forum_replies').select('id,tl_forum_threads!inner(category_id)',{count:'exact',head:true}).eq('tl_forum_threads.category_id',cat.id)
+ if(t.error || p.error)throw t.error || p.error
+ return [cat.id,{topics:t.count || 0,replies:p.count || 0,latest:t.data?.[0] || null}] as const
+ }))
+ if(alive)setStats(Object.fromEntries(entries))
+ }
  if(threadId){
  const t=await supabase.from('tl_forum_threads').select('*').eq('id',threadId).single()
  if(t.error)throw t.error
@@ -119,15 +129,20 @@ export default function ForumPage(){
  {!canPost && <p>Register a permanent player account to create topics and reply. <Link to={user?.is_anonymous ? "/guest/register" : "/register"}>Register</Link></p>}
  {error && <p role="alert">{error}</p>}
  {isAdmin && showReports && <section><h3>Reports (latest 100)</h3>{reports.map(r=><p key={r.id}><Link to={'/game/forum?thread='+r.thread_id}>View thread</Link> · {r.reason} {r.reply_id && ' · Reply report'} <button disabled={busy} onClick={()=>adminAction('report_resolve',{p_id:r.id})}>Resolve</button></p>)}{!reports.length && <p>No reports.</p>}</section>}
- {!threadId && !category && <div className="tl-forum-categories">{categories.map(c=><Link className="tlg-community-info-card" key={c.id} to={'/game/forum?category='+c.id}><strong>{c.title}</strong><p>{c.description}</p></Link>)}</div>}
+ {!threadId && !category && <div className="tl-forum-index">{[
+ {name:'Official information',ids:['announcements']},
+ {name:'Tennis Legacy community',ids:['general','tournaments','careers']},
+ {name:'Support & feedback',ids:['help','suggestions','bugs']},
+ {name:'Other discussions',ids:['off-topic']}
+ ].concat([{name:'Additional forums',ids:categories.filter(c=>!['announcements','general','tournaments','careers','help','suggestions','bugs','off-topic'].includes(c.id)).map(c=>c.id)}]).filter(g=>categories.some(c=>g.ids.includes(c.id))).map(g=><section className="tl-forum-board" key={g.name}><h3>{g.name}</h3><div className="tl-forum-row tl-forum-column-head"><span>Forum</span><span>Topics</span><span>Replies</span><span>Latest activity</span></div>{categories.filter(c=>g.ids.includes(c.id)).map(c=><div className="tl-forum-row" key={c.id}><Link className="tl-forum-name" to={'/game/forum?category='+c.id}><span className="tl-forum-symbol" aria-hidden="true">▤</span><div><strong>{c.title}</strong><small>{c.description}</small></div></Link><span className="tl-forum-count">{stats[c.id]?.topics ?? '—'}</span><span className="tl-forum-count">{stats[c.id]?.replies ?? '—'}</span><div className="tl-forum-latest">{stats[c.id]?.latest ? <><Link to={'/game/forum?category='+c.id+'&thread='+stats[c.id].latest!.id}>{stats[c.id].latest!.title}</Link><small>{stats[c.id].latest!.author_name} · {new Date(stats[c.id].latest!.updated_at).toLocaleDateString()}</small></> : <small>No discussions yet</small>}</div></div>)}</section>)}</div>}
  {!threadId && <><div className="tl-forum-actions"><h3>{current?.title || 'Latest discussions'}</h3>{canPost && current && (!current.admin_only || isAdmin) && <button onClick={()=>setCreating(v=>!v)}>New topic</button>}</div>
  <input aria-label="Search topics" placeholder="Search topics" value={search} onChange={e=>{setSearch(e.target.value);setPage(0)}}/>
  {creating && <form onSubmit={e=>{e.preventDefault();void write('create')}}><input required minLength={3} maxLength={160} placeholder="Topic title" value={title} onChange={e=>setTitle(e.target.value)}/><textarea required maxLength={10000} placeholder="Your message" value={body} onChange={e=>setBody(e.target.value)}/><button disabled={busy}>Publish topic</button></form>}
  {!loading && !threads.length && <p>No discussions yet.</p>}
  {threads.map(t=><article className="tl-forum-post" key={t.id}><Link to={'/game/forum?category='+t.category_id+'&thread='+t.id}><strong>{t.pinned?'Pinned · ':''}{t.locked?'Locked · ':''}{t.title}</strong></Link><small>{t.author_name} · {new Date(t.updated_at).toLocaleString()}</small></article>)}</>}
  {threadId && thread && <><h2>{thread.title}</h2>{isAdmin && <div className="tl-forum-actions"><button disabled={busy} onClick={()=>void write('pin')}>{thread.pinned?'Unpin':'Pin'}</button><button disabled={busy} onClick={()=>void write('lock')}>{thread.locked?'Unlock':'Lock'}</button></div>}
- <article className="tl-forum-post"><strong>{thread.author_name}</strong><small>{new Date(thread.created_at).toLocaleString()}</small><p>{thread.body}</p>{postActions(thread,null)}</article>
- {replies.map(p=><article className="tl-forum-post" key={p.id}><strong>{p.author_name}</strong><small>{new Date(p.created_at).toLocaleString()}</small><p>{p.body}</p>{postActions(p,p.id)}</article>)}
+ <article className="tl-forum-post tl-forum-message"><aside><span className="tl-forum-avatar">{thread.author_name.slice(0,1)}</span><strong>{thread.author_name}</strong></aside><div><small>{new Date(thread.created_at).toLocaleString()}</small><p>{thread.body}</p>{postActions(thread,null)}</div></article>
+ {replies.map(p=><article className="tl-forum-post tl-forum-message" key={p.id}><aside><span className="tl-forum-avatar">{p.author_name.slice(0,1)}</span><strong>{p.author_name}</strong></aside><div><small>{new Date(p.created_at).toLocaleString()}</small><p>{p.body}</p>{postActions(p,p.id)}</div></article>)}
  {canPost && (!thread.locked || isAdmin) && <form onSubmit={e=>{e.preventDefault();void write('reply')}}><textarea required maxLength={10000} placeholder="Write a reply" value={body} onChange={e=>setBody(e.target.value)}/><button disabled={busy}>Post reply</button></form>}
  {thread.locked && <p>This thread is locked.</p>}</>}
  {loading && <p role="status">Loading forum…</p>}
