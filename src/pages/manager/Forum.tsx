@@ -33,7 +33,7 @@ export default function ForumPage(){
  const category=params.get('category') || ''
  const threadId=params.get('thread') || ''
  const [categories,setCategories]=useState<Category[]>([])
- const [stats,setStats]=useState<Record<string,{topics:number;replies:number;latest:Thread|null}>>({})
+ const [stats,setStats]=useState<Record<string,{topics:number;replies:number;latest:Thread|null;activity:Post|null}>>({})
  const [topicStats,setTopicStats]=useState<Record<string,{replies:number;views:number;last:Post|null}>>({})
  const [threads,setThreads]=useState<Thread[]>([])
  const [thread,setThread]=useState<Thread|null>(null)
@@ -76,7 +76,14 @@ export default function ForumPage(){
  const t=await supabase.from('tl_forum_threads').select('*',{count:'exact'}).eq('category_id',cat.id).order('updated_at',{ascending:false}).limit(1)
  const p=await supabase.from('tl_forum_replies').select('id,tl_forum_threads!inner(category_id)',{count:'exact',head:true}).eq('tl_forum_threads.category_id',cat.id)
  if(t.error || p.error)throw t.error || p.error
- return [cat.id,{topics:t.count || 0,replies:p.count || 0,latest:t.data?.[0] || null}] as const
+ const recent=await supabase.from('tl_forum_replies').select('*,tl_forum_threads!inner(*)').eq('tl_forum_threads.category_id',cat.id).order('created_at',{ascending:false}).limit(1)
+ if(recent.error)throw recent.error
+ const original=await supabase.from('tl_forum_threads').select('*').eq('category_id',cat.id).order('created_at',{ascending:false}).limit(1)
+ if(original.error)throw original.error
+ const first=original.data?.[0] || null
+ const reply=recent.data?.[0]
+ const useReply=reply && (!first || new Date(reply.created_at)>new Date(first.created_at))
+ return [cat.id,{topics:t.count || 0,replies:p.count || 0,latest:useReply?reply.tl_forum_threads:first,activity:useReply?reply:first}] as const
  }))
  if(alive)setStats(Object.fromEntries(entries))
  }
@@ -140,10 +147,9 @@ export default function ForumPage(){
  function saveCategory(c?:Category){setDialog({kind:'category',id:c?.id,name:c?.title || '',value:c?.description || ''})}
  const current=categories.find(c=>c.id===category)
  function postActions(p:Post,replyId:string|null){
- return canPost && <div className="tl-forum-actions">
+ return canPost && (isAdmin || p.author_id===user?.id) && <div className="tl-forum-actions tl-forum-inline-actions">
  {(isAdmin || (p.author_id===user?.id && !thread?.locked)) && <button disabled={busy} onClick={()=>setDialog({kind:'edit',value:p.body,replyId})}>Edit</button>}
- <button disabled={busy} onClick={()=>setDialog({kind:'report',value:'',replyId})}>Report</button>
- {isAdmin && <button disabled={busy} onClick={()=>setDialog({kind:'delete',value:'',replyId})}>Delete</button>}
+ {(isAdmin || (replyId && p.author_id===user?.id)) && <button disabled={busy} onClick={()=>setDialog({kind:'delete',value:'',replyId})}>Remove</button>}
  </div>
  }
  return <ForumLayout>
@@ -159,7 +165,7 @@ export default function ForumPage(){
  {name:'Tennis Legacy community',ids:['general','tournaments','careers']},
  {name:'Support & feedback',ids:['help','suggestions','bugs']},
  {name:'Other discussions',ids:['off-topic']}
- ].concat([{name:'Additional forums',ids:categories.filter(c=>!['announcements','general','tournaments','careers','help','suggestions','bugs','off-topic'].includes(c.id)).map(c=>c.id)}]).filter(g=>categories.some(c=>g.ids.includes(c.id))).map(g=><section className="tl-forum-board" key={g.name}><h3>{g.name}</h3><div className="tl-forum-row tl-forum-column-head"><span>Forum</span><span>Topics</span><span>Replies</span><span>Latest activity</span></div>{categories.filter(c=>g.ids.includes(c.id)).map(c=><div className="tl-forum-row" key={c.id}><Link className="tl-forum-name" to={'/game/forum?category='+c.id}><span className="tl-forum-symbol" aria-hidden="true">▤</span><div><strong>{c.title}</strong><small>{c.description}</small></div></Link><span className="tl-forum-count">{stats[c.id]?.topics ?? '—'}</span><span className="tl-forum-count">{stats[c.id]?.replies ?? '—'}</span><div className="tl-forum-latest">{stats[c.id]?.latest ? <><Link to={'/game/forum?category='+c.id+'&thread='+stats[c.id].latest!.id}>{stats[c.id].latest!.title}</Link><small>{stats[c.id].latest!.author_name} · {new Date(stats[c.id].latest!.updated_at).toLocaleDateString()}</small></> : <small>No discussions yet</small>}</div></div>)}</section>)}</div>}
+ ].concat([{name:'Additional forums',ids:categories.filter(c=>!['announcements','general','tournaments','careers','help','suggestions','bugs','off-topic'].includes(c.id)).map(c=>c.id)}]).filter(g=>categories.some(c=>g.ids.includes(c.id))).map(g=><section className="tl-forum-board" key={g.name}><h3>{g.name}</h3><div className="tl-forum-row tl-forum-column-head"><span>Forum</span><span>Topics</span><span>Replies</span><span>Latest activity</span></div>{categories.filter(c=>g.ids.includes(c.id)).map(c=><div className="tl-forum-row" key={c.id}><Link className="tl-forum-name" to={'/game/forum?category='+c.id}><span className="tl-forum-symbol" aria-hidden="true">▤</span><div><strong>{c.title}</strong><small>{c.description}</small></div></Link><span className="tl-forum-count">{stats[c.id]?.topics ?? '—'}</span><span className="tl-forum-count">{stats[c.id]?.replies ?? '—'}</span><div className="tl-forum-latest">{stats[c.id]?.latest ? <><Link to={'/game/forum?category='+c.id+'&thread='+stats[c.id].latest!.id}>{stats[c.id].latest!.title}</Link><small>{stats[c.id].activity?.author_name} · {stats[c.id].activity && new Date(stats[c.id].activity!.created_at).toLocaleString()}</small></> : <small>No discussions yet</small>}</div></div>)}</section>)}</div>}
  {!threadId && <><div className="tl-forum-actions"><h3>{current?.title || 'Latest discussions'}</h3>{canPost && current && (!current.admin_only || isAdmin) && <button onClick={()=>setCreating(v=>!v)}>New topic</button>}</div>
  <input aria-label="Search topics" placeholder="Search topics" value={search} onChange={e=>{setSearch(e.target.value);setPage(0)}}/>
  {creating && <form onSubmit={e=>{e.preventDefault();void write('create')}}><input required minLength={3} maxLength={160} placeholder="Topic title" value={title} onChange={e=>setTitle(e.target.value)}/><textarea required maxLength={10000} placeholder="Your message" value={body} onChange={e=>setBody(e.target.value)}/><button disabled={busy}>Publish topic</button></form>}
