@@ -200,7 +200,7 @@ export default function ForumPage(){
  const current=categories.find(c=>c.id===category)
  function postActions(p:Post,replyId:string|null){
  return <div className="tl-forum-actions tl-forum-inline-actions">
- <button type="button" aria-pressed={!!likes[p.id]?.liked} disabled={!canPost || !player || p.author_id===user?.id || likeBusy} onClick={()=>void toggleLike(p,!!replyId)}>{likes[p.id]?.liked?'Unlike':'Like'} · {likes[p.id]?.likes || 0}</button>
+ <button className="tl-forum-like" type="button" aria-pressed={!!likes[p.id]?.liked} disabled={!canPost || !player || p.author_id===user?.id || likeBusy} onClick={()=>void toggleLike(p,!!replyId)}>{likes[p.id]?.liked?'👍 Unlike':'👍 Like'} · {likes[p.id]?.likes || 0}</button>
  {canPost && (isAdmin || (p.author_id===user?.id && !thread?.locked)) && <button disabled={busy} onClick={()=>setDialog({kind:'edit',value:p.body,replyId})}>Edit</button>}
  {canPost && (isAdmin || (replyId && p.author_id===user?.id)) && <button disabled={busy} onClick={()=>setDialog({kind:'delete',value:'',replyId})}>Remove</button>}
  </div>
@@ -228,7 +228,7 @@ export default function ForumPage(){
  {threadId && thread && <><h2>{thread.title}</h2>{isAdmin && <div className="tl-forum-actions"><button disabled={busy} onClick={()=>void write('pin')}>{thread.pinned?'Unpin':'Pin'}</button><button disabled={busy} onClick={()=>void write('lock')}>{thread.locked?'Unlock':'Lock'}</button></div>}
  <article className="tl-forum-post tl-forum-message"><aside><ForumAvatar name={thread.author_name} path={avatars[thread.author_id] || null}/><strong>{thread.author_name}</strong></aside><div><small>{new Date(thread.created_at).toLocaleString()}</small><ForumText body={thread.body}/>{postActions(thread,null)}</div></article>
  {replies.map(p=><article className="tl-forum-post tl-forum-message" key={p.id}><aside><ForumAvatar name={p.author_name} path={avatars[p.author_id] || null}/><strong>{p.author_name}</strong></aside><div><small>{new Date(p.created_at).toLocaleString()}</small><ForumText body={p.body}/>{postActions(p,p.id)}</div></article>)}
- {canPost && (!thread.locked || isAdmin) && <form onSubmit={e=>{e.preventDefault();void write('reply')}}><ForumEditor placeholder="Write a reply" value={body} onChange={setBody}/><button disabled={busy}>Post reply</button></form>}
+ {canPost && (!thread.locked || isAdmin) && <form className="tl-forum-reply-box" onSubmit={e=>{e.preventDefault();void write('reply')}}><h3>Write a reply</h3><ForumEditor placeholder="Write a reply" value={body} onChange={setBody}/><button disabled={busy}>Post reply</button></form>}
  {thread.locked && <p>This thread is locked.</p>}</>}
  {loading && <p role="status">Loading forum…</p>}
  {total>size && <div className="tl-forum-actions"><button disabled={page===0 || loading} onClick={()=>setPage(v=>v-1)}>Previous</button><span>Page {page+1} of {Math.ceil(total/size)}</span><button disabled={(page+1)*size>=total || loading} onClick={()=>setPage(v=>v+1)}>Next</button></div>}
