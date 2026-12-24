@@ -83,6 +83,8 @@ export default function GameFooter() {
       </a>
 
       <FacebookLink compact />
+      <Link to="/game/forum" style={{ fontSize: 11, fontWeight: 750, color: '#1377ad' }}>Forum</Link>
+      <Link to="/game/blog" style={{ fontSize: 11, fontWeight: 750, color: '#1377ad' }}>Blog</Link>
 
       <Link
         to="/legal/refunds"

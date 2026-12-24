@@ -6,12 +6,14 @@ import GameLayout from '../../components/layout/GameLayout'
 import { useTutorial } from '../../tutorial/TutorialProvider'
 import '../../styles/community-support.css'
 
+export { default as ForumPage } from './Forum'
+
 const DISCORD_INVITE = 'https://discord.gg/RBBtXgZey2'
 
-export function ForumPage() {
+export function DiscordPage() {
   const { t } = useTranslation()
   return (
-    <GameLayout title={t('supportPages.forum.title')} subtitle={t('supportPages.forum.subtitle')}>
+    <GameLayout title="Discord" subtitle="Official Discord community">
       <div className="tlg-community-page">
         <section className="tlg-community-discord-hero">
           <div className="tlg-community-discord-mark" aria-hidden="true">

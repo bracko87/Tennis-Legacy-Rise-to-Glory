@@ -95,7 +95,7 @@ import AdminSystemHealthPage from './pages/manager/AdminSystemHealth'
 import AdminBugReportsPage from './pages/manager/AdminBugReports'
 import AdminReviewsPage from './pages/manager/AdminReviews'
 import NotificationsPage from './pages/manager/Notifications'
-import { ForumPage, HelpPage } from './pages/manager/CommunitySupport'
+import { ForumPage, HelpPage, DiscordPage } from './pages/manager/CommunitySupport'
 import GameManualPage from './pages/manager/GameManual'
 import { PlayerAccountPage } from './pages/manager/ManagerPages'
 
@@ -258,7 +258,8 @@ export default function App() {
           <Route path="/game/help" element={<RequirePlayer><HelpPage /></RequirePlayer>} />
           <Route path="/game/manual" element={<RequirePlayer><GameManualPage /></RequirePlayer>} />
           <Route path="/game/manual/:chapterId" element={<RequirePlayer><GameManualPage /></RequirePlayer>} />
-          <Route path="/game/forum" element={<RequirePlayer><ForumPage /></RequirePlayer>} />
+          <Route path="/game/forum" element={<ForumPage />} />
+          <Route path="/game/discord" element={<RequirePlayer><DiscordPage /></RequirePlayer>} />
           <Route path="/game/pro-packages" element={<RequirePlayer><ProPackagesPage /></RequirePlayer>} />
           <Route path="/game/contact" element={<RequirePlayer><ContactUsPage /></RequirePlayer>} />
           <Route path="/game/invite-friends" element={<RequirePlayer><InviteFriendsPage /></RequirePlayer>} />
