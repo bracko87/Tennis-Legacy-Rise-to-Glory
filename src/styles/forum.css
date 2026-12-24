@@ -54,3 +54,5 @@
 .tl-forum-board{border-color:#dce6ed;border-radius:11px}
 .tl-forum-column-head,.tl-forum-message aside{background:#f1f5f9}
 .tl-forum-row{min-height:68px}
+
+.tl-forum-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}.tl-forum-eyebrow{color:#71b6f4;font-size:.62rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase}.tl-forum-preference{display:grid;gap:5px;font-size:.75rem;padding:10px 14px;border:1px solid #dce6ed;border-radius:7px;background:#f9fbfd}.tl-forum-preference input{width:auto;accent-color:#12558a;vertical-align:middle}.tl-forum-preference small{color:#5d7487;font-size:.68rem}
