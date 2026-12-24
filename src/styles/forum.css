@@ -10,3 +10,5 @@
 .tl-forum button{font:inherit;border:1px solid #b8cbd8;border-radius:6px;padding:8px 14px;background:#12558a;color:white;cursor:pointer}
 .tl-forum button:disabled{opacity:.5;cursor:default}
 .tl-forum [role=alert]{color:#b42318}
+
+.tl-forum-public{max-width:1100px;margin:0 auto;padding:24px 16px}.tl-forum-public>nav{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:20px}
