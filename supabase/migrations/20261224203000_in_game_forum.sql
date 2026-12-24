@@ -85,7 +85,53 @@ create policy forum_public_categories on public.tl_forum_categories for select t
 create policy forum_public_threads on public.tl_forum_threads for select to anon using(true);
 create policy forum_public_replies on public.tl_forum_replies for select to anon using(true);
 commit;
- or char_length(trim(coalesce(p_title,''))) not between 1 and 100 or char_length(trim(coalesce(p_body,''))) not between 1 and 500 then raise exception 'Invalid category'; end if;
+  if p_category is null then raise exception 'Invalid category'; end if;
+  if p_category !~ '^[a-z0-9-]{1,60}
+  insert into public.tl_forum_categories(id,title,description,sort_order) values(p_category,trim(p_title),trim(p_body),100)
+  on conflict(id) do update set title=excluded.title,description=excluded.description;
+  return null;
+ end if;
+ if adm and p_action='report_resolve' then
+  delete from public.tl_forum_reports where id=p_id;
+  return p_id;
+ end if;
+ if p_action='create' then
+  if not exists(select 1 from public.tl_forum_categories where id=p_category and (not admin_only or adm)) then raise exception 'Category unavailable'; end if;
+  insert into public.tl_forum_threads(category_id,author_id,author_name,title,body) values(p_category,uid,nm,trim(p_title),trim(p_body)) returning id into tid; return tid;
+ end if;
+ select * into target from public.tl_forum_threads where id=p_id for update;
+ if not found then raise exception 'Thread unavailable'; end if;
+ if p_action='reply' then
+  if target.locked and not adm then raise exception 'Thread locked'; end if;
+  insert into public.tl_forum_replies(thread_id,author_id,author_name,body) values(p_id,uid,nm,trim(p_body)) returning id into tid;
+  update public.tl_forum_threads set updated_at=now() where id=p_id;
+ elsif p_action='edit' then
+  if p_reply_id is null then
+   update public.tl_forum_threads set body=trim(p_body) where id=p_id and (adm or (author_id=uid and not locked));
+  else
+   update public.tl_forum_replies set body=trim(p_body) where id=p_reply_id and thread_id=p_id and (adm or (author_id=uid and not target.locked));
+  end if;
+  if not found then raise exception 'Edit not allowed'; end if;
+ elsif p_action='report' then
+  if p_reply_id is not null and not exists(select 1 from public.tl_forum_replies where id=p_reply_id and thread_id=p_id) then raise exception 'Reply unavailable'; end if;
+  if exists(select 1 from public.tl_forum_reports where reporter_id=uid and created_at>now()-interval '30 seconds') then raise exception 'Please wait before reporting again'; end if;
+  insert into public.tl_forum_reports(thread_id,reply_id,reporter_id,reason) values(p_id,p_reply_id,uid,trim(p_body));
+ elsif adm and p_action='pin' then update public.tl_forum_threads set pinned=not pinned where id=p_id;
+ elsif adm and p_action='lock' then update public.tl_forum_threads set locked=not locked where id=p_id;
+ elsif adm and p_action='delete' then
+  if p_reply_id is null then delete from public.tl_forum_threads where id=p_id; else delete from public.tl_forum_replies where id=p_reply_id and thread_id=p_id; end if;
+ else raise exception 'Action not allowed';
+ end if;
+ return coalesce(tid,p_id);
+end $$;
+revoke all on function public.tl_forum_write_v1(text,uuid,text,text,text,uuid) from public,anon,authenticated;
+grant execute on function public.tl_forum_write_v1(text,uuid,text,text,text,uuid) to authenticated;
+commit;
+ then raise exception 'Invalid category ID'; end if;
+  if length(btrim(coalesce(p_title,''))) < 1 then raise exception 'Category title required'; end if;
+  if length(btrim(p_title)) > 100 then raise exception 'Category title too long'; end if;
+  if length(btrim(coalesce(p_body,''))) < 1 then raise exception 'Category description required'; end if;
+  if length(btrim(p_body)) > 500 then raise exception 'Category description too long'; end if;
   insert into public.tl_forum_categories(id,title,description,sort_order) values(p_category,trim(p_title),trim(p_body),100)
   on conflict(id) do update set title=excluded.title,description=excluded.description;
   return null;
