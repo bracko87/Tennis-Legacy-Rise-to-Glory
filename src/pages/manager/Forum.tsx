@@ -53,6 +53,19 @@ export default function ForumPage(){
  const [threads,setThreads]=useState<Thread[]>([])
  const [thread,setThread]=useState<Thread|null>(null)
  const [replies,setReplies]=useState<Post[]>([])
+ const [likes,setLikes]=useState<Record<string,{likes:number;liked:boolean}>>({})
+ const [likeBusy,setLikeBusy]=useState(false)
+ async function toggleLike(p:Post,reply:boolean){
+ if(!canPost || !player || likeBusy)return
+ setLikeBusy(true)
+ try{
+ const result=await supabase.rpc('tl_forum_like_set_v1',{p_post_id:p.id,p_reply:reply,p_liked:!likes[p.id]?.liked})
+ if(result.error)throw result.error
+ const counts=await supabase.rpc('tl_forum_likes_v1',{p_thread_id:threadId})
+ if(counts.error)throw counts.error
+ setLikes(Object.fromEntries((counts.data || []).map((v:{post_id:string;likes:number;liked:boolean})=>[v.post_id,v])))
+ }catch(e){setError((e as Error).message)}finally{setLikeBusy(false)}
+ }
  const [avatars,setAvatars]=useState<Record<string,string|null>>({})
  const [reports,setReports]=useState<Report[]>([])
  const [page,setPage]=useState(0)
@@ -110,6 +123,8 @@ export default function ForumPage(){
  const p=await supabase.from('tl_forum_replies').select('*',{count:'exact'}).eq('thread_id',threadId).order('created_at').order('id').range(page*size,(page+1)*size-1)
  if(p.error)throw p.error
  if(alive){setThread(t.data);setReplies(p.data || []);setTotal(p.count || 0)}
+ const counts=await supabase.rpc('tl_forum_likes_v1',{p_thread_id:threadId})
+ if(alive)setLikes(counts.error?{}:Object.fromEntries((counts.data || []).map((v:{post_id:string;likes:number;liked:boolean})=>[v.post_id,v])))
  const authors=[...new Set<string>([t.data.author_id,...(p.data || []).map((post:Post)=>post.author_id)])]
  const images=await supabase.rpc('tl_forum_author_avatars_v1',{p_author_ids:authors})
  if(alive)setAvatars(images.error?{}:Object.fromEntries((images.data || []).map((a:{author_id:string;image_path:string|null})=>[a.author_id,a.image_path])))
@@ -167,9 +182,10 @@ export default function ForumPage(){
  function saveCategory(c?:Category){setDialog({kind:'category',id:c?.id,name:c?.title || '',value:c?.description || ''})}
  const current=categories.find(c=>c.id===category)
  function postActions(p:Post,replyId:string|null){
- return canPost && (isAdmin || p.author_id===user?.id) && <div className="tl-forum-actions tl-forum-inline-actions">
- {(isAdmin || (p.author_id===user?.id && !thread?.locked)) && <button disabled={busy} onClick={()=>setDialog({kind:'edit',value:p.body,replyId})}>Edit</button>}
- {(isAdmin || (replyId && p.author_id===user?.id)) && <button disabled={busy} onClick={()=>setDialog({kind:'delete',value:'',replyId})}>Remove</button>}
+ return <div className="tl-forum-actions tl-forum-inline-actions">
+ <button type="button" aria-pressed={!!likes[p.id]?.liked} disabled={!canPost || !player || p.author_id===user?.id || likeBusy} onClick={()=>void toggleLike(p,!!replyId)}>{likes[p.id]?.liked?'Unlike':'Like'} · {likes[p.id]?.likes || 0}</button>
+ {canPost && (isAdmin || (p.author_id===user?.id && !thread?.locked)) && <button disabled={busy} onClick={()=>setDialog({kind:'edit',value:p.body,replyId})}>Edit</button>}
+ {canPost && (isAdmin || (replyId && p.author_id===user?.id)) && <button disabled={busy} onClick={()=>setDialog({kind:'delete',value:'',replyId})}>Remove</button>}
  </div>
  }
  return <ForumLayout>
