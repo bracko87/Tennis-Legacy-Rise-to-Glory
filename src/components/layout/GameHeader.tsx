@@ -75,7 +75,7 @@ export default function GameHeader({
     if (!user?.id) return
     async function refreshBlog() {
       try {
-        const { data, error } = await supabase.rpc('tl_blog_unread_count_v1')
+        const { data, error } = await supabase.rpc('tl_blog_notification_count_v2')
         if (active && !error) setBlogUnread(Math.max(0, Number(data) || 0))
       } catch { /* Blog availability must not interrupt gameplay. */ }
     }
