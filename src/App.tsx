@@ -256,7 +256,7 @@ export default function App() {
           <Route path="/game/help" element={<RequirePlayer><HelpPage /></RequirePlayer>} />
           <Route path="/game/manual" element={<RequirePlayer><GameManualPage /></RequirePlayer>} />
           <Route path="/game/manual/:chapterId" element={<RequirePlayer><GameManualPage /></RequirePlayer>} />
-          <Route path="/game/forum" element={<RequirePlayer><ForumPage /></RequirePlayer>} />
+          <Route path="/game/forum" element={<ForumPage />} />
           <Route path="/game/discord" element={<RequirePlayer><DiscordPage /></RequirePlayer>} />
           <Route path="/game/pro-packages" element={<RequirePlayer><ProPackagesPage /></RequirePlayer>} />
           <Route path="/game/contact" element={<RequirePlayer><ContactUsPage /></RequirePlayer>} />
