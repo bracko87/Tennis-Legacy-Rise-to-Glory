@@ -1,5 +1,5 @@
 import GameLayout from '../components/layout/GameLayout'
-import React, { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthContext'
@@ -67,7 +67,7 @@ function RoadmapBoard({preview = false}: {preview?: boolean}) {
    async function load(){
      const rows: Task[]=[]
      for(let offset=0;;offset+=500){
-       const {data,error}=await supabase.from('tlg_roadmap_tasks').select('*').order('position').order('id').range(offset,offset+499)
+       const {data,error}=await supabase.from('tlg_roadmap_tasks').select('id,title,description,stage,position,priority,published,labels,due_at').order('position').order('id').range(offset,offset+499)
        if(!active)return
        if(error){setError(error.message);setLoading(false);return}
        rows.push(...(data as Task[]))
