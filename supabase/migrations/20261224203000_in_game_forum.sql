@@ -34,14 +34,14 @@ grant select on public.tl_forum_reports to authenticated;
 create policy forum_read_categories on public.tl_forum_categories for select to authenticated using(true);
 create policy forum_read_threads on public.tl_forum_threads for select to authenticated using(true);
 create policy forum_read_replies on public.tl_forum_replies for select to authenticated using(true);
-create policy forum_read_reports on public.tl_forum_reports for select to authenticated using(public.is_app_admin_v1());
+create policy forum_read_reports on public.tl_forum_reports for select to authenticated using(public.is_app_admin_v1(auth.uid()));
 create function public.tl_forum_write_v1(p_action text,p_id uuid default null,p_category text default null,p_title text default null,p_body text default null,p_reply_id uuid default null) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare uid uuid := auth.uid(); nm text; adm boolean; tid uuid; target public.tl_forum_threads%rowtype;
 begin
  if uid is null or coalesce((auth.jwt()->>'is_anonymous')::boolean,true) then raise exception 'Permanent account required'; end if;
  select trim(concat_ws(' ',first_name,last_name)) into nm from public.players where owner_user_id=uid limit 1;
- adm := coalesce(public.is_app_admin_v1(),false);
+ adm := coalesce(public.is_app_admin_v1(auth.uid()),false);
  if nm is null or nm='' then
   if not adm then raise exception 'Player required'; end if;
   nm := 'Administrator';
