@@ -1,0 +1,12 @@
+.tl-forum .tl-forum-categories{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:16px 0}
+.tl-forum .tl-forum-categories a{text-decoration:none;color:inherit}
+.tl-forum .tl-forum-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0}
+.tl-forum .tl-forum-post{border-top:1px solid #dce5eb;padding:14px 0;overflow-wrap:anywhere}
+.tl-forum .tl-forum-post small{display:block;color:#64748b;margin-top:5px}
+.tl-forum .tl-forum-post p{white-space:pre-wrap;line-height:1.6}
+.tl-forum form{display:grid;gap:10px;margin:16px 0}
+.tl-forum input,.tl-forum textarea{box-sizing:border-box;width:100%;padding:10px;border:1px solid #b8cbd8;border-radius:6px;font:inherit;color:inherit;background:transparent}
+.tl-forum textarea{min-height:120px;resize:vertical}
+.tl-forum button{font:inherit;border:1px solid #b8cbd8;border-radius:6px;padding:8px 14px;background:#12558a;color:white;cursor:pointer}
+.tl-forum button:disabled{opacity:.5;cursor:default}
+.tl-forum [role=alert]{color:#b42318}
