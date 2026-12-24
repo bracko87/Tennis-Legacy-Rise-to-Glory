@@ -34,3 +34,23 @@
 .tl-forum-avatar{display:grid;place-items:center;background:#12558a;color:white;border-radius:50%;width:48px;height:48px;font-size:22px}
 .tl-forum-message .tl-forum-actions button{background:transparent;color:#12558a;font-size:12px;padding:5px 10px}
 @media(max-width:720px){.tl-forum-row{grid-template-columns:minmax(0,1fr) 48px 48px}.tl-forum-latest,.tl-forum-column-head>span:last-child{display:none}.tl-forum-row>span{padding:6px}.tl-forum-row .tl-forum-name{padding:12px;gap:8px}.tl-forum-symbol{flex-basis:30px;height:30px;font-size:18px}.tl-forum .tl-forum-message{grid-template-columns:1fr}.tl-forum-message aside{flex-direction:row;border-right:0;border-bottom:1px solid #dce5eb}}
+
+/* Match the existing community panel and blog typography and controls. */
+.tl-forum{font-family:inherit;font-size:.78rem;color:#173149}
+.tl-forum h2,.tl-forum h3{font-family:inherit;font-weight:700}
+.tl-forum h2{font-size:1rem}
+.tl-forum h3{font-size:.85rem}
+.tl-forum .tl-forum-board h3{font-size:.85rem;background:#173149;padding:10px 16px}
+.tl-forum-name strong{font-size:.78rem;font-weight:700;color:#173149}
+.tl-forum-row small,.tl-forum-post small{font-size:.68rem;color:#5d7487}
+.tl-forum-column-head,.tl-forum-latest{font-size:.68rem}
+.tl-forum .tl-forum-actions{gap:8px}
+.tl-forum button,.tl-forum-message .tl-forum-actions button{font-family:inherit;font-size:.69rem;font-weight:700;min-height:32px;padding:6px 12px;border:1px solid #c9d6e0;border-radius:7px;background:#fff;color:#183149;line-height:1.35}
+.tl-forum button:hover:not(:disabled){background:#edf3f7}
+.tl-forum form button{justify-self:start;background:#12558a;color:#fff;border-color:#12558a}
+.tl-forum form button:hover:not(:disabled){background:#104a77}
+.tl-forum input,.tl-forum textarea{font-family:inherit;font-size:.78rem;border-color:#c9d6e0;border-radius:7px}
+.tl-forum .tl-forum-actions a{color:#0968b8;font-size:.72rem;font-weight:700}
+.tl-forum-board{border-color:#dce6ed;border-radius:11px}
+.tl-forum-column-head,.tl-forum-message aside{background:#f1f5f9}
+.tl-forum-row{min-height:68px}
