@@ -58,7 +58,17 @@ export default function GameHeader({
   const guestTrial = useGuestTrialDisplay()
   const { isPremium } = useCommerce()
   const { unreadCount } = useUnreadNotificationCount()
-  const [blogUnread, setBlogUnread] = useState(0)
+  const [forumUnread,setForumUnread]=useState(0)
+ useEffect(()=>{
+ let active=true;setForumUnread(0)
+ if(!user?.id || user.is_anonymous)return
+ async function refresh(){try{const {data,error}=await supabase.rpc('tl_forum_unread_count_v1');if(active && !error)setForumUnread(Number(data)||0)}catch{}}
+ void refresh()
+ const timer=window.setInterval(refresh,30000)
+ window.addEventListener('tl-forum-read',refresh)
+ return()=>{active=false;window.clearInterval(timer);window.removeEventListener('tl-forum-read',refresh)}
+ },[user?.id,user?.is_anonymous])
+ const [blogUnread, setBlogUnread] = useState(0)
   useEffect(() => {
     let active = true
     setBlogUnread(0)
@@ -279,7 +289,8 @@ export default function GameHeader({
             <Settings size={16} />
             <span>{t('header.settings')}</span>
             {inboxUnread > 0 && <span className="tlg-v4-notification-badge" style={{ backgroundColor: '#dc2626', color: '#fff' }} aria-label={t('header.inbox') + ': ' + inboxBadge}>{inboxBadge}</span>}
-            {blogUnread > 0 && <span style={{color:'#dc2626',display:'inline-flex',gap:3,alignItems:'center'}} aria-label={'Blog: '+blogUnread}><BookOpen size={13}/>{blogUnread > 99 ? '99+' : blogUnread}</span>}
+            {forumUnread > 0 && <span className="tlg-v4-notification-badge" style={{backgroundColor:'#1675c1',color:'#fff'}} aria-label={'Forum: '+forumUnread}>{forumUnread > 99 ? '99+' : forumUnread}</span>}
+             {blogUnread > 0 && <span className="tlg-v4-notification-badge" style={{backgroundColor:'#dc2626',color:'#fff'}} aria-label={'Blog: '+blogUnread}>{blogUnread > 99 ? '99+' : blogUnread}</span>}
             <ChevronDown size={13} className={settingsOpen ? 'tlg-v4-chevron-open' : ''} />
           </button>
 
@@ -310,7 +321,7 @@ export default function GameHeader({
               </button>
 
               <button type="button" className="tlg-v4-settings-row" onClick={() => openManagerPage('/game/forum')}>
-                <span><strong>{t('header.forum')}</strong><small>Community discussions</small></span>
+                <span><strong>{t('header.forum')}</strong><small>Community discussions</small></span>{forumUnread > 0 && <span className="tlg-v4-notification-badge" style={{backgroundColor:'#1675c1',color:'#fff'}}>{forumUnread > 99 ? '99+' : forumUnread}</span>}
               </button>
 
               <button type="button" className="tlg-v4-settings-row" onClick={() => openManagerPage('/game/discord')}>
