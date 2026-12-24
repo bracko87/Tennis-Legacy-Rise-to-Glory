@@ -22,7 +22,7 @@ export default function ForumPage(){
  const canPost=Boolean(user && !user.is_anonymous && (player || isAdmin))
  const [notifications,setNotifications]=useState(true)
  const [preferenceReady,setPreferenceReady]=useState(false)
- useEffect(()=>{setPreferenceReady(false);if(!user?.id || user.is_anonymous)return;let active=true;void supabase.rpc('tl_forum_notification_enabled_v1').then(({data,error})=>{if(active && !error){setNotifications(Boolean(data));setPreferenceReady(true)}});return()=>{active=false}},[user?.id,user?.is_anonymous])
+ useEffect(()=>{setPreferenceReady(false);if(!user?.id || user.is_anonymous)return;let active=true;void supabase.rpc('tl_forum_notification_enabled_v1').then(({data,error})=>{if(active && !error){setNotifications(Boolean(data));setPreferenceReady(true)}else if(active && error){setError('Forum notification preferences unavailable: '+error.message)}});return()=>{active=false}},[user?.id,user?.is_anonymous])
  async function changeNotifications(enabled:boolean){
  setPreferenceReady(false)
  const {error}=await supabase.rpc('tl_forum_notification_set_v1',{p_enabled:enabled})
@@ -50,6 +50,17 @@ export default function ForumPage(){
  const [error,setError]=useState('')
  const [revision,setRevision]=useState(0)
  const [showReports,setShowReports]=useState(false)
+ const [adminOpen,setAdminOpen]=useState(false)
+ const [dialog,setDialog]=useState<{kind:string;id?:string;name?:string;value:string;replyId?:string|null}|null>(null)
+ async function submitDialog(){
+ if(!dialog)return
+ if(dialog.kind==='category'){
+ const id=dialog.id || (dialog.name || '').toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)
+ if(!id)return
+ await adminAction('category_save',{p_category:id,p_title:dialog.name || '',p_body:dialog.value})
+ }else await write(dialog.kind,dialog.replyId ?? null,dialog.value)
+ setDialog(null)
+ }
  useEffect(()=>{setPage(0);setCreating(false);setBody('');setTitle('')},[category,threadId])
  useEffect(()=>{
  let alive=true
@@ -113,7 +124,7 @@ export default function ForumPage(){
  if(error)throw error
  if(action==='create')setParams({category,thread:data})
  else if(action==='delete' && !replyId)setParams({category:thread?.category_id || category})
- setBody('');setTitle('');setCreating(false);setRevision(v=>v+1);if(action==='report')window.alert('Report submitted')
+ setBody('');setTitle('');setCreating(false);setRevision(v=>v+1);
  }catch(e){setError((e as Error).message || 'Unable to save')}
  finally{setBusy(false)}
  }
@@ -126,28 +137,20 @@ export default function ForumPage(){
  setRevision(v=>v+1)
  }catch(e){setError((e as Error).message)}finally{setBusy(false)}
  }
- function saveCategory(c?:Category){
- const id=c?.id || window.prompt('Category ID (lowercase letters, numbers, hyphens)')
- if(!id)return
- const name=window.prompt('Category title',c?.title || '')
- if(!name)return
- const description=window.prompt('Category description',c?.description || '')
- if(!description)return
- void adminAction('category_save',{p_category:id,p_title:name,p_body:description})
- }
+ function saveCategory(c?:Category){setDialog({kind:'category',id:c?.id,name:c?.title || '',value:c?.description || ''})}
  const current=categories.find(c=>c.id===category)
  function postActions(p:Post,replyId:string|null){
  return canPost && <div className="tl-forum-actions">
- {(isAdmin || (p.author_id===user?.id && !thread?.locked)) && <button disabled={busy} onClick={()=>{const v=window.prompt('Edit post',p.body);if(v?.trim())void write('edit',replyId,v)}}>Edit</button>}
- <button disabled={busy} onClick={()=>{const v=window.prompt('Reason for reporting');if(v?.trim())void write('report',replyId,v)}}>Report</button>
- {isAdmin && <button disabled={busy} onClick={()=>{if(window.confirm('Permanently delete this post?'))void write('delete',replyId)}}>Delete</button>}
+ {(isAdmin || (p.author_id===user?.id && !thread?.locked)) && <button disabled={busy} onClick={()=>setDialog({kind:'edit',value:p.body,replyId})}>Edit</button>}
+ <button disabled={busy} onClick={()=>setDialog({kind:'report',value:'',replyId})}>Report</button>
+ {isAdmin && <button disabled={busy} onClick={()=>setDialog({kind:'delete',value:'',replyId})}>Delete</button>}
  </div>
  }
  return <ForumLayout>
  <div className="tlg-community-page tl-forum">
  <section className="tlg-community-panel">
  <header className="tl-forum-heading"><div><span className="tl-forum-eyebrow">Community</span><h2>Forum</h2><p>Discuss Tennis Legacy with other players.</p></div>{user && !user.is_anonymous && <label className="tl-forum-preference"><span><input type="checkbox" checked={notifications} disabled={!preferenceReady} onChange={e=>void changeNotifications(e.target.checked)}/> Forum notifications</span><small>Notify me about new topics and replies.</small></label>}</header>
- <nav className="tl-forum-actions"><Link to="/game/forum">All categories</Link>{current && <Link to={'/game/forum?category='+current.id}>{current.title}</Link>}{isAdmin && <><button onClick={()=>setShowReports(v=>!v)}>Moderation reports</button><button disabled={busy} onClick={()=>saveCategory()}>Add category</button>{current && <button disabled={busy} onClick={()=>saveCategory(current)}>Edit category</button>}</>}</nav>
+ <nav className="tl-forum-actions"><Link to="/game/forum">All categories</Link>{current && <Link to={'/game/forum?category='+current.id}>{current.title}</Link>}{isAdmin && <><button onClick={()=>setAdminOpen(v=>!v)}>Forum administration</button>{adminOpen && <><button onClick={()=>setShowReports(v=>!v)}>Moderation reports</button><button disabled={busy} onClick={()=>saveCategory()}>Add category</button>{current && <button disabled={busy} onClick={()=>saveCategory(current)}>Edit category</button>}</>}</>}</nav>
  {!canPost && <p>Register a permanent player account to create topics and reply. <Link to={user?.is_anonymous ? "/guest/register" : "/register"}>Register</Link></p>}
  {error && <p role="alert">{error}</p>}
  {isAdmin && showReports && <section><h3>Reports (latest 100)</h3>{reports.map(r=><p key={r.id}><Link to={'/game/forum?thread='+r.thread_id}>View thread</Link> · {r.reason} {r.reply_id && ' · Reply report'} <button disabled={busy} onClick={()=>adminAction('report_resolve',{p_id:r.id})}>Resolve</button></p>)}{!reports.length && <p>No reports.</p>}</section>}
@@ -169,5 +172,6 @@ export default function ForumPage(){
  {thread.locked && <p>This thread is locked.</p>}</>}
  {loading && <p role="status">Loading forum…</p>}
  {total>size && <div className="tl-forum-actions"><button disabled={page===0 || loading} onClick={()=>setPage(v=>v-1)}>Previous</button><span>Page {page+1} of {Math.ceil(total/size)}</span><button disabled={(page+1)*size>=total || loading} onClick={()=>setPage(v=>v+1)}>Next</button></div>}
+ {dialog && <div className="tl-forum-dialog-backdrop"><section className="tl-forum-dialog" role="dialog" aria-modal="true" aria-label="Forum action"><h2>{dialog.kind==='category'?'Forum category':dialog.kind==='edit'?'Edit post':dialog.kind==='report'?'Report post':'Delete post'}</h2><form onSubmit={e=>{e.preventDefault();void submitDialog()}}>{dialog.kind==='category' && <label>Category title<input required maxLength={100} value={dialog.name || ''} onChange={e=>setDialog({...dialog,name:e.target.value})}/></label>}{dialog.kind==='delete'?<p>Permanently delete this post?</p>:<label>{dialog.kind==='category'?'Description':dialog.kind==='report'?'Reason':'Message'}<textarea required maxLength={dialog.kind==='category'?500:dialog.kind==='report'?1000:10000} value={dialog.value} onChange={e=>setDialog({...dialog,value:e.target.value})}/></label>}<div className="tl-forum-actions"><button type="submit" disabled={busy}>{dialog.kind==='delete'?'Delete':'Save'}</button><button type="button" onClick={()=>setDialog(null)}>Cancel</button></div></form></section></div>}
  </section></div></ForumLayout>
 }
