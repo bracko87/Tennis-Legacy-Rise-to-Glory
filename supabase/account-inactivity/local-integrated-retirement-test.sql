@@ -106,6 +106,6 @@ BEGIN
  UPDATE private.tennis_account_inactivity_v1 SET inactivity_days=60 WHERE user_id=u;
  IF private.execute_registered_retirement_v1(u,true) <> 'retired' THEN RAISE EXCEPTION 'No-career retirement failed'; END IF;
  IF EXISTS(SELECT 1 FROM auth.users WHERE id=u) THEN RAISE EXCEPTION 'No-career user remains'; END IF;
-END $;
+END $$;
 SELECT 'PASS: integrated local retirement, wallet, trial, dependency and history checks' AS result;
 ROLLBACK;
