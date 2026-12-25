@@ -9,9 +9,8 @@ BEGIN
  gate := private.retire_inactive_registered_v1(p_user,false);
  IF gate <> 'retirement_candidate_requires_dependency_review' THEN RETURN gate; END IF;
  SELECT id INTO STRICT p FROM public.players WHERE owner_user_id=p_user FOR UPDATE;
- -- Conservative candidate: reject every non-auth account FK except the player itself.
- -- No automatic cascading cleanup is authorized by this review.
- FOR dep IN SELECT n.nspname AS ns,r.relname AS tbl,a.attname AS col
+ -- Permit only explicitly reviewed preference and presence cascades.
+ FOR dep IN SELECT n.nspname AS ns,r.relname AS tbl,a.attname AS col,c.confdeltype AS action
  FROM pg_constraint c JOIN pg_class r ON r.oid=c.conrelid
  JOIN pg_namespace n ON n.oid=r.relnamespace
  JOIN pg_attribute a ON a.attrelid=r.oid AND a.attnum=c.conkey[1]
@@ -19,9 +18,14 @@ BEGIN
  AND n.nspname <> 'auth' AND NOT (n.nspname='public' AND r.relname='players' AND a.attname='owner_user_id')
  LOOP
  EXECUTE format('SELECT EXISTS(SELECT 1 FROM %I.%I WHERE %I=$1)',dep.ns,dep.tbl,dep.col) INTO hit USING p_user;
- IF hit THEN RETURN format('dependency_review:%s.%s.%s',dep.ns,dep.tbl,dep.col); END IF;
+ IF hit AND NOT (
+   dep.col='user_id' AND (
+     (dep.ns='public' AND dep.tbl IN ('notification_preferences','user_interface_preferences_v1','user_language_preferences','user_notifications','tl_forum_notification_preferences','tl_forum_thread_reads','tl_forum_topic_views','tl_blog_reads'))
+     OR (dep.ns='control_center_private' AND dep.tbl='tennis_active_player_presence_v1')
+   ) AND dep.action='c'
+ ) THEN RETURN format('dependency_review:%s.%s.%s',dep.ns,dep.tbl,dep.col); END IF;
  END LOOP;
- IF NOT p_apply THEN RETURN 'candidate_no_direct_external_dependencies'; END IF;
+ IF NOT p_apply THEN RETURN 'candidate_with_approved_cascades'; END IF;
  -- Explicitly disabled until non-FK references, session revocation,
  -- concurrency, storage and historical preservation are validated.
  IF current_database() <> 'tennis_inactivity_test' THEN RAISE EXCEPTION 'Local execution only'; END IF;
