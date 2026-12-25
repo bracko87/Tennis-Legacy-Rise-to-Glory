@@ -12,7 +12,7 @@ BEGIN
  OR EXISTS(SELECT 1 FROM public.billing_transactions WHERE user_id=p_user)
  OR EXISTS(SELECT 1 FROM public.tennis_stripe_subscription_history WHERE user_id=p_user)
  OR EXISTS(SELECT 1 FROM public.commerce_checkout_intents WHERE user_id=p_user)
- OR EXISTS(SELECT 1 FROM public.coin_ledger WHERE user_id=p_user)
+ OR EXISTS(SELECT 1 FROM public.coin_ledger WHERE user_id=p_user AND (entry_type IS NULL OR entry_type NOT IN ('signup_reward','promo','birthday_reward','spend')))
  OR EXISTS(SELECT 1 FROM public.premium_memberships WHERE user_id=p_user AND (plan_code IS DISTINCT FROM 'free' OR stripe_customer_id IS NOT NULL OR stripe_subscription_id IS NOT NULL))
  THEN RETURN 'protected_financial_or_admin'; END IF;
  IF (SELECT count(*) FROM public.players WHERE owner_user_id=p_user)>1 THEN RETURN 'multiple_careers'; END IF;
