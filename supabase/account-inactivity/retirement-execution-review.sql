@@ -1,0 +1,31 @@
+-- Review candidate only. Requires reviewed schema and eligibility worker.
+-- No scheduler, no production activation. Transaction rolls back.
+BEGIN;
+CREATE OR REPLACE FUNCTION private.execute_registered_retirement_v1(p_user uuid,p_apply boolean DEFAULT false)
+RETURNS text LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE p uuid; gate text; dep record; hit boolean;
+BEGIN
+ IF current_user <> 'postgres' OR auth.uid() IS NOT NULL THEN RAISE EXCEPTION 'Private server context required'; END IF;
+ gate := private.retire_inactive_registered_v1(p_user,false);
+ IF gate <> 'retirement_candidate_requires_dependency_review' THEN RETURN gate; END IF;
+ SELECT id INTO STRICT p FROM public.players WHERE owner_user_id=p_user FOR UPDATE;
+ -- Conservative candidate: reject every non-auth account FK except the player itself.
+ -- No automatic cascading cleanup is authorized by this review.
+ FOR dep IN SELECT n.nspname AS ns,r.relname AS tbl,a.attname AS col
+ FROM pg_constraint c JOIN pg_class r ON r.oid=c.conrelid
+ JOIN pg_namespace n ON n.oid=r.relnamespace
+ JOIN pg_attribute a ON a.attrelid=r.oid AND a.attnum=c.conkey[1]
+ WHERE c.contype='f' AND c.confrelid='auth.users'::regclass
+ AND n.nspname <> 'auth' AND NOT (n.nspname='public' AND r.relname='players' AND a.attname='owner_user_id')
+ LOOP
+ EXECUTE format('SELECT EXISTS(SELECT 1 FROM %I.%I WHERE %I=$1)',dep.ns,dep.tbl,dep.col) INTO hit USING p_user;
+ IF hit THEN RETURN format('dependency_review:%s.%s.%s',dep.ns,dep.tbl,dep.col); END IF;
+ END LOOP;
+ IF NOT p_apply THEN RETURN 'candidate_no_direct_external_dependencies'; END IF;
+ -- Explicitly disabled until non-FK references, session revocation,
+ -- concurrency, storage and historical preservation are validated.
+ RAISE EXCEPTION 'Permanent retirement execution not authorized';
+END;
+$$;
+REVOKE ALL ON FUNCTION private.execute_registered_retirement_v1(uuid,boolean) FROM PUBLIC,anon,authenticated,service_role;
+ROLLBACK;
