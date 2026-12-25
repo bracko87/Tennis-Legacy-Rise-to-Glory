@@ -27,6 +27,8 @@ CREATE TABLE public.national_association_contributions(user_id uuid);
 CREATE TABLE public.national_captain_votes(voter_user_id uuid);
 -- Load the exact worker body, excluding its review transaction and role grants.
 \ir local-worker-body.sql
+CREATE SCHEMA storage;
+CREATE TABLE storage.objects(owner uuid,owner_id text);
 CREATE TABLE public.profiles(id uuid REFERENCES auth.users(id) ON DELETE CASCADE);
 CREATE TABLE public.user_wallets(user_id uuid REFERENCES auth.users(id) ON DELETE CASCADE,coins_balance bigint);
 CREATE TABLE public.tennis_premium_trials_v1(user_id uuid REFERENCES auth.users(id) ON DELETE CASCADE,expires_at timestamptz,reserved_for_launch boolean);
@@ -39,6 +41,7 @@ BEGIN
  IF current_user <> 'postgres' OR auth.uid() IS NOT NULL THEN RAISE EXCEPTION 'Private server context required'; END IF;
  gate := private.retire_inactive_registered_v1(p_user,false);
  IF gate <> 'retirement_candidate_requires_dependency_review' THEN RETURN gate; END IF;
+ IF EXISTS(SELECT 1 FROM storage.objects WHERE owner=p_user OR owner_id=p_user::text) THEN RETURN 'protected_storage'; END IF;
  IF EXISTS(SELECT 1 FROM public.tennis_premium_trials_v1 WHERE user_id=p_user AND (expires_at IS NULL OR expires_at>clock_timestamp() OR reserved_for_launch IS TRUE)) THEN RETURN 'protected_trial'; END IF;
  IF EXISTS(SELECT 1 FROM public.user_wallets WHERE user_id=p_user AND ((coins_balance IS NULL OR coins_balance < 0 OR coins_balance IS DISTINCT FROM (SELECT coalesce(sum(amount),0) FROM public.coin_ledger WHERE user_id=p_user)))) THEN RETURN 'wallet_balance_review'; END IF;
  SELECT id INTO STRICT p FROM public.players WHERE owner_user_id=p_user FOR UPDATE;
@@ -82,6 +85,9 @@ BEGIN
  INSERT INTO public.premium_memberships VALUES(u,'free',NULL,NULL);
  INSERT INTO public.tennis_premium_trials_v1 VALUES(u,now()+interval '1 day',false);
  INSERT INTO public.fixture_results VALUES(p);
+ INSERT INTO storage.objects VALUES(NULL,u::text);
+ IF private.execute_registered_retirement_v1(u,true) <> 'protected_storage' THEN RAISE EXCEPTION 'Storage guard failed'; END IF;
+ DELETE FROM storage.objects;
  IF private.execute_registered_retirement_v1(u,true) <> 'protected_trial' THEN RAISE EXCEPTION 'Trial guard failed'; END IF;
  UPDATE public.tennis_premium_trials_v1 SET expires_at=now()-interval '1 day';
  UPDATE public.user_wallets SET coins_balance=101;
