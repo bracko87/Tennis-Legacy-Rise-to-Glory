@@ -1,6 +1,8 @@
 -- REVIEW ONLY. External PostgREST configuration and live API tests required.
 BEGIN;
-CREATE OR REPLACE FUNCTION private.assert_live_api_account_v1()
+CREATE SCHEMA tennis_retirement_api_private;
+REVOKE ALL ON SCHEMA tennis_retirement_api_private FROM PUBLIC;
+CREATE OR REPLACE FUNCTION tennis_retirement_api_private.assert_live_api_account_v1()
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE claims jsonb; uid uuid;
 BEGIN
@@ -17,11 +19,11 @@ BEGIN
  END IF;
 END;
 $$;
-REVOKE ALL ON FUNCTION private.assert_live_api_account_v1() FROM PUBLIC,anon,authenticated,service_role;
+REVOKE ALL ON FUNCTION tennis_retirement_api_private.assert_live_api_account_v1() FROM PUBLIC,anon,authenticated,service_role;
 
-GRANT USAGE ON SCHEMA private TO anon,authenticated,service_role;
-GRANT EXECUTE ON FUNCTION private.assert_live_api_account_v1() TO anon,authenticated,service_role;
-ALTER ROLE authenticator SET pgrst.db_pre_request = 'private.assert_live_api_account_v1';
+GRANT USAGE ON SCHEMA tennis_retirement_api_private TO anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION tennis_retirement_api_private.assert_live_api_account_v1() TO anon,authenticated,service_role;
+ALTER ROLE authenticator SET pgrst.db_pre_request = 'tennis_retirement_api_private.assert_live_api_account_v1';
 -- Do not reload or commit during review.
 ROLLBACK;
 -- Proposed rollback after an approved installation: restore prior hook setting
