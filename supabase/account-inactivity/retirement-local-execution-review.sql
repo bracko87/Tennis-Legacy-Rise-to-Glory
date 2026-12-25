@@ -8,6 +8,8 @@ BEGIN
  IF current_user <> 'postgres' OR auth.uid() IS NOT NULL THEN RAISE EXCEPTION 'Private server context required'; END IF;
  gate := private.retire_inactive_registered_v1(p_user,false);
  IF gate <> 'retirement_candidate_requires_dependency_review' THEN RETURN gate; END IF;
+ IF EXISTS(SELECT 1 FROM public.tennis_premium_trials_v1 WHERE user_id=p_user AND (expires_at IS NULL OR expires_at>clock_timestamp() OR reserved_for_launch IS TRUE)) THEN RETURN 'protected_trial'; END IF;
+ IF EXISTS(SELECT 1 FROM public.user_wallets WHERE user_id=p_user AND (coins_balance IS DISTINCT FROM 0)) THEN RETURN 'wallet_balance_review'; END IF;
  SELECT id INTO STRICT p FROM public.players WHERE owner_user_id=p_user FOR UPDATE;
  -- Permit only explicitly reviewed preference and presence cascades.
  FOR dep IN SELECT n.nspname AS ns,r.relname AS tbl,a.attname AS col,c.confdeltype AS action
@@ -19,10 +21,10 @@ BEGIN
  LOOP
  EXECUTE format('SELECT EXISTS(SELECT 1 FROM %I.%I WHERE %I=$1)',dep.ns,dep.tbl,dep.col) INTO hit USING p_user;
  IF hit AND NOT (
-   dep.col='user_id' AND (
-     (dep.ns='public' AND dep.tbl IN ('coin_ledger','notification_preferences','user_interface_preferences_v1','user_language_preferences','user_notifications','tl_forum_notification_preferences','tl_forum_thread_reads','tl_forum_topic_views','tl_blog_reads'))
+   (dep.ns='public' AND dep.tbl='profiles' AND dep.col='id' AND dep.action='c') OR (dep.col='user_id' AND (
+     (dep.ns='public' AND dep.tbl IN ('coin_ledger','user_wallets','premium_memberships','tennis_premium_trials_v1','referral_codes','notification_preferences','user_interface_preferences_v1','user_language_preferences','user_notifications','tl_forum_notification_preferences','tl_forum_thread_reads','tl_forum_topic_views','tl_blog_reads'))
      OR (dep.ns='control_center_private' AND dep.tbl='tennis_active_player_presence_v1')
-   ) AND dep.action='c'
+   ) AND dep.action='c')
  ) THEN RETURN format('dependency_review:%s.%s.%s',dep.ns,dep.tbl,dep.col); END IF;
  END LOOP;
  IF NOT p_apply THEN RETURN 'candidate_with_approved_cascades'; END IF;
