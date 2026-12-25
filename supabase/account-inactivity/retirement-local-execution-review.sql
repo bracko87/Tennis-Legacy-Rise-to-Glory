@@ -11,7 +11,7 @@ BEGIN
  IF EXISTS(SELECT 1 FROM storage.objects WHERE owner=p_user OR owner_id=p_user::text) THEN RETURN 'protected_storage'; END IF;
  IF EXISTS(SELECT 1 FROM public.tennis_premium_trials_v1 WHERE user_id=p_user AND (expires_at IS NULL OR expires_at>clock_timestamp() OR reserved_for_launch IS TRUE)) THEN RETURN 'protected_trial'; END IF;
  IF EXISTS(SELECT 1 FROM public.user_wallets WHERE user_id=p_user AND ((coins_balance IS NULL OR coins_balance < 0 OR coins_balance IS DISTINCT FROM (SELECT coalesce(sum(amount),0) FROM public.coin_ledger WHERE user_id=p_user)))) THEN RETURN 'wallet_balance_review'; END IF;
- SELECT id INTO STRICT p FROM public.players WHERE owner_user_id=p_user FOR UPDATE;
+ SELECT id INTO p FROM public.players WHERE owner_user_id=p_user FOR UPDATE;
  -- Permit only explicitly reviewed preference and presence cascades.
  FOR dep IN SELECT n.nspname AS ns,r.relname AS tbl,a.attname AS col,c.confdeltype AS action
  FROM pg_constraint c JOIN pg_class r ON r.oid=c.conrelid
@@ -32,8 +32,10 @@ BEGIN
  -- Explicitly disabled until non-FK references, session revocation,
  -- concurrency, storage and historical preservation are validated.
  IF current_database() <> 'tennis_inactivity_test' THEN RAISE EXCEPTION 'Local execution only'; END IF;
+ IF p IS NOT NULL THEN
  UPDATE public.players SET owner_user_id=NULL,registered_retired_at=clock_timestamp(),first_name='Retired',last_name='Player',image_path=NULL,home_city=NULL,moderation_status='rejected' WHERE id=p AND owner_user_id=p_user;
  IF NOT FOUND THEN RAISE EXCEPTION 'Player ownership changed'; END IF;
+ END IF;
  DELETE FROM auth.users WHERE id=p_user AND is_anonymous IS FALSE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Account changed'; END IF;
  RETURN 'retired';
