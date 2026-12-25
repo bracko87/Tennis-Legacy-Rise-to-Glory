@@ -11,7 +11,7 @@ BEGIN
   IF v_user IS NULL OR auth.role() <> 'authenticated' THEN
     RAISE EXCEPTION 'Authenticated player required' USING errcode='42501';
   END IF;
-  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('tennis-retirement:' || v_user::text,0));
+  PERFORM pg_catalog.pg_advisory_xact_lock_shared(pg_catalog.hashtextextended('tennis-retirement:' || v_user::text,0));
   IF NOT EXISTS (SELECT 1 FROM auth.users u WHERE u.id=v_user AND u.deleted_at IS NULL AND (NOT u.is_anonymous OR EXISTS (SELECT 1 FROM control_center_private.tennis_guest_trials_v1 g WHERE g.user_id=u.id AND g.converted_at IS NULL AND g.retired_at IS NULL AND g.expires_at>now()))) THEN RETURN; END IF;
   IF NOT EXISTS (
     SELECT 1 FROM public.players p
