@@ -24,7 +24,7 @@ BEGIN
  BEGIN
  PERFORM pg_temp.retire_fixture(u);
  RAISE EXCEPTION 'Restricted dependency was ignored';
- EXCEPTION WHEN foreign_key_violation THEN NULL;
+ EXCEPTION WHEN foreign_key_violation OR restrict_violation THEN NULL;
  END;
  IF NOT EXISTS(SELECT 1 FROM fixture_players WHERE id=p AND owner_user_id=u AND moderation_status='approved') THEN RAISE EXCEPTION 'Atomic rollback failed'; END IF;
  DELETE FROM fixture_protected WHERE user_id=u;
