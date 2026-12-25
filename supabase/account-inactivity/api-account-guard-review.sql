@@ -7,6 +7,11 @@ BEGIN
  claims := coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb;
  IF claims->>'role' IS DISTINCT FROM 'authenticated' THEN RETURN; END IF;
  uid := auth.uid();
+ IF uid IS NOT NULL THEN
+   IF NOT pg_catalog.pg_try_advisory_xact_lock_shared(pg_catalog.hashtextextended('tennis-retirement:' || uid::text,0)) THEN
+     RAISE SQLSTATE 'PT409' USING MESSAGE='Account temporarily unavailable; retry request';
+   END IF;
+ END IF;
  IF uid IS NULL OR NOT EXISTS(SELECT 1 FROM auth.users WHERE id=uid) THEN
    RAISE SQLSTATE 'PT401' USING MESSAGE='Account no longer available';
  END IF;
