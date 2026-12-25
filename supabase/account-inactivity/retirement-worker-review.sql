@@ -19,7 +19,7 @@ BEGIN
  THEN RETURN 'protected_financial_or_admin'; END IF;
  IF (SELECT count(*) FROM public.players WHERE owner_user_id=p_user)>1 THEN RETURN 'multiple_careers'; END IF;
  SELECT id INTO p FROM public.players WHERE owner_user_id=p_user AND player_type='human' FOR UPDATE;
- IF p IS NULL THEN RETURN 'no_career_review'; END IF;
+ IF p IS NULL AND EXISTS(SELECT 1 FROM public.players WHERE owner_user_id=p_user) THEN RETURN 'unexpected_career_type'; END IF;
  IF EXISTS(SELECT 1 FROM public.tournament_matches WHERE p IN(player1_id,player2_id) AND status IN('scheduled','in_progress'))
  OR EXISTS(SELECT 1 FROM public.tournament_doubles_matches m JOIN public.tournament_doubles_teams t ON t.id IN(m.team1_id,m.team2_id) WHERE p IN(t.player1_id,t.player2_id) AND m.status IN('scheduled','in_progress'))
  OR EXISTS(SELECT 1 FROM public.tournament_doubles_teams WHERE p IN(player1_id,player2_id) AND status IN('active','confirmed','alternate'))
