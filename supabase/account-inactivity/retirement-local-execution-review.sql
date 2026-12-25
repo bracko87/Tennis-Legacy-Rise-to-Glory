@@ -29,6 +29,8 @@ BEGIN
    ) AND dep.action='c')
  ) THEN RETURN format('dependency_review:%s.%s.%s',dep.ns,dep.tbl,dep.col); END IF;
  END LOOP;
+ gate := private.find_unmanaged_account_reference_v1(p_user);
+ IF gate IS NOT NULL THEN RETURN gate; END IF;
  IF NOT p_apply THEN RETURN 'candidate_with_approved_cascades'; END IF;
  -- Explicitly disabled until non-FK references, session revocation,
  -- concurrency, storage and historical preservation are validated.
