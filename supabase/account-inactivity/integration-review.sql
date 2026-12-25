@@ -1,4 +1,4 @@
--- Review only. No permanent changes. Execution remains disabled.
+-- Rollback-only integration; actual deletion remains local-only.
 BEGIN;
 -- Review migration: test on isolated database first.
 
@@ -32,7 +32,7 @@ BEGIN
  OR EXISTS(SELECT 1 FROM public.billing_transactions WHERE user_id=p_user)
  OR EXISTS(SELECT 1 FROM public.tennis_stripe_subscription_history WHERE user_id=p_user)
  OR EXISTS(SELECT 1 FROM public.commerce_checkout_intents WHERE user_id=p_user)
- OR EXISTS(SELECT 1 FROM public.coin_ledger WHERE user_id=p_user)
+ OR EXISTS(SELECT 1 FROM public.coin_ledger WHERE user_id=p_user AND (entry_type IS NULL OR entry_type NOT IN ('signup_reward','promo','birthday_reward','spend')))
  OR EXISTS(SELECT 1 FROM public.premium_memberships WHERE user_id=p_user AND (plan_code IS DISTINCT FROM 'free' OR stripe_customer_id IS NOT NULL OR stripe_subscription_id IS NOT NULL))
  THEN RETURN 'protected_financial_or_admin'; END IF;
  IF (SELECT count(*) FROM public.players WHERE owner_user_id=p_user)>1 THEN RETURN 'multiple_careers'; END IF;
@@ -96,10 +96,11 @@ BEGIN
  IF current_user <> 'postgres' OR auth.uid() IS NOT NULL THEN RAISE EXCEPTION 'Private server context required'; END IF;
  gate := private.retire_inactive_registered_v1(p_user,false);
  IF gate <> 'retirement_candidate_requires_dependency_review' THEN RETURN gate; END IF;
+ IF EXISTS(SELECT 1 FROM public.tennis_premium_trials_v1 WHERE user_id=p_user AND (expires_at IS NULL OR expires_at>clock_timestamp() OR reserved_for_launch IS TRUE)) THEN RETURN 'protected_trial'; END IF;
+ IF EXISTS(SELECT 1 FROM public.user_wallets WHERE user_id=p_user AND (coins_balance IS DISTINCT FROM 0)) THEN RETURN 'wallet_balance_review'; END IF;
  SELECT id INTO STRICT p FROM public.players WHERE owner_user_id=p_user FOR UPDATE;
- -- Conservative candidate: reject every non-auth account FK except the player itself.
- -- No automatic cascading cleanup is authorized by this review.
- FOR dep IN SELECT n.nspname AS ns,r.relname AS tbl,a.attname AS col
+ -- Permit only explicitly reviewed preference and presence cascades.
+ FOR dep IN SELECT n.nspname AS ns,r.relname AS tbl,a.attname AS col,c.confdeltype AS action
  FROM pg_constraint c JOIN pg_class r ON r.oid=c.conrelid
  JOIN pg_namespace n ON n.oid=r.relnamespace
  JOIN pg_attribute a ON a.attrelid=r.oid AND a.attnum=c.conkey[1]
@@ -107,12 +108,22 @@ BEGIN
  AND n.nspname <> 'auth' AND NOT (n.nspname='public' AND r.relname='players' AND a.attname='owner_user_id')
  LOOP
  EXECUTE format('SELECT EXISTS(SELECT 1 FROM %I.%I WHERE %I=$1)',dep.ns,dep.tbl,dep.col) INTO hit USING p_user;
- IF hit THEN RETURN format('dependency_review:%s.%s.%s',dep.ns,dep.tbl,dep.col); END IF;
+ IF hit AND NOT (
+   (dep.ns='public' AND dep.tbl='profiles' AND dep.col='id' AND dep.action='c') OR (dep.col='user_id' AND (
+     (dep.ns='public' AND dep.tbl IN ('coin_ledger','user_wallets','premium_memberships','tennis_premium_trials_v1','referral_codes','notification_preferences','user_interface_preferences_v1','user_language_preferences','user_notifications','tl_forum_notification_preferences','tl_forum_thread_reads','tl_forum_topic_views','tl_blog_reads'))
+     OR (dep.ns='control_center_private' AND dep.tbl='tennis_active_player_presence_v1')
+   ) AND dep.action='c')
+ ) THEN RETURN format('dependency_review:%s.%s.%s',dep.ns,dep.tbl,dep.col); END IF;
  END LOOP;
- IF NOT p_apply THEN RETURN 'candidate_no_direct_external_dependencies'; END IF;
+ IF NOT p_apply THEN RETURN 'candidate_with_approved_cascades'; END IF;
  -- Explicitly disabled until non-FK references, session revocation,
  -- concurrency, storage and historical preservation are validated.
- RAISE EXCEPTION 'Permanent retirement execution not authorized';
+ IF current_database() <> 'tennis_inactivity_test' THEN RAISE EXCEPTION 'Local execution only'; END IF;
+ UPDATE public.players SET owner_user_id=NULL,registered_retired_at=clock_timestamp(),first_name='Retired',last_name='Player',image_path=NULL,home_city=NULL,moderation_status='rejected' WHERE id=p AND owner_user_id=p_user;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Player ownership changed'; END IF;
+ DELETE FROM auth.users WHERE id=p_user AND is_anonymous IS FALSE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Account changed'; END IF;
+ RETURN 'retired';
 END;
 $$;
 REVOKE ALL ON FUNCTION private.execute_registered_retirement_v1(uuid,boolean) FROM PUBLIC,anon,authenticated,service_role;
