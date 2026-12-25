@@ -72,6 +72,7 @@ BEGIN
  LOOP
  EXECUTE format('SELECT EXISTS(SELECT 1 FROM %I.%I WHERE %I=$1)',dep.ns,dep.tbl,dep.col) INTO hit USING p_user;
  IF hit AND NOT (
+   (dep.ns='public' AND dep.action='n' AND ((dep.tbl='national_association_memberships' AND dep.col='user_id') OR (dep.tbl='national_associations' AND dep.col='activation_started_by_user_id') OR (dep.tbl='national_team_lineups' AND dep.col='submitted_by_user_id'))) OR
    (dep.ns='public' AND dep.tbl='profiles' AND dep.col='id' AND dep.action='c') OR (dep.ns='public' AND dep.tbl='official_inbox_messages' AND dep.col='recipient_user_id' AND dep.action='c') OR (dep.col='user_id' AND (
      (dep.ns='public' AND dep.tbl IN ('coin_ledger','user_wallets','premium_memberships','tennis_premium_trials_v1','referral_codes','referral_activity_days','referral_user_devices','studio_campaign_impressions','notification_preferences','user_interface_preferences_v1','user_language_preferences','user_notifications','tl_forum_notification_preferences','tl_forum_thread_reads','tl_forum_topic_views','tl_blog_reads'))
      OR (dep.ns='control_center_private' AND dep.tbl='tennis_active_player_presence_v1')
