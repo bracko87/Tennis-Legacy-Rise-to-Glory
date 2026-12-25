@@ -6,6 +6,8 @@ RETURNS text LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,pg_tem
 DECLARE p uuid; gate text; dep record; hit boolean;
 BEGIN
  IF current_user <> 'postgres' OR auth.uid() IS NOT NULL THEN RAISE EXCEPTION 'Private server context required'; END IF;
+ IF p_user IS NULL THEN RAISE EXCEPTION 'Account required'; END IF;
+ IF NOT pg_catalog.pg_try_advisory_xact_lock(pg_catalog.hashtextextended('tennis-retirement:' || p_user::text,0)) THEN RETURN 'account_busy'; END IF;
  gate := private.retire_inactive_registered_v1(p_user,false);
  IF gate <> 'retirement_candidate_requires_dependency_review' THEN RETURN gate; END IF;
  IF EXISTS(SELECT 1 FROM public.referrals WHERE referrer_user_id=p_user OR referred_user_id=p_user) THEN RETURN 'protected_referral'; END IF;
