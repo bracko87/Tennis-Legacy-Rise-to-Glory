@@ -20,7 +20,7 @@ BEGIN
  EXECUTE format('SELECT EXISTS(SELECT 1 FROM %I.%I WHERE %I=$1)',dep.ns,dep.tbl,dep.col) INTO hit USING p_user;
  IF hit AND NOT (
    dep.col='user_id' AND (
-     (dep.ns='public' AND dep.tbl IN ('notification_preferences','user_interface_preferences_v1','user_language_preferences','user_notifications','tl_forum_notification_preferences','tl_forum_thread_reads','tl_forum_topic_views','tl_blog_reads'))
+     (dep.ns='public' AND dep.tbl IN ('coin_ledger','notification_preferences','user_interface_preferences_v1','user_language_preferences','user_notifications','tl_forum_notification_preferences','tl_forum_thread_reads','tl_forum_topic_views','tl_blog_reads'))
      OR (dep.ns='control_center_private' AND dep.tbl='tennis_active_player_presence_v1')
    ) AND dep.action='c'
  ) THEN RETURN format('dependency_review:%s.%s.%s',dep.ns,dep.tbl,dep.col); END IF;
