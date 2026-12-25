@@ -1,0 +1,120 @@
+-- Review only. No permanent changes. Execution remains disabled.
+BEGIN;
+-- Review migration: test on isolated database first.
+
+ALTER TABLE public.players ADD COLUMN IF NOT EXISTS registered_retired_at timestamptz;
+ALTER TABLE public.players DROP CONSTRAINT players_owner_by_type_check;
+ALTER TABLE public.players ADD CONSTRAINT players_owner_by_type_check CHECK (
+ (registered_retired_at IS NULL AND (
+  (player_type='human' AND owner_user_id IS NOT NULL AND guest_history_erased_at IS NULL)
+  OR (player_type='ai' AND owner_user_id IS NULL AND guest_history_erased_at IS NULL)
+  OR (player_type='human' AND owner_user_id IS NULL AND guest_history_erased_at IS NOT NULL AND moderation_status='rejected' AND first_name='Retired' AND last_name='Guest' AND image_path IS NULL AND home_city IS NULL)
+ ))
+ OR (registered_retired_at IS NOT NULL AND player_type='human' AND owner_user_id IS NULL AND guest_history_erased_at IS NULL AND moderation_status='rejected' AND first_name='Retired' AND last_name='Player' AND image_path IS NULL AND home_city IS NULL)
+);
+-- No existing player is changed. No deletion function or scheduler installed.
+-- Before deployment, audit all player selection paths and UPDATE permissions;
+-- ensure detached retired players cannot enter tournaments or be reclaimed.
+
+-- Review only. Dry run by default; no identity deletion.
+
+CREATE OR REPLACE FUNCTION private.retire_inactive_registered_v1(p_user uuid,p_apply boolean DEFAULT false)
+RETURNS text LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE p uuid;
+BEGIN
+ IF current_user<>'postgres' OR auth.uid() IS NOT NULL THEN RAISE EXCEPTION 'Private server context required'; END IF;
+ PERFORM 1 FROM auth.users WHERE id=p_user AND is_anonymous IS FALSE FOR UPDATE;
+ IF NOT FOUND THEN RETURN 'not_registered'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM private.tennis_account_inactivity_v1 WHERE user_id=p_user AND NOT auto_manager_protected AND inactivity_days>=60)
+ OR EXISTS(SELECT 1 FROM private.tennis_four_auto_accounts_v1 WHERE owner_user_id=p_user AND enabled)
+ THEN RETURN 'not_eligible'; END IF;
+ IF EXISTS(SELECT 1 FROM public.app_admins WHERE user_id=p_user)
+ OR EXISTS(SELECT 1 FROM public.billing_transactions WHERE user_id=p_user)
+ OR EXISTS(SELECT 1 FROM public.tennis_stripe_subscription_history WHERE user_id=p_user)
+ OR EXISTS(SELECT 1 FROM public.commerce_checkout_intents WHERE user_id=p_user)
+ OR EXISTS(SELECT 1 FROM public.coin_ledger WHERE user_id=p_user)
+ OR EXISTS(SELECT 1 FROM public.premium_memberships WHERE user_id=p_user AND (plan_code IS DISTINCT FROM 'free' OR stripe_customer_id IS NOT NULL OR stripe_subscription_id IS NOT NULL))
+ THEN RETURN 'protected_financial_or_admin'; END IF;
+ IF (SELECT count(*) FROM public.players WHERE owner_user_id=p_user)>1 THEN RETURN 'multiple_careers'; END IF;
+ SELECT id INTO p FROM public.players WHERE owner_user_id=p_user AND player_type='human' FOR UPDATE;
+ IF p IS NULL THEN RETURN 'no_career_review'; END IF;
+ IF EXISTS(SELECT 1 FROM public.tournament_matches WHERE p IN(player1_id,player2_id) AND status IN('scheduled','in_progress'))
+ OR EXISTS(SELECT 1 FROM public.tournament_doubles_matches m JOIN public.tournament_doubles_teams t ON t.id IN(m.team1_id,m.team2_id) WHERE p IN(t.player1_id,t.player2_id) AND m.status IN('scheduled','in_progress'))
+ OR EXISTS(SELECT 1 FROM public.tournament_doubles_teams WHERE p IN(player1_id,player2_id) AND status IN('active','confirmed','alternate'))
+ OR EXISTS(SELECT 1 FROM public.tournament_entries WHERE player_id=p AND entry_status='active')
+ OR EXISTS(SELECT 1 FROM public.tournament_applications WHERE player_id=p AND status IN('applied','accepted_main_draw','accepted_qualification'))
+ THEN RETURN 'competition_pending'; END IF;
+ IF EXISTS(SELECT 1 FROM public.tennis_clubs WHERE owner_player_id=p)
+ OR EXISTS(SELECT 1 FROM public.national_captain_terms WHERE player_id=p OR user_id=p_user)
+ OR EXISTS(SELECT 1 FROM public.national_captain_candidates WHERE player_id=p OR user_id=p_user)
+ OR EXISTS(SELECT 1 FROM public.national_association_contributions WHERE user_id=p_user)
+ OR EXISTS(SELECT 1 FROM public.national_captain_votes WHERE voter_user_id=p_user)
+ THEN RETURN 'governance_review'; END IF;
+ IF p_apply THEN RAISE EXCEPTION 'Execution disabled pending dependency cleanup and concurrency tests'; END IF;
+ RETURN 'retirement_candidate_requires_dependency_review';
+END;
+$$;
+REVOKE ALL ON FUNCTION private.retire_inactive_registered_v1(uuid,boolean) FROM PUBLIC,anon,authenticated,service_role;
+
+-- Review only; transaction rolls back.
+
+CREATE OR REPLACE FUNCTION private.guard_registered_retired_entry_v1()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE ids uuid[]; active_entry boolean; p record;
+BEGIN
+ IF TG_TABLE_NAME='tournament_doubles_teams' THEN
+   ids:=ARRAY[NEW.player1_id,NEW.player2_id];
+   active_entry:=NEW.status IN ('active','confirmed','alternate');
+ ELSIF TG_TABLE_NAME='tournament_applications' THEN
+   ids:=ARRAY[NEW.player_id];
+   active_entry:=NEW.status IN ('applied','accepted_main_draw','accepted_qualification');
+ ELSE
+   ids:=ARRAY[NEW.player_id];
+   active_entry:=NEW.entry_status='active';
+ END IF;
+ IF NOT coalesce(active_entry,false) THEN RETURN NEW; END IF;
+ FOR p IN SELECT id,registered_retired_at FROM public.players WHERE id=ANY(ids) ORDER BY id FOR SHARE LOOP
+   IF p.registered_retired_at IS NOT NULL THEN
+     RAISE EXCEPTION 'Retired registered player cannot enter a tournament' USING ERRCODE='23514';
+   END IF;
+ END LOOP;
+ RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION private.guard_registered_retired_entry_v1() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER guard_registered_retired_application_v1 BEFORE INSERT OR UPDATE OF player_id,status ON public.tournament_applications FOR EACH ROW EXECUTE FUNCTION private.guard_registered_retired_entry_v1();
+CREATE TRIGGER guard_registered_retired_entry_v1 BEFORE INSERT OR UPDATE OF player_id,entry_status ON public.tournament_entries FOR EACH ROW EXECUTE FUNCTION private.guard_registered_retired_entry_v1();
+CREATE TRIGGER guard_registered_retired_doubles_v1 BEFORE INSERT OR UPDATE OF player1_id,player2_id,status ON public.tournament_doubles_teams FOR EACH ROW EXECUTE FUNCTION private.guard_registered_retired_entry_v1();
+
+-- Review candidate only. Requires reviewed schema and eligibility worker.
+-- No scheduler, no production activation. Transaction rolls back.
+
+CREATE OR REPLACE FUNCTION private.execute_registered_retirement_v1(p_user uuid,p_apply boolean DEFAULT false)
+RETURNS text LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE p uuid; gate text; dep record; hit boolean;
+BEGIN
+ IF current_user <> 'postgres' OR auth.uid() IS NOT NULL THEN RAISE EXCEPTION 'Private server context required'; END IF;
+ gate := private.retire_inactive_registered_v1(p_user,false);
+ IF gate <> 'retirement_candidate_requires_dependency_review' THEN RETURN gate; END IF;
+ SELECT id INTO STRICT p FROM public.players WHERE owner_user_id=p_user FOR UPDATE;
+ -- Conservative candidate: reject every non-auth account FK except the player itself.
+ -- No automatic cascading cleanup is authorized by this review.
+ FOR dep IN SELECT n.nspname AS ns,r.relname AS tbl,a.attname AS col
+ FROM pg_constraint c JOIN pg_class r ON r.oid=c.conrelid
+ JOIN pg_namespace n ON n.oid=r.relnamespace
+ JOIN pg_attribute a ON a.attrelid=r.oid AND a.attnum=c.conkey[1]
+ WHERE c.contype='f' AND c.confrelid='auth.users'::regclass
+ AND n.nspname <> 'auth' AND NOT (n.nspname='public' AND r.relname='players' AND a.attname='owner_user_id')
+ LOOP
+ EXECUTE format('SELECT EXISTS(SELECT 1 FROM %I.%I WHERE %I=$1)',dep.ns,dep.tbl,dep.col) INTO hit USING p_user;
+ IF hit THEN RETURN format('dependency_review:%s.%s.%s',dep.ns,dep.tbl,dep.col); END IF;
+ END LOOP;
+ IF NOT p_apply THEN RETURN 'candidate_no_direct_external_dependencies'; END IF;
+ -- Explicitly disabled until non-FK references, session revocation,
+ -- concurrency, storage and historical preservation are validated.
+ RAISE EXCEPTION 'Permanent retirement execution not authorized';
+END;
+$$;
+REVOKE ALL ON FUNCTION private.execute_registered_retirement_v1(uuid,boolean) FROM PUBLIC,anon,authenticated,service_role;
+
+ROLLBACK;
