@@ -6,7 +6,8 @@ CREATE SCHEMA IF NOT EXISTS auth;
 CREATE SCHEMA IF NOT EXISTS private;
 CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS 'SELECT NULL::uuid';
 CREATE TABLE auth.users(id uuid PRIMARY KEY,is_anonymous boolean);
-CREATE TABLE private.tennis_account_inactivity_v1(user_id uuid,auto_manager_protected boolean,inactivity_days integer);
+CREATE TABLE private.fixture_inactivity(user_id uuid,auto_manager_protected boolean,inactivity_days integer);
+CREATE VIEW private.tennis_account_inactivity_v1 AS SELECT * FROM private.fixture_inactivity;
 CREATE TABLE private.tennis_four_auto_accounts_v1(owner_user_id uuid,enabled boolean);
 CREATE TABLE public.players(id uuid PRIMARY KEY,owner_user_id uuid REFERENCES auth.users(id) ON DELETE CASCADE,player_type text,registered_retired_at timestamptz,first_name text,last_name text,image_path text,home_city text,moderation_status text);
 CREATE TABLE public.app_admins(user_id uuid);
@@ -34,7 +35,27 @@ CREATE TABLE public.profiles(id uuid REFERENCES auth.users(id) ON DELETE CASCADE
 CREATE TABLE public.user_wallets(user_id uuid REFERENCES auth.users(id) ON DELETE CASCADE,coins_balance bigint);
 CREATE TABLE public.tennis_premium_trials_v1(user_id uuid REFERENCES auth.users(id) ON DELETE CASCADE,expires_at timestamptz,reserved_for_launch boolean);
 CREATE TABLE public.fixture_results(player_id uuid REFERENCES public.players(id) ON DELETE RESTRICT);
+CREATE TABLE public.fixture_unmanaged(account uuid);
 CREATE TABLE public.fixture_blocker(user_id uuid REFERENCES auth.users(id) ON DELETE RESTRICT);
+CREATE OR REPLACE FUNCTION private.find_unmanaged_account_reference_v1(p_user uuid)
+RETURNS text LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
+DECLARE r record; hit boolean;
+BEGIN
+ IF current_user <> 'postgres' OR auth.uid() IS NOT NULL THEN RAISE EXCEPTION 'Private server context required'; END IF;
+ FOR r IN SELECT n.nspname AS ns,c.relname AS tbl,a.attname AS col
+ FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid JOIN pg_namespace n ON n.oid=c.relnamespace
+ WHERE n.nspname IN ('public','private','control_center_private','tennis_vote_private')
+ AND NOT (n.nspname='private' AND c.relname='fixture_inactivity') AND c.relkind IN ('r','p') AND a.attnum>0 AND NOT a.attisdropped AND a.atttypid='uuid'::regtype
+ AND NOT EXISTS(SELECT 1 FROM pg_constraint k WHERE k.conrelid=c.oid AND k.contype='f' AND a.attnum=ANY(k.conkey))
+ ORDER BY 1,2,3
+ LOOP
+ EXECUTE format('SELECT EXISTS(SELECT 1 FROM %I.%I WHERE %I=$1)',r.ns,r.tbl,r.col) INTO hit USING p_user;
+ IF hit THEN RETURN format('unmanaged_reference:%s.%s.%s',r.ns,r.tbl,r.col); END IF;
+ END LOOP;
+ RETURN NULL;
+END;
+$$;
+
 CREATE OR REPLACE FUNCTION private.execute_registered_retirement_v1(p_user uuid,p_apply boolean DEFAULT false)
 RETURNS text LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,pg_temp AS $$
 DECLARE p uuid; gate text; dep record; hit boolean;
@@ -63,6 +84,8 @@ BEGIN
    ) AND dep.action='c')
  ) THEN RETURN format('dependency_review:%s.%s.%s',dep.ns,dep.tbl,dep.col); END IF;
  END LOOP;
+ gate := private.find_unmanaged_account_reference_v1(p_user);
+ IF gate IS NOT NULL THEN RETURN gate; END IF;
  IF NOT p_apply THEN RETURN 'candidate_with_approved_cascades'; END IF;
  -- Explicitly disabled until non-FK references, session revocation,
  -- concurrency, storage and historical preservation are validated.
@@ -103,6 +126,9 @@ BEGIN
  INSERT INTO public.fixture_blocker VALUES(u);
  IF private.execute_registered_retirement_v1(u,true) NOT LIKE 'dependency_review:%' THEN RAISE EXCEPTION 'Dependency guard failed'; END IF;
  DELETE FROM public.fixture_blocker;
+ INSERT INTO public.fixture_unmanaged VALUES(u);
+ IF private.execute_registered_retirement_v1(u,true) IS DISTINCT FROM 'unmanaged_reference:public.fixture_unmanaged.account' THEN RAISE EXCEPTION 'Integrated unmanaged guard failed'; END IF;
+ DELETE FROM public.fixture_unmanaged;
  IF private.execute_registered_retirement_v1(u,false) <> 'candidate_with_approved_cascades' THEN RAISE EXCEPTION 'Dry run failed'; END IF;
  IF NOT EXISTS(SELECT 1 FROM auth.users WHERE id=u) THEN RAISE EXCEPTION 'Dry run deleted user'; END IF;
  IF private.execute_registered_retirement_v1(u,true) <> 'retired' THEN RAISE EXCEPTION 'Retirement failed'; END IF;
