@@ -6,7 +6,7 @@ DO $$ BEGIN
  IF pg_try_advisory_xact_lock(hashtextextended('tennis-retirement:fixture',0)) THEN
  RAISE EXCEPTION 'Expected concurrent shared holder';
  END IF;
- IF NOT pg_try_advisory_xact_lock(hashtextextended('tennis-retirement:unrelated',0)) THEN
+ IF NOT pg_try_advisory_xact_lock(hashtextextended('tennis-retirement:unrelated:'||pg_backend_pid()::text,0)) THEN
  RAISE EXCEPTION 'Unrelated account blocked';
  END IF;
  RAISE NOTICE 'PASS: shared presence blocks exclusive retirement';
