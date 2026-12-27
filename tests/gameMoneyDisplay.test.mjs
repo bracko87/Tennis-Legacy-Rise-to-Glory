@@ -50,8 +50,9 @@ test('shared formatter is used across game pages without changing persisted fina
 test('real-money billing remains exact and game per-use prices omit .00', () => {
   const billing = read('../src/pages/manager/ProPackages.tsx')
   assert.ok(billing.includes('formatPurchasePrice(cents / 100, localeTag'))
-  assert.ok(billing.includes('formatPurchasePrice(pack.price, localeTag'))
-  assert.ok(billing.includes('formatPurchasePrice(pack.price / pack.coins, localeTag'))
+  assert.ok(billing.includes('offerPrice(pack.code, Math.round(pack.price * 100))'))
+  assert.ok(billing.includes('money(saleCents(code,cents))'))
+  assert.ok(billing.includes('formatPurchasePrice(saleCents(pack.code, Math.round(pack.price * 100)) / 100 / pack.coins, localeTag'))
   const equipment = read('../src/components/premium/PremiumEquipmentIntelligence.tsx')
   assert.ok(equipment.includes('minimumFractionDigits:0,maximumFractionDigits:2'))
 })
