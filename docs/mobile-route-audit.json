@@ -256,6 +256,21 @@
       "path": "/game/admin/guest-preview",
       "audience": "admin",
       "status": "pending_device_validation"
+    },
+    {
+      "path": "/game/roadmap",
+      "audience": "player",
+      "status": "pending_device_validation"
+    },
+    {
+      "path": "/game/blog",
+      "audience": "player",
+      "status": "pending_device_validation"
+    },
+    {
+      "path": "/game/discord",
+      "audience": "player",
+      "status": "pending_device_validation"
     }
   ],
   "workflows": [
