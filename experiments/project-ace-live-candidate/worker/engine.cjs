@@ -4,7 +4,9 @@ const tactical=require('./tactical-v2.cjs');
 const context=require('./match-context.cjs');
 const extended=require('./tactical-v3-review.cjs');
 const official=require('./official-scoring-layer.cjs');
-const refined=s=>s.version==='ace-calibrated-review-0.8'||s.version===official.V;
+const rebalance=s=>s.version==='ace-official-career-rebalance-0.9.0';
+const officialVersion=s=>s.version===official.V||rebalance(s);
+const refined=s=>s.version==='ace-calibrated-review-0.8'||officialVersion(s);
 const calibrated=s=>s.version==='ace-calibrated-review-0.7'||refined(s);
 const reviewV3=s=>s.version==='ace-tactical-review-0.6'||calibrated(s);
 const enhanced=s=>s.version==='ace-context-0.5'||reviewV3(s);
@@ -29,12 +31,12 @@ function profile(p){
 }
 function draw(s){s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;return s.rng/4294967296;}
 function createMatch({players,seed=1,surface='hard',bestOf=3,version='ace-poc-0.1',weather=context.environment(),decidingTiebreak}){
- if(!['ace-poc-0.1','ace-tactical-0.4','ace-context-0.5','ace-tactical-review-0.6','ace-calibrated-review-0.7','ace-calibrated-review-0.8',official.V].includes(version))throw Error('Unknown engine version');
+ if(!['ace-poc-0.1','ace-tactical-0.4','ace-context-0.5','ace-tactical-review-0.6','ace-calibrated-review-0.7','ace-calibrated-review-0.8',official.V,'ace-official-career-rebalance-0.9.0'].includes(version))throw Error('Unknown engine version');
  if(!Array.isArray(players)||players.length!==2||!Number.isInteger(seed)||seed<0||seed>4294967295||!['hard','grass','clay'].includes(surface)||![3,5].includes(bestOf))throw Error('Invalid match setup');
  const s={version,surface,bestOf,rng:seed,players:players.map(profile),tactics:[{...balanced},{...balanced}],pending:[null,null],sets:[0,0],games:[0,0],completedSets:[],gameNumber:0,totalPoints:0,stats:players.map(()=>({points:0,servicePoints:0,firstIn:0,aces:0,doubleFaults:0,unforcedErrors:0})),events:[],winner:null,status:'ready'};
  if(refined(s)){const target=decidingTiebreak??(bestOf===5?10:7);if(![7,10].includes(target))throw Error('Invalid deciding tiebreak');s.decidingTiebreak=target;}
- if(version!==official.V&&players.some(p=>p.officialScoring!==undefined))throw Error('Official scoring requires distinct review version');
- if(version===official.V){players.forEach((p,i)=>{if((p.equipment??'standard')!=='standard'||p.equipmentMultipliers!==undefined)throw Error('Official and experimental equipment cannot be combined');s.players[i].officialScoring=official.validate(p.officialScoring);if(weather.environment!=='indoor'||weather.temperatureC!==21||weather.windKmh!==0||weather.precipitation!=='none')throw Error('Combined version requires neutral experimental weather');if(!p.officialHealth||p.officialHealth.injury.can_compete!==true)throw Error('Missing medical clearance');require('./official-health-weather-layer.cjs').apply({serve:50,return:50,rally:50,net:50},p,p.officialHealth.weather,p.officialHealth.injury);s.players[i].officialHealth=clone(p.officialHealth);});}
+ if(!officialVersion({version})&&players.some(p=>p.officialScoring!==undefined))throw Error('Official scoring requires distinct review version');
+ if(officialVersion({version})){players.forEach((p,i)=>{if((p.equipment??'standard')!=='standard'||p.equipmentMultipliers!==undefined)throw Error('Official and experimental equipment cannot be combined');s.players[i].officialScoring=official.validate(p.officialScoring);if(weather.environment!=='indoor'||weather.temperatureC!==21||weather.windKmh!==0||weather.precipitation!=='none')throw Error('Combined version requires neutral experimental weather');if(!p.officialHealth||p.officialHealth.injury.can_compete!==true)throw Error('Missing medical clearance');require('./official-health-weather-layer.cjs').apply({serve:50,return:50,rally:50,net:50},p,p.officialHealth.weather,p.officialHealth.injury);s.players[i].officialHealth=clone(p.officialHealth);});}
  if(enhanced(s)){s.weather=context.validateWeather(weather);s.players.forEach((p,i)=>Object.assign(p,context.metadata(players[i])));}
  if(reviewV3(s)){
   s.tactics=s.tactics.map(t=>({...t,...extended.defaults}));
@@ -47,12 +49,13 @@ function queueTactics(state,side,patch){
  validateTactics(patch,state.version);const s=clone(state);
  s.pending[side]={...s.pending[side],...patch};return s;
 }
-function effective(p,t,fatigueCoefficient=.12){
+function effective(p,t,fatigueCoefficient=.12,reb=false){
+ const physical=(reb?.15:0)*((p.fitness+p.stamina+p.movement)/3-50);
  const expression=p.sharpness===undefined?clamp((1-.22*(p.fatigue/100)**1.5)*(.96+.0004*p.focus),.65,1):(1-fatigueCoefficient*(p.fatigue/100)**1.35)*(.94+.06*p.sharpness/100)*(.96+.04*(p.focus*.45+p.confidence*.30+p.morale*.25)/100)*(p.surfaceMultiplier??1);
  const rawServe=p.rawServe??p.serve;
  const agg=t.approach==='Aggressive'?1:t.approach==='Defensive'?-1:0;
  const power=t.serve==='Power serving'?1:t.serve==='Safe first serve'?-1:0;
- return {serve:(p.serve+.35*agg+.65*power)*expression,ret:(p.return+.2*agg)*expression,rally:(p.rally+.55*agg)*expression,first:clamp(.54+rawServe*.002+p.focus*.0007-p.fatigue*.0004-.035*power,.47,.78),df:clamp(.025+Math.max(0,55-rawServe)*.001+p.fatigue*.00025-p.focus*.00015+.009*power,.006,.14),aceDelta:.014*power,ue:clamp(.12+p.fatigue*.001+.025*agg,.06,.34)};
+ return {serve:(p.serve+physical+.35*agg+.65*power)*expression,ret:(p.return+physical+.2*agg)*expression,rally:(p.rally+physical+.55*agg)*expression,first:clamp(.54+rawServe*.002+p.focus*.0007-p.fatigue*.0004-.035*power,.47,.78),df:clamp(.025+Math.max(0,55-rawServe)*.001+p.fatigue*.00025-p.focus*.00015+.009*power,.006,.14),aceDelta:.014*power,ue:clamp(.12+p.fatigue*.001+.025*agg,.06,.34)};
 }
 function wing(t,opp){
  if(t.target==='Backhand'||t.target==='Forehand')return clamp(((opp.forehand+opp.backhand)/2-opp[t.target.toLowerCase()])*.0015,-.01,.01);
@@ -61,9 +64,10 @@ function wing(t,opp){
  return 0;
 }
 function effectiveFor(s,p,t){
- const x=enhanced(s)?context.effective(p,t,s.weather,calibrated(s)?(p,t)=>effective(p,t,.06):effective):effective(p,t);
+ let x=enhanced(s)?context.effective(p,t,s.weather,calibrated(s)?(p,t)=>effective(p,t,rebalance(s)?.10:.06,rebalance(s)):effective):effective(p,t);
  if(!reviewV3(s))return x;
- if(s.version===official.V){
+ if(rebalance(s))x={...x,serve:clamp(x.serve,0,100),ret:clamp(x.ret,0,100),rally:clamp(x.rally,0,100)};
+ if(officialVersion(s)){
   const h=require('./official-health-weather-layer.cjs').apply({serve:x.serve,return:x.ret,rally:x.rally,net:0},p,p.officialHealth.weather,p.officialHealth.injury);
   return official.applyEffective({...x,serve:h.ratings.serve,ret:h.ratings.return,rally:h.ratings.rally,ue:clamp(x.ue+h.ueDelta,.04,.4)},p.officialScoring);
  }
@@ -73,7 +77,7 @@ function effectiveFor(s,p,t){
 function probabilities(s,server,first){
  if(reviewV3(s)){
   const q=extended.probabilities(s,server,first,(p,t)=>effectiveFor(s,p,t));
-  if(refined(s)){const p=s.players[server],t=s.tactics[server],raw=p.rawServe??p.serve; return {...q,firstIn:clamp(q.firstIn+.015,.45,.80),doubleFault:clamp(.35*q.doubleFault+.65*clamp(.055+Math.max(0,55-raw)*.0011-Math.max(0,raw-55)*.00035+p.fatigue*.00028-p.focus*.00017+(t.serve==='Power serving'?.010:t.serve==='Safe first serve'?-.008:0),.02,.13),.004,.15),serverWin:clamp(q.serverWin+.075*(extended.probabilities(s,1-server,first,(p,t)=>effectiveFor(s,p,t)).serverWin-q.serverWin),first?.46:.32,first?.90:.78)};}
+  if(refined(s)){const p=s.players[server],t=s.tactics[server],raw=p.rawServe??p.serve; return {...q,firstIn:clamp(q.firstIn+.015,.45,.80),doubleFault:clamp(.35*q.doubleFault+.65*clamp(.055+Math.max(0,55-raw)*.0011-Math.max(0,raw-55)*.00035+p.fatigue*.00028-p.focus*.00017+(t.serve==='Power serving'?.010:t.serve==='Safe first serve'?-.008:0),.02,.13),.004,.15),serverWin:clamp(q.serverWin+(rebalance(s)?.025:.075)*(extended.probabilities(s,1-server,first,(p,t)=>effectiveFor(s,p,t)).serverWin-q.serverWin),first?.46:.32,first?.90:.78)};}
   return calibrated(s)?{...q,firstIn:clamp(q.firstIn+.06,.45,.80)}:q;
  }
  if(enhanced(s))return tactical.probabilities(s,server,first,(p,t)=>effectiveFor(s,p,t));
@@ -97,8 +101,8 @@ function point(s,server){
   const p=s.players[i];let cost=(ace||df?.035:long?.28:.115)*(1+(100-p.stamina)/100)* (1+(100-p.fitness)/200);
   if(modern(s))cost*=tactical.exertion(p,s.players[1-i],s.tactics[i],s.tactics[1-i],long,ace||df);
   if(enhanced(s))cost*=context.exertion(p,s.weather);
-  p.fatigue=clamp(p.fatigue+cost,0,100);
-  p.focus=clamp(p.focus+(i===winner?.12:-.12)-cost*.15-(modern(s)&&i===loser&&ue?.18:0),0,100);
+  p.fatigue=clamp(p.fatigue+cost*(rebalance(s)?.25:1),0,100);
+  p.focus=clamp(p.focus+(i===winner?.12:-.12)-cost*(rebalance(s)?.25:1)*.15-(modern(s)&&i===loser&&ue?.18:0),0,100);
   p.confidence=clamp(p.confidence+(i===winner?.22:-.22)+(modern(s)?(i===winner&&ace?.15:i===loser&&(df||ue)?-.12:0):0),0,100);
  }
  return {kind:'point',number:s.totalPoints,server,winner,first,ace,df,ue,long,probability:q.serverWin,conditions:conditions(s)};

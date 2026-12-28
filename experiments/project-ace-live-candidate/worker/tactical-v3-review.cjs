@@ -28,11 +28,11 @@ function modifiers(p,q,t){
 function probabilities(s,server,first,effective){
  const a=s.players[server],b=s.players[1-server],ta=s.tactics[server],tb=s.tactics[1-server];
  // Preserve v2 contextual handedness behavior without modifying v2.
- const q=old.probabilities({...s,version:'ace-context-0.5'},server,first,effective);
+ const q=old.probabilities({...s,version:'ace-context-0.5',rebalanceV2:s.version==='ace-official-career-rebalance-0.9.0'},server,first,effective);
  const x=modifiers(a,b,ta),y=modifiers(b,a,tb);
  // Second-serve target acts only when receiving a second serve.
  const target=!first&&tb.target==='Second serve'?clamp((65-raw(a))*.00045,-.006,.010):0;
- const delta=(first?.0045:.0038)*(.65*(x.serve-y.ret)+.35*(x.rally-y.rally))+(y.ue-x.ue)*.2-target;
+ const delta=(s.version==='ace-official-career-rebalance-0.9.0'||s.rebalanceV2?(first?.0065:.0055):(first?.0045:.0038))*(.65*(x.serve-y.ret)+.35*(x.rally-y.rally))+(y.ue-x.ue)*.2-target;
  return {...q,ace:clamp(q.ace+x.ace,.003,.22),serverWin:clamp(q.serverWin+clamp(delta,-.025,.025),first?.46:.32,first?.90:.78),tacticalDelta:clamp(q.tacticalDelta+delta,-.09,.09)};
 }
 module.exports={options,defaults,modifiers,probabilities};

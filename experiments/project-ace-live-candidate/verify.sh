@@ -10,6 +10,7 @@ for n,h in m['worker_files'].items():
 print('PASS: all eight accepted worker source hashes.')
 PY
 for f in worker/*.cjs tests/*.cjs; do node --check "$f"; done
+node --test tests/rebalance-v2.test.cjs
 node tests/adapter.test.cjs
 node tests/live-worker.test.cjs
 node tests/coaching-outcome.test.cjs
