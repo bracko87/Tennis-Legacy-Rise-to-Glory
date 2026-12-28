@@ -32,7 +32,7 @@ function probabilities(s,server,first,effective){
  const x=modifiers(a,b,ta),y=modifiers(b,a,tb);
  // Second-serve target acts only when receiving a second serve.
  const target=!first&&tb.target==='Second serve'?clamp((65-raw(a))*.00045,-.006,.010):0;
- const delta=(first?.0045:.0038)*(.65*(x.serve-y.ret)+.35*(x.rally-y.rally))+(y.ue-x.ue)*.2-target;
+ const delta=(first?.0065:.0055)*(.65*(x.serve-y.ret)+.35*(x.rally-y.rally))+(y.ue-x.ue)*.2-target;
  return {...q,ace:clamp(q.ace+x.ace,.003,.22),serverWin:clamp(q.serverWin+clamp(delta,-.025,.025),first?.46:.32,first?.90:.78),tacticalDelta:clamp(q.tacticalDelta+delta,-.09,.09)};
 }
 module.exports={options,defaults,modifiers,probabilities};
