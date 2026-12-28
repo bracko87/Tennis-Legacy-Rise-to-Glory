@@ -38,7 +38,7 @@ function probabilities(s,server,first,effective){
  const power=ta.serve==='Power serving'?1:ta.serve==='Safe first serve'?-1:0;
  const surface=s.surface==='grass'?.035:s.surface==='clay'?-.020:.005;
  const diff=.65*(x.serve-y.ret)+.35*(x.rally-y.rally);
- const base=(first?.67:.52)+(first?.0065:.0055)*diff+surface*(first?1:.5)+(y.ue-x.ue)*.2;
+ const base=(first?.67:.52)+(s.version==='ace-official-career-rebalance-0.9.0'||s.rebalanceV2?(first?.0065:.0055):(first?.0045:.0038))*diff+surface*(first?1:.5)+(y.ue-x.ue)*.2;
  const contribution=approach(a,b,ta)-approach(b,a,tb)+rally(a,b,ta,s.surface)-rally(b,a,tb,s.surface)+target(a,b,ta,s.version==='ace-context-0.5')-target(b,a,tb,s.version==='ace-context-0.5')+serve(a,ta,first)-ret(b,a,tb,first);
  const tacticalDelta=clamp(contribution,-.065,.065);
  const firstIn=clamp(x.first-.04*power,.45,.80);
