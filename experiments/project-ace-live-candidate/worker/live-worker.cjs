@@ -4,7 +4,7 @@ async function tick(rpc){
  const j=await rpc('ace_live_claim_v1',{});if(j===null)return null;
  const args={p_match_id:j.match_id,p_token:j.lease_token,p_expected_revision:j.revision,p_expected_digest:j.checkpoint?.sha256??null};
  if(j.ready_to_settle)return rpc('ace_live_settle_v1',args);
- const cp=j.revision===-1?adapter.start(j.snapshot):core.advance(j.checkpoint,{matchId:j.match_id,revision:j.revision,sha256:j.checkpoint.sha256},j.coaching);
+ const cp=j.revision===-1?adapter.start(j.snapshot,{version:j.engine_version??core.VERSION}):core.advance(j.checkpoint,{matchId:j.match_id,revision:j.revision,sha256:j.checkpoint.sha256},j.coaching);
  const projection=cp.state.status==='completed'?adapter.replay(cp,cp):null;
  return rpc('ace_live_commit_v1',{...args,p_checkpoint:cp,p_projection:projection});
 }
