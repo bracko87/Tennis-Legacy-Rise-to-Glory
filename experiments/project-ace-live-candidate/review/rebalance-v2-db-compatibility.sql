@@ -51,11 +51,11 @@ BEGIN
  SELECT coalesce(jsonb_agg(jsonb_build_object('side',side,'patch',patch) ORDER BY side),'[]') INTO cmds FROM ace_runtime_private.live_coaching WHERE match_id=j.match_id AND revision=j.revision;
  RETURN jsonb_build_object('match_id',j.match_id,'engine_version',j.engine_version,'snapshot',j.snapshot,'revision',j.revision,'checkpoint',j.checkpoint,'lease_token',j.lease_token,'coaching',cmds,'ready_to_settle',j.projection IS NOT NULL);
 END;$function$;
-CREATE FUNCTION ace_runtime_private.prevent_engine_version_change() RETURNS trigger LANGUAGE plpgsql SET search_path TO 'pg_catalog', 'pg_temp' AS $
+CREATE FUNCTION ace_runtime_private.prevent_engine_version_change() RETURNS trigger LANGUAGE plpgsql SET search_path TO 'pg_catalog', 'pg_temp' AS $function$
 BEGIN
  IF NEW.engine_version IS DISTINCT FROM OLD.engine_version THEN RAISE EXCEPTION 'Match engine version is immutable'; END IF;
  RETURN NEW;
-END;$;
+END;$function$;
 REVOKE ALL ON FUNCTION ace_runtime_private.prevent_engine_version_change() FROM PUBLIC;
 CREATE TRIGGER live_jobs_engine_version_immutable BEFORE UPDATE OF engine_version ON ace_runtime_private.live_jobs FOR EACH ROW EXECUTE FUNCTION ace_runtime_private.prevent_engine_version_change();
 -- Activation changes the default for future admissions only; existing jobs are immutable.
