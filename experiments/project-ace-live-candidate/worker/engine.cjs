@@ -102,7 +102,7 @@ function point(s,server){
   if(modern(s))cost*=tactical.exertion(p,s.players[1-i],s.tactics[i],s.tactics[1-i],long,ace||df);
   if(enhanced(s))cost*=context.exertion(p,s.weather);
   p.fatigue=clamp(p.fatigue+cost*(rebalance(s)?.25:1),0,100);
-  p.focus=clamp(p.focus+(i===winner?.12:-.12)-cost*.25*.15-(modern(s)&&i===loser&&ue?.18:0),0,100);
+  p.focus=clamp(p.focus+(i===winner?.12:-.12)-cost*(rebalance(s)?.25:1)*.15-(modern(s)&&i===loser&&ue?.18:0),0,100);
   p.confidence=clamp(p.confidence+(i===winner?.22:-.22)+(modern(s)?(i===winner&&ace?.15:i===loser&&(df||ue)?-.12:0):0),0,100);
  }
  return {kind:'point',number:s.totalPoints,server,winner,first,ace,df,ue,long,probability:q.serverWin,conditions:conditions(s)};
