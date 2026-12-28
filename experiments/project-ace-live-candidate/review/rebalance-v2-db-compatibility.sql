@@ -37,4 +37,27 @@ BEGIN
  RETURN jsonb_build_object('status',CASE WHEN done THEN 'awaiting_settlement' ELSE 'active' END,'revision',r,'reveal_at',reveal);
 END;$function$
 ;
+CREATE OR REPLACE FUNCTION public.ace_live_claim_v1()
+ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog', 'pg_temp'
+AS $function$
+DECLARE j ace_runtime_private.live_jobs%rowtype; cmds jsonb;
+BEGIN
+ UPDATE ace_runtime_private.live_control SET worker_seen_at=clock_timestamp() WHERE id;
+ PERFORM ace_runtime_private.sync_clock_freeze();
+ IF EXISTS(SELECT 1 FROM ace_runtime_private.live_control WHERE worker_paused) OR NOT ace_runtime_private.clock_running() THEN RETURN NULL; END IF;
+ SELECT * INTO j FROM ace_runtime_private.live_jobs WHERE status='active' AND clock_paused_at IS NULL AND next_at<=clock_timestamp() AND (lease_until IS NULL OR lease_until<=clock_timestamp()) ORDER BY next_at,match_id LIMIT 1 FOR UPDATE SKIP LOCKED;
+ IF NOT FOUND THEN RETURN NULL; END IF;
+ UPDATE ace_runtime_private.live_jobs SET lease_token=gen_random_uuid(),lease_until=clock_timestamp()+interval '60 seconds' WHERE match_id=j.match_id RETURNING * INTO j;
+ SELECT coalesce(jsonb_agg(jsonb_build_object('side',side,'patch',patch) ORDER BY side),'[]') INTO cmds FROM ace_runtime_private.live_coaching WHERE match_id=j.match_id AND revision=j.revision;
+ RETURN jsonb_build_object('match_id',j.match_id,'engine_version',j.engine_version,'snapshot',j.snapshot,'revision',j.revision,'checkpoint',j.checkpoint,'lease_token',j.lease_token,'coaching',cmds,'ready_to_settle',j.projection IS NOT NULL);
+END;$function$;
+CREATE FUNCTION ace_runtime_private.prevent_engine_version_change() RETURNS trigger LANGUAGE plpgsql SET search_path TO 'pg_catalog', 'pg_temp' AS $
+BEGIN
+ IF NEW.engine_version IS DISTINCT FROM OLD.engine_version THEN RAISE EXCEPTION 'Match engine version is immutable'; END IF;
+ RETURN NEW;
+END;$;
+REVOKE ALL ON FUNCTION ace_runtime_private.prevent_engine_version_change() FROM PUBLIC;
+CREATE TRIGGER live_jobs_engine_version_immutable BEFORE UPDATE OF engine_version ON ace_runtime_private.live_jobs FOR EACH ROW EXECUTE FUNCTION ace_runtime_private.prevent_engine_version_change();
+-- Activation changes the default for future admissions only; existing jobs are immutable.
+-- Rollback: ALTER TABLE ace_runtime_private.live_jobs ALTER COLUMN engine_version SET DEFAULT 'ace-official-career-review-0.8.2';
 COMMIT;
