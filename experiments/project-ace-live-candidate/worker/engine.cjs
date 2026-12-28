@@ -48,11 +48,12 @@ function queueTactics(state,side,patch){
  s.pending[side]={...s.pending[side],...patch};return s;
 }
 function effective(p,t,fatigueCoefficient=.12){
+ const physical=.15*((p.fitness+p.stamina+p.movement)/3-50);
  const expression=p.sharpness===undefined?clamp((1-.22*(p.fatigue/100)**1.5)*(.96+.0004*p.focus),.65,1):(1-fatigueCoefficient*(p.fatigue/100)**1.35)*(.94+.06*p.sharpness/100)*(.96+.04*(p.focus*.45+p.confidence*.30+p.morale*.25)/100)*(p.surfaceMultiplier??1);
  const rawServe=p.rawServe??p.serve;
  const agg=t.approach==='Aggressive'?1:t.approach==='Defensive'?-1:0;
  const power=t.serve==='Power serving'?1:t.serve==='Safe first serve'?-1:0;
- return {serve:(p.serve+.35*agg+.65*power)*expression,ret:(p.return+.2*agg)*expression,rally:(p.rally+.55*agg)*expression,first:clamp(.54+rawServe*.002+p.focus*.0007-p.fatigue*.0004-.035*power,.47,.78),df:clamp(.025+Math.max(0,55-rawServe)*.001+p.fatigue*.00025-p.focus*.00015+.009*power,.006,.14),aceDelta:.014*power,ue:clamp(.12+p.fatigue*.001+.025*agg,.06,.34)};
+ return {serve:(p.serve+physical+.35*agg+.65*power)*expression,ret:(p.return+physical+.2*agg)*expression,rally:(p.rally+physical+.55*agg)*expression,first:clamp(.54+rawServe*.002+p.focus*.0007-p.fatigue*.0004-.035*power,.47,.78),df:clamp(.025+Math.max(0,55-rawServe)*.001+p.fatigue*.00025-p.focus*.00015+.009*power,.006,.14),aceDelta:.014*power,ue:clamp(.12+p.fatigue*.001+.025*agg,.06,.34)};
 }
 function wing(t,opp){
  if(t.target==='Backhand'||t.target==='Forehand')return clamp(((opp.forehand+opp.backhand)/2-opp[t.target.toLowerCase()])*.0015,-.01,.01);
@@ -61,7 +62,7 @@ function wing(t,opp){
  return 0;
 }
 function effectiveFor(s,p,t){
- const x=enhanced(s)?context.effective(p,t,s.weather,calibrated(s)?(p,t)=>effective(p,t,.06):effective):effective(p,t);
+ const x=enhanced(s)?context.effective(p,t,s.weather,calibrated(s)?(p,t)=>effective(p,t,.10):effective):effective(p,t);
  if(!reviewV3(s))return x;
  if(s.version===official.V){
   const h=require('./official-health-weather-layer.cjs').apply({serve:x.serve,return:x.ret,rally:x.rally,net:0},p,p.officialHealth.weather,p.officialHealth.injury);
@@ -73,7 +74,7 @@ function effectiveFor(s,p,t){
 function probabilities(s,server,first){
  if(reviewV3(s)){
   const q=extended.probabilities(s,server,first,(p,t)=>effectiveFor(s,p,t));
-  if(refined(s)){const p=s.players[server],t=s.tactics[server],raw=p.rawServe??p.serve; return {...q,firstIn:clamp(q.firstIn+.015,.45,.80),doubleFault:clamp(.35*q.doubleFault+.65*clamp(.055+Math.max(0,55-raw)*.0011-Math.max(0,raw-55)*.00035+p.fatigue*.00028-p.focus*.00017+(t.serve==='Power serving'?.010:t.serve==='Safe first serve'?-.008:0),.02,.13),.004,.15),serverWin:clamp(q.serverWin+.075*(extended.probabilities(s,1-server,first,(p,t)=>effectiveFor(s,p,t)).serverWin-q.serverWin),first?.46:.32,first?.90:.78)};}
+  if(refined(s)){const p=s.players[server],t=s.tactics[server],raw=p.rawServe??p.serve; return {...q,firstIn:clamp(q.firstIn+.015,.45,.80),doubleFault:clamp(.35*q.doubleFault+.65*clamp(.055+Math.max(0,55-raw)*.0011-Math.max(0,raw-55)*.00035+p.fatigue*.00028-p.focus*.00017+(t.serve==='Power serving'?.010:t.serve==='Safe first serve'?-.008:0),.02,.13),.004,.15),serverWin:clamp(q.serverWin+.025*(extended.probabilities(s,1-server,first,(p,t)=>effectiveFor(s,p,t)).serverWin-q.serverWin),first?.46:.32,first?.90:.78)};}
   return calibrated(s)?{...q,firstIn:clamp(q.firstIn+.06,.45,.80)}:q;
  }
  if(enhanced(s))return tactical.probabilities(s,server,first,(p,t)=>effectiveFor(s,p,t));
@@ -97,8 +98,8 @@ function point(s,server){
   const p=s.players[i];let cost=(ace||df?.035:long?.28:.115)*(1+(100-p.stamina)/100)* (1+(100-p.fitness)/200);
   if(modern(s))cost*=tactical.exertion(p,s.players[1-i],s.tactics[i],s.tactics[1-i],long,ace||df);
   if(enhanced(s))cost*=context.exertion(p,s.weather);
-  p.fatigue=clamp(p.fatigue+cost,0,100);
-  p.focus=clamp(p.focus+(i===winner?.12:-.12)-cost*.15-(modern(s)&&i===loser&&ue?.18:0),0,100);
+  p.fatigue=clamp(p.fatigue+cost*.25,0,100);
+  p.focus=clamp(p.focus+(i===winner?.12:-.12)-cost*.25*.15-(modern(s)&&i===loser&&ue?.18:0),0,100);
   p.confidence=clamp(p.confidence+(i===winner?.22:-.22)+(modern(s)?(i===winner&&ace?.15:i===loser&&(df||ue)?-.12:0):0),0,100);
  }
  return {kind:'point',number:s.totalPoints,server,winner,first,ace,df,ue,long,probability:q.serverWin,conditions:conditions(s)};
