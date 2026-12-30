@@ -1056,6 +1056,16 @@ BEGIN
   IF v_control.status IN('off','announced') AND v_guard.enabled
      AND v_guard.source_season=v_clock.season THEN
     SELECT game_total_seconds INTO v_time FROM public.get_game_clock_v1();
+    -- Prepare once before the earliest normal January entry window opens.
+    -- The sentinel edition is created atomically with the whole manifest.
+    IF v_time>=v_guard.stop_at_total_seconds-31*86400
+       AND NOT EXISTS (
+         SELECT 1 FROM public.tournament_editions e
+         JOIN public.tournament_series s ON s.id=e.tournament_series_id
+         WHERE e.season_number=v_clock.season+1 AND s.slug='expansion70-01'
+       ) THEN
+      PERFORM control_center_private.prepare_tennis_expansion70_calendar_v1(v_clock.season+1);
+    END IF;
     IF v_time>=v_guard.stop_at_total_seconds THEN
       -- Only create expansion editions; never certify, switch or resume the game here.
       -- Week 4 is the earliest expansion event, protecting the existing early-entry workflow.
