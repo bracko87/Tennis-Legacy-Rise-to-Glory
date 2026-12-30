@@ -1,8 +1,10 @@
 -- Review-only compatibility patch. Fail before any replacement on production definition drift.
+-- Normalize CRLF to LF only: Windows checkouts may preserve line endings inside dollar quotes,
+-- while pg_get_functiondef emits LF in generated headers. All other characters remain exact.
 DO $guard$
 BEGIN
  IF current_database()<>'tennis_expansion70_test' THEN RAISE EXCEPTION 'Private test database required'; END IF;
- IF pg_get_functiondef('control_center_private.verify_tennis_season2_calendar_v1()'::regprocedure) IS DISTINCT FROM $old$CREATE OR REPLACE FUNCTION control_center_private.verify_tennis_season2_calendar_v1()
+ IF replace(pg_get_functiondef('control_center_private.verify_tennis_season2_calendar_v1()'::regprocedure),chr(13)||chr(10),chr(10)) IS DISTINCT FROM replace($old$CREATE OR REPLACE FUNCTION control_center_private.verify_tennis_season2_calendar_v1()
  RETURNS jsonb
  LANGUAGE sql
  STABLE
@@ -85,8 +87,8 @@ select jsonb_build_object(
  'note','Calendar parity against Season 1; does not certify live migration, recovery or calendar availability for a signed-in player'
 ) from readiness
 $function$
-$old$ THEN RAISE EXCEPTION 'Function drift: verify_tennis_season2_calendar_v1'; END IF;
- IF pg_get_functiondef('control_center_private.build_tennis_season2_migration_preflight_v1()'::regprocedure) IS DISTINCT FROM $old$CREATE OR REPLACE FUNCTION control_center_private.build_tennis_season2_migration_preflight_v1()
+$old$,chr(13)||chr(10),chr(10)) THEN RAISE EXCEPTION 'Function drift: verify_tennis_season2_calendar_v1'; END IF;
+ IF replace(pg_get_functiondef('control_center_private.build_tennis_season2_migration_preflight_v1()'::regprocedure),chr(13)||chr(10),chr(10)) IS DISTINCT FROM replace($old$CREATE OR REPLACE FUNCTION control_center_private.build_tennis_season2_migration_preflight_v1()
  RETURNS jsonb
  LANGUAGE plpgsql
  STABLE
@@ -187,8 +189,8 @@ begin
   );
 end
 $function$
-$old$ THEN RAISE EXCEPTION 'Function drift: build_tennis_season2_migration_preflight_v1'; END IF;
- IF pg_get_functiondef('control_center_private.execute_tennis_season1_to2_atomic_v1(uuid)'::regprocedure) IS DISTINCT FROM $old$CREATE OR REPLACE FUNCTION control_center_private.execute_tennis_season1_to2_atomic_v1(p_run_id uuid)
+$old$,chr(13)||chr(10),chr(10)) THEN RAISE EXCEPTION 'Function drift: build_tennis_season2_migration_preflight_v1'; END IF;
+ IF replace(pg_get_functiondef('control_center_private.execute_tennis_season1_to2_atomic_v1(uuid)'::regprocedure),chr(13)||chr(10),chr(10)) IS DISTINCT FROM replace($old$CREATE OR REPLACE FUNCTION control_center_private.execute_tennis_season1_to2_atomic_v1(p_run_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
  SET search_path TO 'pg_catalog', 'public', 'control_center_private'
@@ -363,8 +365,8 @@ begin
  return v_output;
 end
 $function$
-$old$ THEN RAISE EXCEPTION 'Function drift: execute_tennis_season1_to2_atomic_v1'; END IF;
- IF pg_get_functiondef('control_center_private.build_tennis_season2_step_preparation_v1()'::regprocedure) IS DISTINCT FROM $old$CREATE OR REPLACE FUNCTION control_center_private.build_tennis_season2_step_preparation_v1()
+$old$,chr(13)||chr(10),chr(10)) THEN RAISE EXCEPTION 'Function drift: execute_tennis_season1_to2_atomic_v1'; END IF;
+ IF replace(pg_get_functiondef('control_center_private.build_tennis_season2_step_preparation_v1()'::regprocedure),chr(13)||chr(10),chr(10)) IS DISTINCT FROM replace($old$CREATE OR REPLACE FUNCTION control_center_private.build_tennis_season2_step_preparation_v1()
  RETURNS jsonb
  LANGUAGE plpgsql
  STABLE
@@ -456,8 +458,8 @@ begin
  );
 end
 $function$
-$old$ THEN RAISE EXCEPTION 'Function drift: build_tennis_season2_step_preparation_v1'; END IF;
- IF pg_get_functiondef('control_center_private.tick_tennis_two_day_season_transition_v1()'::regprocedure) IS DISTINCT FROM $old$CREATE OR REPLACE FUNCTION control_center_private.tick_tennis_two_day_season_transition_v1()
+$old$,chr(13)||chr(10),chr(10)) THEN RAISE EXCEPTION 'Function drift: build_tennis_season2_step_preparation_v1'; END IF;
+ IF replace(pg_get_functiondef('control_center_private.tick_tennis_two_day_season_transition_v1()'::regprocedure),chr(13)||chr(10),chr(10)) IS DISTINCT FROM replace($old$CREATE OR REPLACE FUNCTION control_center_private.tick_tennis_two_day_season_transition_v1()
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -559,7 +561,7 @@ BEGIN
   RETURN jsonb_build_object('phase',v_control.status);
 END
 $function$
-$old$ THEN RAISE EXCEPTION 'Function drift: tick_tennis_two_day_season_transition_v1'; END IF;
+$old$,chr(13)||chr(10),chr(10)) THEN RAISE EXCEPTION 'Function drift: tick_tennis_two_day_season_transition_v1'; END IF;
 END
 $guard$;
 CREATE OR REPLACE FUNCTION control_center_private.verify_tennis_season2_calendar_v1()
