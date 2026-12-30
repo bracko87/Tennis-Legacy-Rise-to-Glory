@@ -11,7 +11,8 @@ BEGIN
  SELECT (e.season_number-1)*366+2+(max(ss.season_week)-1)*7+6 INTO deadline
  FROM public.tournament_world_competitions wc JOIN public.tournament_editions e ON e.id=wc.tournament_edition_id
  JOIN public.tournament_schedule_slots ss ON ss.tournament_edition_id=e.id AND ss.phase='main_draw' WHERE wc.id=m.competition_id GROUP BY e.season_number;
- IF deadline IS NULL OR p_day<>deadline+1 OR p_day>=w.season_number*366 OR p_slot IS NULL OR p_duration IS NULL OR p_recovery IS NULL OR p_slot+p_duration>1440 THEN RETURN false; END IF;
+ deadline:=coalesce(deadline,w.end_absolute_day);
+ IF deadline IS NULL OR mod(deadline-((w.season_number-1)*366+2),7)<>6 OR p_day<>deadline+1 OR p_day>=w.season_number*366 OR p_slot IS NULL OR p_duration IS NULL OR p_recovery IS NULL OR p_slot+p_duration>1440 THEN RETURN false; END IF;
  SELECT * INTO a FROM public.tournament_doubles_teams WHERE id=m.team1_id AND competition_id=m.competition_id;
  SELECT * INTO b FROM public.tournament_doubles_teams WHERE id=m.team2_id AND competition_id=m.competition_id;
  IF a.status IS DISTINCT FROM 'active' OR b.status IS DISTINCT FROM 'active' THEN RETURN false; END IF;
@@ -265,7 +266,8 @@ BEGIN
    v_booked_day:=(m.season_number-1)*366+2+(m.scheduled_season_week-1)*7+m.scheduled_day-1;
    v_q_start:=NULL;v_q_end:=NULL;
    IF m.round_number IN (101,102) THEN SELECT start_day,end_day INTO v_q_start,v_q_end FROM ace_doubles_review_private.qualification_window_v1(m.competition_id); END IF;
-   IF (m.round_number IN (101,102) AND (v_q_start IS NULL OR v_booked_day NOT BETWEEN v_q_start AND v_q_end))
+   IF (m.schedule_reason='exceptional_monday' AND NOT ace_doubles_review_private.monday_final_slot_safe_v1(m.id,v_booked_day,m.scheduled_start_minute,m.duration_minutes,m.recovery_minutes))
+      OR (m.round_number IN (101,102) AND (v_q_start IS NULL OR v_booked_day NOT BETWEEN v_q_start AND v_q_end))
       OR (m.round_number NOT IN (101,102) AND ((v_main_first_week IS NOT NULL AND (m.scheduled_season_week NOT BETWEEN v_main_first_week AND v_main_last_week
         AND NOT (m.schedule_reason='exceptional_monday' AND lower(trim(m.round_label))='final' AND m.scheduled_season_week=v_main_last_week+1 AND m.scheduled_day=1 AND ace_doubles_review_private.monday_final_slot_safe_v1(m.id,v_booked_day,m.scheduled_start_minute,m.duration_minutes,m.recovery_minutes))
         AND NOT (
