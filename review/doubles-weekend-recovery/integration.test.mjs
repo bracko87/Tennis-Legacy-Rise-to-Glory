@@ -70,4 +70,28 @@ await check('same-day conflict moves to next slot',async()=>{await exec('INSERT 
 await check('missing semifinal waits',async()=>{await exec("UPDATE tournament_doubles_matches SET status='in_progress' WHERE id="+uid(32));assert.equal((await choose()).status,'waiting_for_semifinals')})();
 await check('expired deadline escalates',async()=>{await exec('UPDATE clock_fixture SET minute=59*1440');assert.equal((await choose()).status,'no_valid_slot');assert.equal((await q('select schedule_reason from tournament_doubles_matches where id='+uid(33)))[0].schedule_reason,'weekend_manual_review')})();
 await check('singles completion waits for doubles; both terminal closes competition',async()=>{await exec("UPDATE tournament_matches SET status='completed'");assert.equal((await q('select status from tournament_world_competitions'))[0].status,'in_progress');await choose();await exec('UPDATE clock_fixture SET minute=58*1440+600');await q('select process_due_doubles_matches_v1()');assert.equal((await q('select status from tournament_world_competitions'))[0].status,'completed');assert.equal((await q('select status from tournament_editions'))[0].status,'completed')})();
+
+// Execute the exact guarded two-final recovery script against two isolated fixtures.
+await exec(`CREATE TABLE ace_doubles_review_private.jobs(match_id uuid PRIMARY KEY);
+UPDATE tournament_doubles_matches SET id='96d9fc23-0c29-4f1b-9203-c40af78a56c6' WHERE id=${uid(33)};
+UPDATE tournament_world_competitions SET status='completed'; UPDATE tournament_editions SET status='completed';
+INSERT INTO tournament_editions VALUES(${uid(102)},${uid(1)},1,'completed');
+INSERT INTO tournament_world_competitions VALUES(${uid(103)},${uid(102)},'completed');
+INSERT INTO tournament_schedule_slots VALUES(${uid(102)},8,'main_draw');
+INSERT INTO players VALUES ${[111,112,113,114].map(n=>"("+uid(n)+",'ai')").join(',')};
+INSERT INTO tournament_doubles_teams VALUES(${uid(121)},${uid(103)},${uid(111)},${uid(112)},'active'),(${uid(122)},${uid(103)},${uid(113)},${uid(114)},'active');
+INSERT INTO tournament_doubles_matches(id,competition_id,status,round_label,round_number,scheduled_season_week,scheduled_day,scheduled_start_minute)
+VALUES(${uid(131)},${uid(103)},'completed','Semifinal',2,8,6,600),(${uid(132)},${uid(103)},'completed','Semifinal',2,8,7,900);
+INSERT INTO tournament_doubles_matches(id,competition_id,status,team1_id,team2_id,round_label,round_number,scheduled_season_week,scheduled_day,schedule_reason)
+VALUES('c64b4cc6-7c4c-4494-9a30-d02fab95a253',${uid(103)},'scheduled',${uid(121)},${uid(122)},'Final',3,8,7,'conflict_pending');`);
+const recover=readFileSync(new URL('./recover-two-finals.sql',import.meta.url),'utf8');
+await exec(recover);
+assert.equal((await q("select count(*)::int as n from tournament_doubles_matches where schedule_reason='exceptional_monday' and scheduled_season_week=9 and scheduled_day=1"))[0].n,2);
+assert.equal((await q("select count(*)::int as n from tournament_world_competitions where status='in_progress'"))[0].n,2);
+console.log('PASS exact two-final guarded recovery script');
+let refused=false;try{await exec(recover)}catch{refused=true;await exec('ROLLBACK')};assert.ok(refused);
+console.log('PASS repeated recovery refused without duplicate booking');
+await exec(readFileSync(new URL('./rollback-functions.sql',import.meta.url),'utf8'));
+console.log('PASS rollback function definitions compile');
+
 await db.close();
