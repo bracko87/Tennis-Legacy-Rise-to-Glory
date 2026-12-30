@@ -1,6 +1,6 @@
 -- DRAFT: isolated database only. Do not run against production.
 -- Transaction intentionally rolls back. Explicit season 2 editions are a test assumption.
-DO $ BEGIN IF current_database() <> 'tennis_expansion70_test' THEN RAISE EXCEPTION 'Wrong database'; END IF; END $;
+DO $$ BEGIN IF current_database() <> 'tennis_expansion70_test' THEN RAISE EXCEPTION 'Wrong database'; END IF; END $$;
 BEGIN;
 CREATE TEMP TABLE expansion_candidates(city text,country_code text,category_code text,surface text,environment text,latitude float8,longitude float8,first_season int,calendar_month int,month_week int,season_week int) ON COMMIT DROP;
 INSERT INTO expansion_candidates VALUES
@@ -110,7 +110,7 @@ SELECT season_number,category_code,count(*) FROM expansion_editions GROUP BY 1,2
 CREATE TEMP TABLE recurrence_expected ON COMMIT DROP AS
 SELECT m.series_id,g.season_number,m.calendar_month,m.month_week,m.season_week
 FROM expansion_map m CROSS JOIN generate_series(3,4) g(season_number);
-DO $ BEGIN
+DO $$ BEGIN
 FOR attempt IN 1..2 LOOP
  INSERT INTO public.tournament_editions(tournament_series_id,season_number,status)
  SELECT x.series_id,x.season_number,'scheduled' FROM recurrence_expected x
@@ -126,6 +126,6 @@ FOR attempt IN 1..2 LOOP
  (SELECT count(*) FROM public.tournament_editions e JOIN public.tournament_schedule_slots s ON s.tournament_edition_id=e.id WHERE e.tournament_series_id=x.series_id AND e.season_number=x.season_number AND (s.calendar_month,s.month_week,s.season_week,s.phase,s.slot_order)=(x.calendar_month,x.month_week,x.season_week,'full',1))<>1 OR
  (SELECT count(*) FROM public.tournament_editions e JOIN public.tournament_world_competitions c ON c.tournament_edition_id=e.id WHERE e.tournament_series_id=x.series_id AND e.season_number=x.season_number AND c.world IN ('ATP','WTA'))<>2) THEN RAISE EXCEPTION 'Recurrence mismatch'; END IF;
 END LOOP;
-END $;
+END $$;
 SELECT e.season_number,count(*) AS editions FROM public.tournament_editions e JOIN expansion_map m ON m.series_id=e.tournament_series_id GROUP BY 1 ORDER BY 1;
 ROLLBACK;
