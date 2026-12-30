@@ -24,6 +24,15 @@ JOIN fixture_base b ON b.id=e.tournament_series_id JOIN fixture_weeks w ON w.sea
 WHERE b.n<=16;
 INSERT INTO public.tournament_world_competitions(tournament_edition_id,world)
 SELECT e.id,w.world FROM public.tournament_editions e CROSS JOIN (VALUES('ATP'),('WTA')) w(world);
+-- Match/result stubs support the actual calendar verifier. Career preflight
+-- uses empty financial tables; no claim of financial rollover testing.
+CREATE TABLE public.player_technical_sponsor_contracts(status text,end_absolute_day int);
+CREATE TABLE public.player_sponsor_contracts(status text,end_absolute_day int);
+CREATE TABLE public.player_ranking_contributions(is_active boolean,expires_absolute_day int);
+CREATE TABLE public.player_doubles_ranking_contributions(is_active boolean,expires_absolute_day int);
+CREATE TABLE control_center_private.tennis_season1_final_closeout_v1(season_number int,final_matches int,ranking_cycles_processed int,ranking_results_published int);
+INSERT INTO control_center_private.tennis_season1_final_closeout_v1 VALUES(1,12,12,12);
+CREATE FUNCTION control_center_private.verify_tennis_season2_early_preparations_v1() RETURNS jsonb LANGUAGE sql STABLE AS $$ SELECT '{"fixture_only":true}'::jsonb $$;
 CREATE TABLE public.tournament_matches(competition_id uuid);
 CREATE TABLE public.tournament_doubles_matches(competition_id uuid);
 CREATE TABLE public.player_tournament_results(competition_id uuid);
@@ -33,7 +42,7 @@ CREATE TABLE control_center_private.tennis_season_maintenance_control_v1(id bool
 CREATE TABLE control_center_private.tennis_season_transition_runs_v1(run_id uuid,source_season int,target_season int,finished_at timestamptz,status text,operator_approved boolean,finance_verified boolean,contracts_verified boolean,execution_enabled boolean);
 CREATE TABLE control_center_private.tennis_season_transition_steps_v1(run_id uuid,step_key text,status text);
 CREATE FUNCTION public.get_game_clock_v1() RETURNS TABLE(game_total_seconds bigint,speed_multiplier int)
-LANGUAGE sql STABLE AS $$ SELECT season::bigint*31622400-1,0 FROM public.game_clock WHERE id=1 $$;
+LANGUAGE sql STABLE AS $$ SELECT season::bigint*31622400-1-(31-day)*86400,0 FROM public.game_clock WHERE id=1 $$;
 -- Original production function bodies are captured below. Only calendar verifier and tick
 -- run against the fixture, not the full-career migration runner or finance preflight.
 SET LOCAL check_function_bodies=off;
@@ -605,6 +614,8 @@ SET LOCAL check_function_bodies=on;
 DO $$
 BEGIN
  IF (control_center_private.verify_tennis_season2_calendar_v1()->>'coverage_verified')::boolean IS DISTINCT FROM true THEN RAISE EXCEPTION 'Expanded calendar parity failed'; END IF;
+ IF (control_center_private.build_tennis_season2_migration_preflight_v1()#>>'{season2_calendar,core_parity_verified}')::boolean IS DISTINCT FROM true THEN RAISE EXCEPTION 'Expanded migration preflight rejected valid calendar'; END IF;
+ IF (control_center_private.build_tennis_season2_migration_preflight_v1()#>>'{migration,execution_enabled}')::boolean IS DISTINCT FROM false THEN RAISE EXCEPTION 'Preflight unexpectedly enabled execution'; END IF;
  IF (SELECT count(*) FROM public.tournament_prize_pools p JOIN public.tournament_series s ON s.id=p.tournament_series_id WHERE s.slug LIKE 'expansion70-%')<>70
  OR (SELECT count(*) FROM public.tournament_prize_payouts p JOIN public.tournament_series s ON s.id=p.tournament_series_id WHERE s.slug LIKE 'expansion70-%')<>560
  OR (SELECT count(*) FROM public.tournament_series WHERE slug LIKE 'expansion70-%' AND NOT is_active AND logo_url IS NULL)<>70 THEN RAISE EXCEPTION 'Prize or activation mismatch'; END IF;
@@ -616,6 +627,7 @@ SAVEPOINT bad_slot;
 UPDATE public.tournament_schedule_slots SET slot_order=9 WHERE tournament_edition_id=(SELECT e.id FROM public.tournament_editions e JOIN public.tournament_series s ON s.id=e.tournament_series_id WHERE e.season_number=2 AND s.slug='expansion70-01');
 DO $$ BEGIN
  IF control_center_private.tennis_expansion70_calendar_ok_v1(2) OR (control_center_private.verify_tennis_season2_calendar_v1()->>'coverage_verified')::boolean THEN RAISE EXCEPTION 'Bad slot accepted'; END IF;
+ IF (control_center_private.build_tennis_season2_migration_preflight_v1()#>>'{season2_calendar,core_parity_verified}')::boolean IS DISTINCT FROM false THEN RAISE EXCEPTION 'Preflight accepted bad slot'; END IF;
  BEGIN
   PERFORM control_center_private.prepare_tennis_expansion70_calendar_v1(2);
   RAISE EXCEPTION 'Expected recurrence failure absent';
@@ -633,20 +645,24 @@ UPDATE public.tournament_schedule_slots SET slot_order=9 WHERE id=(SELECT sl.id 
 DO $$ BEGIN IF (control_center_private.verify_tennis_season2_calendar_v1()->>'coverage_verified')::boolean THEN RAISE EXCEPTION 'Original calendar drift accepted'; END IF; END $$;
 ROLLBACK TO base_drift;
 -- Real maintenance tick body, with synthetic clock and no approved runner: must not release.
-INSERT INTO public.game_clock VALUES(1,2,12,31,1439,now(),2,false,now());
+INSERT INTO public.game_clock VALUES(1,2,12,1,1439,now(),2,false,now());
 INSERT INTO public.season_transition_boundary_guard_v1 VALUES(true,2,63244799,true,now());
 INSERT INTO control_center_private.tennis_season_maintenance_control_v1(id,status) VALUES(true,'off');
 DO $$ BEGIN
- IF control_center_private.tick_tennis_two_day_season_transition_v1()->>'phase'<>'migration_locked' THEN RAISE EXCEPTION 'Season 3 hook not executed'; END IF;
+ IF control_center_private.tick_tennis_two_day_season_transition_v1()->>'phase' IS DISTINCT FROM 'off' THEN RAISE EXCEPTION 'Early preparation opened maintenance'; END IF;
+ IF NOT control_center_private.tennis_expansion70_calendar_ok_v1(3) THEN RAISE EXCEPTION 'Season 3 not prepared in December'; END IF;
+ IF control_center_private.tick_tennis_two_day_season_transition_v1()->>'phase' IS DISTINCT FROM 'off' THEN RAISE EXCEPTION 'Early repeat hook opened maintenance'; END IF;
+ UPDATE public.game_clock SET day=31;
+ IF control_center_private.tick_tennis_two_day_season_transition_v1()->>'phase' IS DISTINCT FROM 'migration_locked' THEN RAISE EXCEPTION 'Season 3 hook not executed'; END IF;
  IF NOT control_center_private.tennis_expansion70_calendar_ok_v1(3) THEN RAISE EXCEPTION 'Season 3 incomplete'; END IF;
  UPDATE control_center_private.tennis_season_maintenance_control_v1 SET planned_reopen_at=now()-interval '1 hour';
- IF control_center_private.tick_tennis_two_day_season_transition_v1()->>'phase'<>'migration_delayed' THEN RAISE EXCEPTION 'Unapproved migration advanced'; END IF;
+ IF control_center_private.tick_tennis_two_day_season_transition_v1()->>'phase' IS DISTINCT FROM 'migration_delayed' THEN RAISE EXCEPTION 'Unapproved migration advanced'; END IF;
  IF (SELECT season FROM public.game_clock WHERE id=1)<>2 THEN RAISE EXCEPTION 'Clock changed without runner'; END IF;
  IF control_center_private.prepare_tennis_expansion70_calendar_v1(3)<>0 THEN RAISE EXCEPTION 'Season 3 duplicated'; END IF;
  UPDATE public.game_clock SET season=3;
  UPDATE public.season_transition_boundary_guard_v1 SET source_season=3,stop_at_total_seconds=94867199;
  UPDATE control_center_private.tennis_season_maintenance_control_v1 SET status='off';
- IF control_center_private.tick_tennis_two_day_season_transition_v1()->>'phase'<>'migration_locked' THEN RAISE EXCEPTION 'Season 4 hook not executed'; END IF;
+ IF control_center_private.tick_tennis_two_day_season_transition_v1()->>'phase' IS DISTINCT FROM 'migration_locked' THEN RAISE EXCEPTION 'Season 4 hook not executed'; END IF;
  IF NOT control_center_private.tennis_expansion70_calendar_ok_v1(4) THEN RAISE EXCEPTION 'Season 4 incomplete'; END IF;
  IF control_center_private.prepare_tennis_expansion70_calendar_v1(4)<>0 THEN RAISE EXCEPTION 'Season 4 duplicated'; END IF;
 END $$;
