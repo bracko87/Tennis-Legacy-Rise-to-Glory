@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {chooseFinal} from './policy.mjs';
+const base={endDay:57,weekend:true,semifinalDays:[55,55],nowMinute:55*1440,slots:[600,750],duration:105,recovery:180,eligible:()=>true,canRetain:()=>true,blocked:()=>false,nextCommitment:()=>false};
+const test=(name,patch,expected)=>{assert.deepEqual(chooseFinal({...base,...patch}),expected);console.log('PASS '+name)};
+const slot=(day,minute=600)=>({status:'scheduled',day,minute,reason:day>57?'exceptional_monday':'weekend_final'});
+test('Friday semifinals -> Saturday',{},slot(56));
+test('Saturday semifinal -> Sunday',{semifinalDays:[55,56]},slot(57));
+test('Merida: Sunday semifinal -> Monday',{semifinalDays:[56,57],nowMinute:83756},slot(58));
+test('Santiago: Sunday semifinal -> Monday',{semifinalDays:[56,57],nowMinute:83756},slot(58));
+test('all Saturday slots blocked -> Sunday',{blocked:day=>day===56},slot(57));
+test('court conflict skips earlier time',{blocked:(_,minute)=>minute===600},slot(56,750));
+test('no Monday travel feasible -> escalation',{semifinalDays:[56,57],canRetain:()=>false},{status:'manual_review'});
+test('health / eligibility prevents booking',{eligible:()=>false},{status:'manual_review'});
+test('next commitment / travel risk prevents booking',{nextCommitment:()=>true},{status:'manual_review'});
+test('expired Monday -> escalation',{nowMinute:59*1440},{status:'manual_review'});
+test('semifinal not completed -> review',{semifinalDays:[55,null]},{status:'review'});
+test('non-Sunday deadline not modified',{weekend:false},{status:'review'});
+test('minimum notice respected',{nowMinute:56*1440+595},slot(56,750));
