@@ -3,6 +3,7 @@ import http from 'node:http'
 import path from 'node:path'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 const dir=path.dirname(fileURLToPath(import.meta.url)),root=path.resolve(dir,'../..')
 const fixture=path.join(dir,'native-preview-fixtures.ts')
 const fixtureExport=name=>`export { ${name} } from ${JSON.stringify(fixture)}`
@@ -38,7 +39,15 @@ export async function makePreview() {
   const js=result.outputFiles.find(f=>f.path.endsWith('.js')).contents
   const css=result.outputFiles.find(f=>f.path.endsWith('.css')).contents
   const html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tennis Legacy native calendar preview</title><link rel="stylesheet" href="/preview.css"></head><body><div id="root"></div><script type="module" src="/preview.js"></script></body></html>'
-  return new Map([['/',[html,'text/html']],['/preview.js',[js,'text/javascript']],['/preview.css',[css,'text/css']]])
+  const files=new Map([['/',[html,'text/html']],['/preview.js',[js,'text/javascript']],['/preview.css',[css,'text/css']]])
+  const logos=JSON.parse(readFileSync(path.join(dir,'logo-manifest.json'),'utf8'))
+  assert.equal(logos.length,70)
+  for(const item of logos){
+    assert.match(item.slug,/^expansion70-(0[1-9]|[1-6][0-9]|70)$/)
+    assert.equal(item.logo_url,'/tournament-logos/expansion70/'+item.slug+'.webp')
+    files.set(item.logo_url,[readFileSync(path.join(root,'public',item.logo_url)),'image/webp'])
+  }
+  return files
 }
 export async function startPreview(port=5188){
   const files=await makePreview()

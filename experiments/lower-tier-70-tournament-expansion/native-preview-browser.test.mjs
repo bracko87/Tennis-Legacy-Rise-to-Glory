@@ -14,7 +14,7 @@ try {
   assert.equal((await fetch(url,{method:'POST'})).status,405)
   assert.equal((await fetch(url+'/.env')).status,404)
   assert.match((await fetch(url)).headers.get('content-security-policy'),/connect-src 'none'/)
-  let launch={headless:true}
+  let launch={headless:true,...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--no-sandbox']}: {})}
   if(process.env.CHROMIUM_MODULE){
     const c=require(process.env.CHROMIUM_MODULE)
     launch={...launch,executablePath:await c.executablePath(),args:c.args}
@@ -84,6 +84,34 @@ try {
   await page.waitForTimeout(100)
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'Mobile document overflow')
   if(process.env.PREVIEW_SCREENSHOT_DIR)await page.screenshot({path:process.env.PREVIEW_SCREENSHOT_DIR+'/mobile.png',fullPage:true})
+  await page.setViewportSize({width:1440,height:1000})
+  await page.getByLabel('Season',{exact:true}).selectOption('2')
+  await page.getByRole('link',{name:'All tournament logos'}).click()
+  const gallery=page.locator('.preview-gallery-grid a')
+  assert.equal(await gallery.count(),70)
+  const logoPaths=await gallery.locator('img').evaluateAll(imgs=>imgs.map(img=>img.getAttribute('src')))
+  assert.equal(new Set(logoPaths).size,70)
+  for(const [index,event] of manifest.tournaments.entries()){
+    const expected='/tournament-logos/expansion70/'+event.slug+'.webp'
+    assert.equal(logoPaths[index],expected)
+    const response=await fetch(url+expected)
+    assert.equal(response.status,200)
+    assert.match(response.headers.get('content-type'),/^image\/webp/)
+    await gallery.nth(index).click()
+    const img=page.locator('.preview-detail-logo')
+    await img.waitFor()
+    assert.equal(await img.getAttribute('src'),expected)
+    assert.equal(await img.getAttribute('alt'),event.city+(event.category_code==='challenger_50'?' Challenger':' Futures')+' logo')
+    await img.evaluate(async image=>{await image.decode();if(!image.naturalWidth)throw Error('Missing artwork')})
+    await page.getByRole('link',{name:'Back to tournament logos'}).click()
+    await gallery.first().waitFor()
+  }
+  await page.setViewportSize({width:390,height:844})
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'Gallery mobile overflow')
+  await page.getByLabel('Season',{exact:true}).selectOption('1')
+  assert.equal(await gallery.count(),35)
+  assert.equal((await fetch(url+'/tournament-logos/expansion70/expansion70-71.webp')).status,404)
+  console.log('PASS: 70 unique logos served and decoded on individual detail pages, season 1/2 gallery counts and mobile width')
   assert.deepEqual(errors,[])
   assert.deepEqual(external,[])
   console.log('PASS: 48 monthly selections, 210 rendered rows, 4 detail round trips, mobile width, zero external requests or JS errors; POST denied')

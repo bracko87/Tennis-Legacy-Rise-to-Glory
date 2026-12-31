@@ -158,7 +158,7 @@ END
 $f$;
 REVOKE ALL ON FUNCTION control_center_private.prepare_tennis_expansion70_calendar_v1(integer) FROM PUBLIC;
 
--- Initial insert only. No logo URLs: user will supply artwork later.
+-- Initial insert only. Approved bundled artwork is keyed by stable expansion slug.
 -- Reject existing city names, including accent/space variations, and never overwrite any series.
 DO $f$
 BEGIN
@@ -182,8 +182,8 @@ FROM control_center_private.tennis_expansion70_manifest_v1 m CROSS JOIN LATERAL 
  ORDER BY abs(p.announced_pool_usd-CASE m.category_code WHEN 'futures_15' THEN 20000 WHEN 'futures_25' THEN 33000 ELSE 65000 END),s.id LIMIT 1
 ) t;
 DO $f$ BEGIN IF (SELECT count(*) FROM expansion70_install_map)<>70 THEN RAISE EXCEPTION 'Missing prize templates'; END IF; END $f$;
-INSERT INTO public.tournament_series(id,slug,name,city,country_code,category_code,surface,environment,latitude,longitude,is_active)
-SELECT series_id,slug,city||CASE WHEN category_code='challenger_50' THEN ' Challenger' ELSE ' Futures' END,city,country_code,category_code,surface,environment,latitude,longitude,false FROM expansion70_install_map;
+INSERT INTO public.tournament_series(id,slug,name,city,country_code,category_code,surface,environment,latitude,longitude,is_active,logo_url)
+SELECT series_id,slug,city||CASE WHEN category_code='challenger_50' THEN ' Challenger' ELSE ' Futures' END,city,country_code,category_code,surface,environment,latitude,longitude,false,'/tournament-logos/expansion70/'||slug||'.webp' FROM expansion70_install_map;
 INSERT INTO public.tournament_prize_pools(tournament_series_id,announced_pool_usd,distributed_pool_usd)
 SELECT m.series_id,p.announced_pool_usd,0 FROM expansion70_install_map m JOIN public.tournament_prize_pools p ON p.tournament_series_id=m.template_id;
 INSERT INTO public.tournament_prize_payouts(tournament_series_id,stage_code,stage_label,draw_type,finisher_count,payout_per_player_usd,sort_order)

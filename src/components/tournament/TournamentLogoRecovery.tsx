@@ -88,6 +88,9 @@ export default function TournamentLogoRecovery() {
     async function resolveLogo() {
       setResolvedUrl(null)
 
+      // Bundled expansion artwork is already rendered by the native detail page.
+      if (/^\/tournament-logos\/expansion70\/expansion70-(0[1-9]|[1-6][0-9]|70)\.webp$/.test(detail!.logo_url ?? "")) return
+
       // First refresh any stored signed URL instead of depending on an old token.
       const existingPath = signedStoragePath(detail!.logo_url)
       if (existingPath) {

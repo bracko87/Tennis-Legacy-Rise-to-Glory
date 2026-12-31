@@ -80,6 +80,11 @@ export default function NextTournamentExtras({ tournament, hideArtwork = false }
       // In text-only mode, do not fetch or render tournament artwork.
       if (hideArtwork) return
 
+      if (row?.logo_url && /^\/tournament-logos\/expansion70\/expansion70-(0[1-9]|[1-6][0-9]|70)\.webp$/.test(row.logo_url)) {
+        setLogo(row.logo_url)
+        return
+      }
+
       const storedPath = storedAdminPath(row?.logo_url)
       if (storedPath) {
         const { data, error } = await supabase.storage.from('Admin').createSignedUrl(storedPath, 3600)

@@ -618,7 +618,7 @@ BEGIN
  IF (control_center_private.build_tennis_season2_migration_preflight_v1()#>>'{migration,execution_enabled}')::boolean IS DISTINCT FROM false THEN RAISE EXCEPTION 'Preflight unexpectedly enabled execution'; END IF;
  IF (SELECT count(*) FROM public.tournament_prize_pools p JOIN public.tournament_series s ON s.id=p.tournament_series_id WHERE s.slug LIKE 'expansion70-%')<>70
  OR (SELECT count(*) FROM public.tournament_prize_payouts p JOIN public.tournament_series s ON s.id=p.tournament_series_id WHERE s.slug LIKE 'expansion70-%')<>560
- OR (SELECT count(*) FROM public.tournament_series WHERE slug LIKE 'expansion70-%' AND NOT is_active AND logo_url IS NULL)<>70 THEN RAISE EXCEPTION 'Prize or activation mismatch'; END IF;
+ OR (SELECT count(*) FROM public.tournament_series WHERE slug LIKE 'expansion70-%' AND NOT is_active AND logo_url='/tournament-logos/expansion70/'||slug||'.webp')<>70 THEN RAISE EXCEPTION 'Prize or activation mismatch'; END IF;
  IF EXISTS(SELECT 1 FROM public.tournament_schedule_slots sl JOIN public.tournament_editions e ON e.id=sl.tournament_edition_id JOIN public.tournament_series s ON s.id=e.tournament_series_id WHERE s.slug LIKE 'expansion70-%' AND sl.season_week IN (1,2,3,52)) THEN RAISE EXCEPTION 'Protected calendar week changed'; END IF;
  IF control_center_private.prepare_tennis_expansion70_calendar_v1(2)<>0 THEN RAISE EXCEPTION 'Repeated preparation created duplicates'; END IF;
 END $$;
