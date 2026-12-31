@@ -8,6 +8,9 @@ for(let w=1;w<=52;w++){
   const month=thursday.getUTCMonth()+1;
   assert.deepEqual(nativeWeek(w),{month,monthWeek:Math.floor((thursday.getUTCDate()-1)/7)+1});
 }
+for(const t of manifest.tournaments) {
+  assert.deepEqual(nativeWeek(t.season_week),{month:t.calendar_month,monthWeek:t.month_week},'Manifest and native calendar disagree: '+t.slug);
+}
 for(const season of [1,2]) for(const world of ['ATP','WTA']){
   const rows=Array.from({length:12},(_,i)=>nativeCalendarRows(manifest,snapshot,season,world,i+1)).flat();
   assert.equal(rows.length,season===1?35:70);
